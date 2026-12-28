@@ -53,9 +53,15 @@ async function readRefs(git: Git, repo: Repository, signal?: AbortSignal) {
     .toString()
     .trimEnd()
   const headOid = (
-    await git(repo.root, ['rev-parse', '--verify', '--quiet', 'HEAD'], 256, signal, {
-      allowedExitCodes: [1],
-    })
+    await git(
+      repo.root,
+      ['rev-parse', '--verify', '--quiet', symbolic ? 'HEAD' : 'HEAD^{commit}'],
+      256,
+      signal,
+      {
+        allowedExitCodes: [1],
+      },
+    )
   )
     .toString()
     .trimEnd()
