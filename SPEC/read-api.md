@@ -1,0 +1,127 @@
+# Read API v1
+
+[Specification index](README.md)
+
+All endpoints use authenticated GET requests under `/api/v1`. Authorize before resolving object IDs, cursors or file handles. Route host requests through the same origin. A target prefix **T** expands to `/hosts/{host}/repositories/{repo}/worktrees/{worktree}`. Bare repositories use a reserved history-only target returned by inventory. Every target response carries its target identity and generation. Dates use ISO 8601 UTC. OIDs are full hexadecimal strings in the repository's object format.
+
+## P0 endpoints
+
+| Path | Input | Response data |
+| --- | --- | --- |
+| /hosts | None | Host[] with last contact time and capabilities |
+| /hosts/{host}/repositories | Optional cursor, limit | Page of Checkout records, one per permitted target |
+| T/status | Optional If-None-Match | Status including counts and snapshot ID. Return 304 only for an unchanged authorized representation. |
+| T/changes | snapshot, side, optional filter and cursor | Page of Change records. Side is staged, unstaged or conflict. |
+| T/history | Optional cursor and limit | Page of GraphRow records. First response binds the roots and ref generation. |
+| T/commits/{oid} | Reachable commit ID | CommitDetail with ordered parents, decorations and message |
+| T/commits/{oid}/changes | Optional one-based parent number and cursor | Page of Change records for this parent. Omit parent for a root. |
+| T/diff | comparisonId, optional context, whitespace and size | Diff with versioned endpoints. Context is 0–100 lines, whitespace is exact or ignore, size is normal or expanded. |
+| T/events | Optional Last-Event-ID header | Server-sent stream of Invalidation records scoped to this target |
+
+Every JSON success uses `{ data, observedAt, target?, generation? }`. Collection cursors are opaque, bound to principal, target, sort, filter and snapshot. Limit defaults to 100 and accepts 1–250. A null nextCursor marks the last page. A repeat cursor returns the same page until expiry. Comparison handles bind authorized paths, side and endpoint versions. Recheck changed local inputs before returning a diff. Do not silently substitute a newer version.
+
+## Shared TypeScript model
+
+```ts
+type Target = { host: string; repo: string; worktree: string };
+type Page<T> = { items: T[]; nextCursor: string | null };
+type Host = {
+  id: string;
+  name: string;
+  online: boolean;
+  lastContact: string | null;
+  capabilities: string[];
+};
+type Checkout = {
+  target: Target;
+  name: string;
+  displayPath: string;
+  bare: boolean;
+  objectFormat: "sha1" | "sha256";
+};
+type Head =
+  | { kind: "unborn"; branch: string }
+  | { kind: "branch"; branch: string; oid: string }
+  | { kind: "detached"; oid: string };
+type Status = {
+  snapshot: string;
+  head: Head;
+  upstream: { ref: string; ahead: number | null; behind: number | null;
+              state: "available" | "missing" | "unknown" } | null;
+  counts: { distinct: number; staged: number; unstaged: number; conflicts: number };
+  operation: string | null;
+};
+type Change = {
+  pathId: string;
+  displayPath: string;
+  previousPath?: string;
+  kind: "add" | "modify" | "delete" | "rename" | "copy" | "type" | "conflict" | "untracked";
+  oldMode: string | null;
+  newMode: string | null;
+  comparisonId: string;
+  conflictPairs?: { left: string; right: string; comparisonId: string }[];
+};
+type Commit = {
+  oid: string;
+  parents: string[];
+  subject: string;
+  author: string;
+  authoredAt: string;
+  refs: string[];
+};
+type GraphRow = Commit & {
+  lane: number;
+  edges: { from: number; to: number; color: number; boundary?: boolean }[];
+};
+type CommitDetail = Commit & {
+  message: string;
+  committer: string;
+  committedAt: string;
+  authorOffsetMinutes: number;
+  committerOffsetMinutes: number;
+};
+type DiffLine = {
+  kind: "context" | "add" | "delete";
+  oldLine: number | null;
+  newLine: number | null;
+  text: string;
+  ending: "lf" | "crlf" | "none";
+};
+type Endpoint = { label: string; version: string; bytes: number | null };
+type Diff = {
+  comparisonId: string;
+  left: Endpoint | null;
+  right: Endpoint | null;
+  kind: "text" | "binary" | "large" | "symlink" | "submodule" | "lfs" | "mode";
+  truncated: boolean;
+  hunks: { oldStart: number; newStart: number; lines: DiffLine[] }[];
+};
+type Invalidation = {
+  target: Target;
+  epoch: string;
+  sequence: number;
+  areas: ("status" | "refs" | "paths" | "operation" | "resync")[];
+  pathIds?: string[];
+};
+```
+
+For conflicts include available input labels and a comparison handle per input pair on the Change record. A missing side is null. A path ID encodes an opaque, stable lookup for the checkout and raw filename. Escape control characters in display names. Never parse a display label back into a path.
+
+## Refresh and errors
+
+The stream sends an initial resync, then invalidations with event IDs formed from epoch and sequence. Send heartbeat comments every 15 seconds. Retain the last 256 events per active target. Resume from a matching retained ID or send resync. The client refetches affected resources according to [live refresh](live-refresh.md). Mark content responses private and prevent persistent intermediary caching.
+
+Return `{ error: { code, message, retryable, requestId } }`. Avoid leaking host paths and raw command arguments.
+
+| HTTP | Example code | Client action |
+| --- | --- | --- |
+| 400 | INVALID_QUERY | Correct a malformed parameter. |
+| 401 / 403 | AUTH_REQUIRED / FORBIDDEN | Clear unauthorized data and reauthenticate if appropriate. |
+| 404 | TARGET_MISSING / REVISION_MISSING | Return to inventory or refresh history. |
+| 405 | READ_ONLY | Reject mutation methods before invoking Git. |
+| 409 | SNAPSHOT_CHANGED / BUSY | Refresh the affected list or retry the unstable read with backoff. |
+| 410 | CURSOR_EXPIRED | Restart from a fresh snapshot, preserving the selected ID. |
+| 422 | OBJECT_UNAVAILABLE / UNSUPPORTED | Explain a missing local object, unsupported conversion or bare checkout limitation. |
+| 503 / 504 | HOST_OFFLINE / READ_TIMEOUT | Keep the last view visibly stale and offer Retry. |
+
+P1 adds paged target routes for refs, stashes, search, directory entries, path history and blame. Compare accepts two authorized revisions and an explicit endpoint or merge-base mode. Reuse Change and Diff for the result. Keep search input out of shared logs.

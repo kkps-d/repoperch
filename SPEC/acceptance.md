@@ -1,0 +1,31 @@
+# Read-only acceptance checks
+
+[Specification index](README.md)
+
+Use local disposable fixtures. Make fixture edits with an independent Git process while the review service runs under its restricted identity. The P0 gate is every P0 row below. Record OS, Git version, fixture size, storage, latency and browser for performance runs.
+
+## P0
+
+| Fixture and action | Expected result |
+| --- | --- |
+| Open two hosts with a clone named app and branch main. Switch tabs while a slow diff loads. | Every response stays associated with its host. A late response never replaces the active file. |
+| Open unborn, detached, bare and missing checkouts. | First-commit label, detached ID, history-only view and missing-target state are distinct. |
+| Stage one hunk externally and then edit the same path. | One distinct path appears on both sides. Each preview uses the correct endpoints. |
+| Edit the same line repeatedly without changing the status letter or file length. | The current working preview refreshes. The staged preview stays stable. A burst schedules bounded rescans. |
+| Rename a file, change its mode, delete another and add a path containing spaces, Unicode or a leading dash. Include tabs where supported. | Path identity survives parsing and navigation. Both rename paths and mode changes remain visible. |
+| Inspect a CRLF file, a missing final newline, a binary, a very long line, an LFS pointer and a symlink outside the root. | Correct line positions, bounded previews and no traversal or downloads. |
+| Compare a replacement with unequal line counts in both layouts, then toggle wrapping and whitespace. | Blank padding has no number. Hunk navigation and the reading position survive layout changes. |
+| Load a root, a merge and an octopus merge. Switch parent selection. | Roots use the empty tree. Each parent produces its own file list. Parent links preserve order. |
+| Page a graph one row at a time and again in pages of 100. Advance a branch midway. | For the same frozen roots, node IDs, colors and edges match. New history is offered separately. |
+| Open linked worktrees. Change a common ref and edit a file in only one checkout. | Shared labels refresh in both tabs. Each checkout keeps its own index and file data. |
+| Disconnect one host, reconnect after an event gap, then revoke authorization. | Stale data is labeled, other hosts work, a full resync follows the gap and revoked data is purged. |
+| Request a foreign target, forged path ID, arbitrary object, traversal path and a write method. | Reject before exposing content or running unauthorized commands. |
+| Run all read routes against a static fixture under filesystem and process monitoring. | No writes, lockfiles, ref changes, hooks, external diff helpers, network Git operations or lazy object downloads. Compare index bytes, refs, working bytes and Git metadata before and after. |
+| Trigger a busy index, missing object, canceled diff and Git timeout. | Bounded retries, visible errors and no fabricated clean state. Other tabs stay usable. |
+| Scroll 100,000 commits and load a checkout with 1,000 changed paths. | Bounded rendered rows and cache usage. Measure the warm first page and refresh against [performance targets](live-refresh.md#performance-and-failure-handling). |
+
+## P1 and P2
+
+Verify that selecting a ref never switches branches, a stash preview never applies it, and reversing a comparison exchanges both endpoints. Follow a renamed file, inspect blame at a pinned revision and cancel a long changed-text search. For P2 exercise local image comparisons, statistics ranges and reflog entries with expired objects.
+
+See [future acceptance scenarios](future/acceptance.md) for the original 24 end-to-end checks.
