@@ -1,0 +1,593 @@
+import { isUtf8 } from 'node:buffer'
+import { randomUUID } from 'node:crypto'
+import { readFile } from 'node:fs/promises'
+import { join } from 'node:path'
+import {
+  oidSchema,
+  type Change,
+  type Commit,
+  type CommitDetail,
+  type GraphRow,
+  type Status,
+} from '@forkette/contracts'
+import {
+  hash,
+  ReadError,
+  stat,
+  unavailable,
+  unsupported,
+  type Git,
+  type Repository,
+} from './git.ts'
+import { blob, display, kinds, type Pair } from './status.ts'
+
+const MiB = 1024 * 1024
+const idle = 5 * 60 * 1000
+const branchPrefix = 'refs/heads/'
+const graphColors = 8
+const revisionMissing = () =>
+  new ReadError(404, 'REVISION_MISSING', 'This commit is unavailable in the selected history.')
+const cursorExpired = () => new ReadError(410, 'CURSOR_EXPIRED', 'Refresh history to continue.')
+const invalidParent = () => new ReadError(400, 'INVALID_QUERY', 'The selected parent is invalid.')
+
+function lines(buffer: Buffer) {
+  const entries = buffer.toString().split('\n')
+  if (entries.pop() !== '') throw unavailable()
+  return entries
+}
+
+async function shallowFile(repo: Repository) {
+  const path = join(repo.common, 'shallow')
+  const info = await stat(path)
+  if (!info) return Buffer.alloc(0)
+  if (!info.isFile() || info.size > BigInt(MiB)) throw unsupported()
+  return readFile(path)
+}
+
+async function readRefs(git: Git, repo: Repository, signal?: AbortSignal) {
+  const symbolic = (
+    await git(repo.root, ['symbolic-ref', '-q', 'HEAD'], 4096, signal, {
+      allowedExitCodes: [1],
+    })
+  )
+    .toString()
+    .trimEnd()
+  const headOid = (
+    await git(repo.root, ['rev-parse', '--verify', '--quiet', 'HEAD'], 256, signal, {
+      allowedExitCodes: [1],
+    })
+  )
+    .toString()
+    .trimEnd()
+  const output = await git(
+    repo.root,
+    [
+      'for-each-ref',
+      '--sort=refname',
+      '--format=%(objectname)%00%(objecttype)%00%(refname)',
+      'refs/heads',
+      'refs/remotes',
+      'refs/tags',
+    ],
+    4 * MiB,
+    signal,
+  )
+  const entries = lines(output).map((line) => line.split('\0'))
+  const headEntry = entries.find((entry) => entry[2] === symbolic)
+  let head: Status['head']
+  if (symbolic.startsWith(branchPrefix)) {
+    if ((headEntry?.[0] ?? '') !== headOid)
+      throw new ReadError(409, 'BUSY', 'HEAD changed during the history read.', true)
+    const branch = symbolic.slice(branchPrefix.length)
+    if (headEntry && headEntry[1] !== 'commit') throw unavailable()
+    head = headOid ? { kind: 'branch', branch, oid: headOid } : { kind: 'unborn', branch }
+  } else {
+    if (symbolic || !oidSchema.safeParse(headOid).success) throw unavailable()
+    head = { kind: 'detached', oid: headOid }
+  }
+
+  let upstream: Status['upstream'] = null
+  if (head.kind === 'branch') {
+    const tracking = await git(
+      repo.root,
+      ['for-each-ref', '--count=1', '--format=%(upstream)%00%(upstream:track)', '--', symbolic],
+      4096,
+      signal,
+    )
+    const [ref, track] = tracking.toString().trimEnd().split('\0')
+    if (ref) {
+      const ahead = track.match(/ahead (\d+)/)
+      const behind = track.match(/behind (\d+)/)
+      const missing = track === '[gone]'
+      const known = !missing && (!track || !!ahead || !!behind)
+      upstream = {
+        ref: ref.replace(/^refs\/(?:remotes|heads)\//, ''),
+        ahead: known ? Number(ahead?.[1] ?? 0) : null,
+        behind: known ? Number(behind?.[1] ?? 0) : null,
+        state: missing ? 'missing' : known ? 'available' : 'unknown',
+      }
+    }
+  }
+
+  const annotated = [...new Set(entries.filter((entry) => entry[1] === 'tag').map(([oid]) => oid))]
+  const peeled = new Map<string, string>()
+  if (annotated.length) {
+    // Only OIDs resolved by for-each-ref are sent to the batch reader.
+    const targets = lines(
+      await git(
+        repo.root,
+        ['cat-file', '--batch-check=%(objectname) %(objecttype)'],
+        4 * MiB,
+        signal,
+        {
+          input: annotated.map((oid) => oid + '^{commit}\n').join(''),
+        },
+      ),
+    )
+    if (targets.length !== annotated.length) throw unavailable()
+    for (const [index, entry] of targets.entries()) {
+      const [oid, type] = entry.split(' ')
+      if (type === 'commit' && oidSchema.safeParse(oid).success) peeled.set(annotated[index], oid)
+    }
+  }
+  const refs = new Map<string, string[]>()
+  if (head.kind === 'detached') refs.set(head.oid, ['HEAD'])
+  for (const [oid, type, name] of entries) {
+    const tip = type === 'commit' ? oid : peeled.get(oid)
+    if (!tip) continue
+    if (!oidSchema.safeParse(tip).success) throw unavailable()
+    const labels = refs.get(tip)
+    if (labels) labels.push(name)
+    else refs.set(tip, [name])
+  }
+  const shallow = await shallowFile(repo)
+  const generation = hash(
+    repo.checkout.target.worktree,
+    JSON.stringify([head, upstream, [...refs]]),
+    shallow,
+  )
+  return { generation, refs, head, upstream, shallow: new Set(lines(shallow)) }
+}
+
+type RefState = Awaited<ReturnType<typeof readRefs>>
+type Lane = { oid: string; color: number }
+type Checkpoint = { offset: number; lanes: Lane[]; color: number }
+type Cursor = Checkpoint & { limit: number }
+type Traversal = RefState & {
+  nonce: string
+  target: string
+  updated: number
+  order: string[]
+  orderBytes: number
+  positions: Map<string, number>
+  cursors: Map<string, Cursor>
+  comparisons: string[]
+}
+
+function iso(value: string) {
+  const date = new Date(value)
+  if (Number.isNaN(date.valueOf())) throw unavailable()
+  return date.toISOString()
+}
+
+function offset(value: string) {
+  const match = value.match(/([+-])(\d\d):(\d\d)$/)
+  if (!match) throw unavailable()
+  return (match[1] === '-' ? -1 : 1) * (Number(match[2]) * 60 + Number(match[3]))
+}
+
+const format = '%H%x00%an%x00%aI%x00%s'
+async function metadata(
+  git: Git,
+  repo: Repository,
+  oids: string[],
+  full: boolean,
+  signal: AbortSignal,
+) {
+  return (
+    await git(
+      repo.root,
+      [
+        'log',
+        '--no-walk=unsorted',
+        '--stdin',
+        '-z',
+        '--no-show-signature',
+        '--no-notes',
+        '--no-decorate',
+        '--no-use-mailmap',
+        '--no-patch',
+        '--encoding=UTF-8',
+        '--format=format:' + format + (full ? '%x00%cn%x00%cI%x00%B' : ''),
+        '--',
+      ],
+      8 * MiB,
+      signal,
+      { input: oids.join('\n') + '\n' },
+    )
+  )
+    .toString()
+    .split('\0')
+}
+
+async function commitParents(
+  git: Git,
+  repo: Repository,
+  traversal: Traversal,
+  oid: string,
+  signal: AbortSignal,
+) {
+  const position = traversal.positions.get(oid)
+  if (position === undefined) throw revisionMissing()
+  let parents = traversal.order[position].split(' ').slice(1)
+  if (traversal.shallow.has(oid)) {
+    const object = await git(repo.root, ['cat-file', 'commit', oid], 8 * MiB, signal)
+    parents = object
+      .toString()
+      .split('\n\n', 1)[0]
+      .split('\n')
+      .filter((line) => line.startsWith('parent '))
+      .map((line) => line.slice(7))
+  }
+  if (parents.some((parent) => !oidSchema.safeParse(parent).success)) throw unavailable()
+  return parents
+}
+
+function commit(
+  traversal: Traversal,
+  fields: string[],
+  expected: string,
+  parents: string[],
+): Commit {
+  const [oid, author, date, subject] = fields
+  if (oid !== expected || subject === undefined) throw unavailable()
+  return {
+    oid,
+    parents,
+    author,
+    authoredAt: iso(date),
+    subject,
+    refs: traversal.refs.get(oid) ?? [],
+  }
+}
+
+function graphRow(
+  node: Commit,
+  state: Checkpoint,
+  positions: Map<string, number>,
+  shallow: boolean,
+): GraphRow {
+  const prior = state.lanes
+  const occupied = prior.findIndex((lane) => lane.oid === node.oid)
+  const connected = occupied !== -1
+  const lane = connected ? occupied : prior.length
+  const nextColor = () => state.color++ % graphColors
+  const color = connected ? prior[lane].color : nextColor()
+  const next = prior.filter((_, index) => index !== occupied)
+  const pending = new Set(next.map((entry) => entry.oid))
+  let insertion = lane
+  for (const [index, oid] of node.parents.entries()) {
+    if (shallow || !positions.has(oid) || pending.has(oid)) continue
+    if (next.length >= 1024) throw unsupported()
+    next.splice(insertion++, 0, {
+      oid,
+      color: index === 0 ? color : nextColor(),
+    })
+    pending.add(oid)
+  }
+  const columns = new Map(next.map((entry, index) => [entry.oid, index]))
+  const edges: GraphRow['edges'] = []
+  for (const [from, entry] of prior.entries()) {
+    if (from !== occupied)
+      edges.push({
+        from,
+        to: columns.get(entry.oid)!,
+        color: entry.color,
+        through: true,
+      })
+  }
+  for (const parent of node.parents) {
+    const to = shallow ? undefined : columns.get(parent)
+    edges.push(
+      to === undefined
+        ? { from: lane, to: lane, color, boundary: true, parent }
+        : { from: lane, to, color: next[to].color, parent },
+    )
+  }
+  state.lanes = next
+  return {
+    ...node,
+    lane,
+    color,
+    connected,
+    incoming: prior.length,
+    outgoing: next.length,
+    edges,
+  }
+}
+
+type CursorQuery = { limit: number; cursor?: string }
+
+export function historyReader(git: Git) {
+  const traversals = new Map<string, Traversal>()
+  let storedRows = 0
+  let storedBytes = 0
+  const cursors = new Map<string, Traversal>()
+  const comparisons = new Map<string, { traversal: Traversal; pair: Pair }>()
+  const changeLists = new Map<
+    string,
+    {
+      traversal: Traversal
+      key: string
+      items: Change[]
+      pairs: Map<string, Pair>
+    }
+  >()
+
+  function discard(traversal: Traversal) {
+    traversals.delete(traversal.generation)
+    storedRows -= traversal.order.length
+    storedBytes -= traversal.orderBytes
+    for (const id of traversal.cursors.keys()) cursors.delete(id)
+    for (const id of traversal.comparisons) comparisons.delete(id)
+    for (const [key, list] of changeLists) {
+      if (list.traversal === traversal) changeLists.delete(key)
+    }
+  }
+
+  function removeIdle() {
+    for (const traversal of traversals.values()) {
+      if (Date.now() - traversal.updated > idle) discard(traversal)
+    }
+  }
+
+  async function current(repo: Repository, signal: AbortSignal, generation?: string) {
+    removeIdle()
+    const target = repo.checkout.target.worktree
+    if (generation) {
+      const traversal = traversals.get(generation)
+      if (!traversal || traversal.target !== target) throw cursorExpired()
+      traversal.updated = Date.now()
+      return traversal
+    }
+    const refs = await readRefs(git, repo, signal)
+    let traversal = traversals.get(refs.generation)
+    if (!traversal) {
+      const roots = [...refs.refs.keys()]
+      const output = roots.length
+        ? await git(
+            repo.root,
+            ['rev-list', '--topo-order', '--parents', '--missing=allow-any', '--stdin', '--'],
+            48 * MiB,
+            signal,
+            { input: roots.join('\n') + '\n' },
+          )
+        : Buffer.alloc(0)
+      traversal = traversals.get(refs.generation)
+      if (!traversal) {
+        const order = lines(output)
+        if (order.length > 250000) throw unsupported()
+        while (
+          traversals.size >= 12 ||
+          storedRows + order.length > 500000 ||
+          storedBytes + output.length > 96 * MiB
+        ) {
+          const oldest = [...traversals.values()].reduce((a, b) => (a.updated < b.updated ? a : b))
+          discard(oldest)
+        }
+        const width = repo.checkout.objectFormat === 'sha1' ? 40 : 64
+        const positions = new Map(order.map((row, position) => [row.slice(0, width), position]))
+        traversal = {
+          ...refs,
+          nonce: randomUUID(),
+          target,
+          order,
+          orderBytes: output.length,
+          positions,
+          updated: Date.now(),
+          cursors: new Map(),
+          comparisons: [],
+        }
+        traversals.set(traversal.generation, traversal)
+        storedRows += order.length
+        storedBytes += output.length
+      }
+    }
+    traversal.updated = Date.now()
+    return traversal
+  }
+
+  async function page(repo: Repository, query: CursorQuery, signal: AbortSignal) {
+    removeIdle()
+    const traversal = query.cursor ? cursors.get(query.cursor) : await current(repo, signal)
+    const checkpoint = query.cursor && traversal?.cursors.get(query.cursor)
+    if (
+      !traversal ||
+      traversal.target !== repo.checkout.target.worktree ||
+      (query.cursor && (!checkpoint || checkpoint.limit !== query.limit))
+    )
+      throw cursorExpired()
+    traversal.updated = Date.now()
+    const state = checkpoint ? { ...checkpoint } : { offset: 0, lanes: [], color: 0 }
+    const width = repo.checkout.objectFormat === 'sha1' ? 40 : 64
+    const oids = traversal.order
+      .slice(state.offset, state.offset + query.limit)
+      .map((row) => row.slice(0, width))
+    const items: GraphRow[] = []
+    if (oids.length) {
+      const fields = await metadata(git, repo, oids, false, signal)
+      if (fields.length !== oids.length * 4) throw unavailable()
+      for (const [index, oid] of oids.entries()) {
+        const parents = await commitParents(git, repo, traversal, oid, signal)
+        const shallow = traversal.shallow.has(oid)
+        const node = commit(traversal, fields.slice(index * 4, index * 4 + 4), oid, parents)
+        items.push(graphRow(node, state, traversal.positions, shallow))
+      }
+    }
+    if (traversals.get(traversal.generation) !== traversal) throw cursorExpired()
+    state.offset += oids.length
+    const nextCursor =
+      state.offset < traversal.order.length
+        ? hash(traversal.nonce, 'graph cursor', String(query.limit), String(state.offset))
+        : null
+    if (nextCursor) {
+      if (!traversal.cursors.has(nextCursor) && traversal.cursors.size >= 4096) {
+        const oldest = traversal.cursors.keys().next().value!
+        traversal.cursors.delete(oldest)
+        cursors.delete(oldest)
+      }
+      traversal.cursors.set(nextCursor, { ...state, limit: query.limit })
+      cursors.set(nextCursor, traversal)
+    }
+    return {
+      generation: traversal.generation,
+      data: {
+        items,
+        nextCursor,
+        head: traversal.head,
+        upstream: traversal.upstream,
+      },
+    }
+  }
+
+  async function detail(
+    repo: Repository,
+    oid: string,
+    generation: string | undefined,
+    signal: AbortSignal,
+  ) {
+    const traversal = await current(repo, signal, generation)
+    const parents = await commitParents(git, repo, traversal, oid, signal)
+    const fields = await metadata(git, repo, [oid], true, signal)
+    if (fields.length !== 7) throw unavailable()
+    const node = commit(traversal, fields, oid, parents)
+    const data: CommitDetail = {
+      ...node,
+      committer: fields[4],
+      committedAt: iso(fields[5]),
+      message: fields[6],
+      authorOffsetMinutes: offset(fields[2]),
+      committerOffsetMinutes: offset(fields[5]),
+    }
+    return { traversal, data }
+  }
+
+  async function changes(
+    repo: Repository,
+    oid: string,
+    generation: string | undefined,
+    parent: number | undefined,
+    signal: AbortSignal,
+  ) {
+    const traversal = await current(repo, signal, generation)
+    const cacheKey = hash(traversal.nonce, oid, String(parent ?? 'default'))
+    const cached = changeLists.get(cacheKey)
+    if (cached) {
+      changeLists.delete(cacheKey)
+      changeLists.set(cacheKey, cached)
+      return cached
+    }
+    const parents = await commitParents(git, repo, traversal, oid, signal)
+    if (parent !== undefined && parent > parents.length) throw invalidParent()
+    const base = parents[(parent ?? 1) - 1]
+    // Shallow commits retain their real parent IDs for display. An object
+    // left in the local store outside this traversal is not a readable base.
+    if (base && !traversal.positions.has(base)) throw unavailable()
+    const parentKey = base ? String(parent ?? 1) : ''
+    const width = repo.checkout.objectFormat === 'sha1' ? 40 : 64
+    const output = await git(
+      repo.root,
+      [
+        'diff-tree',
+        '-r',
+        '--no-commit-id',
+        '--raw',
+        '-z',
+        '--no-ext-diff',
+        '--no-textconv',
+        '--ignore-submodules=none',
+        '--find-renames',
+        '-l1000',
+        '--abbrev=' + width,
+        ...(base ? [base, oid] : ['--root', oid]),
+        '--',
+      ],
+      8 * MiB,
+      signal,
+    )
+    const entries = []
+    let start = 0
+    while (start < output.length) {
+      const end = output.indexOf(0, start)
+      if (end < 0) throw unavailable()
+      entries.push(output.subarray(start, end))
+      start = end + 1
+    }
+    const items: Change[] = []
+    const pairs = new Map<string, Pair>()
+    for (let index = 0; index < entries.length;) {
+      const header = entries[index++]
+        .toString()
+        .match(/^:(\d{6}) (\d{6}) ([a-f0-9]+) ([a-f0-9]+) ([ACDMRT])\d*$/)
+      if (!header || header[3].length !== width || header[4].length !== width) throw unavailable()
+      const [, oldMode, newMode, oldId, newId, kind] = header
+      const first = entries[index++]
+      const renamed = kind === 'R' || kind === 'C'
+      const path = renamed ? entries[index++] : first
+      if (!path?.length || !first?.length || items.length >= 50000) throw unsupported()
+      const pathId = hash(traversal.target, path)
+      const comparisonId = hash(traversal.nonce, 'commit comparison', oid, parentKey, pathId)
+      const pair = {
+        left: blob('Parent ' + (parent ?? 1), oldMode, oldId),
+        right: blob('Commit', newMode, newId),
+      }
+      const pathLabel = (raw: Buffer) =>
+        isUtf8(raw)
+          ? display(raw.toString())
+          : Array.from(raw, (byte) => '\\x' + byte.toString(16).padStart(2, '0')).join('')
+      items.push({
+        pathId,
+        displayPath: pathLabel(path),
+        previousPath: renamed ? pathLabel(first) : undefined,
+        kind: kinds[kind],
+        oldMode: pair.left?.mode ?? null,
+        newMode: pair.right?.mode ?? null,
+        comparisonId,
+      })
+      pairs.set(comparisonId, pair)
+    }
+    const list = {
+      traversal,
+      key: hash(traversal.nonce, oid, parentKey),
+      items,
+      pairs,
+    }
+    if (traversals.get(traversal.generation) !== traversal) throw cursorExpired()
+    if (changeLists.size >= 8) changeLists.delete(changeLists.keys().next().value!)
+    changeLists.set(cacheKey, list)
+    return list
+  }
+
+  function issue(traversal: Traversal, items: Change[], pairs: Map<string, Pair>) {
+    if (traversals.get(traversal.generation) !== traversal) throw cursorExpired()
+    for (const { comparisonId } of items) {
+      if (comparisons.has(comparisonId)) continue
+      comparisons.set(comparisonId, {
+        traversal,
+        pair: pairs.get(comparisonId)!,
+      })
+      traversal.comparisons.push(comparisonId)
+      if (traversal.comparisons.length > 50000) comparisons.delete(traversal.comparisons.shift()!)
+    }
+  }
+
+  function comparison(repo: Repository, id: string) {
+    removeIdle()
+    const entry = comparisons.get(id)
+    if (!entry || entry.traversal.target !== repo.checkout.target.worktree) return undefined
+    entry.traversal.updated = Date.now()
+    return { generation: entry.traversal.generation, pair: entry.pair }
+  }
+
+  return { page, detail, changes, issue, comparison }
+}

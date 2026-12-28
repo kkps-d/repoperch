@@ -6,9 +6,13 @@ All endpoints use authenticated GET requests under `/api/v1`. Authorize before r
 
 ## Implemented local subset
 
-This development milestone implements the hosts, repositories, status, changes and diff routes on IPv4 loopback. Use the same origin and send the X-Forkette header with value 1. The service checks the Host and Origin headers. These checks do not authenticate a user. Keep the service private until the deployment requirements in [Git reads](git-reads.md) and [workspace](workspace.md) are met.
+This development milestone implements inventory, status, changes, history, commit details, parent-specific changes, diffs and events on IPv4 loopback. Use the same origin and send the X-Forkette header with value 1. The service checks the Host and Origin headers. These checks do not authenticate a user. Keep the service private until the deployment requirements in [Git reads](git-reads.md) and [workspace](workspace.md) are met.
 
-Register paths at startup. IDs derive from canonical Git directories and can change when a checkout moves. Status creates a frozen change list for that target. Page through that list with its snapshot ID. Diff handles are valid only within the issuing target and snapshot. The service rescans before and after reading endpoints and returns 409 on detected changes. Working versions use file metadata including size, identity, modification and change timestamps. This approach cannot detect edits that preserve all observed metadata. The current limits and exclusions are in the [setup guide](../README.md).
+Register paths at startup. IDs derive from canonical Git directories and can change when a checkout moves. Status creates a frozen change list for that target. Page through that list with its snapshot ID. Working comparison handles are valid only within the issuing target and snapshot. The service rescans before and after reading endpoints and returns 409 on detected changes. Status uses metadata including size, identity, modification and change timestamps. Revalidate visible working content even when the snapshot is unchanged. Materialized working endpoints include a content digest in their version.
+
+History pages carry a separate generation derived from checkout identity, HEAD, tracking state, refs and shallow boundaries. Pass that generation on commit and commit-change requests to inspect the frozen graph. A historical comparison handle binds the target, traversal, commit, parent and path. A new refs probe can run alongside an older traversal. On expiry, reload the first page and locate the selected full OID again. The current service keeps up to 12 traversals, each with five minutes of idle time and up to 250,000 commit IDs. Only page metadata and graph rows go to the browser.
+
+Subscribe to T/events with the same API header. The stream emits a `watch` frame containing `live` or `polling`, followed by `invalidation` frames. Resume with Last-Event-ID while the monitor is retained. The last subscriber leaving closes the monitor. A later connection receives a fresh epoch and resync. See [live refresh](live-refresh.md) and the [setup guide](../README.md) for limits.
 
 ## P0 endpoints
 

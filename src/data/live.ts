@@ -1,9 +1,11 @@
 import {
   changeSchema,
   checkoutSchema,
+  commitDetailSchema,
   diffSchema,
   envelopeSchema,
   hostSchema,
+  historyPageSchema,
   issueSchema,
   pageSchema,
   statusSchema,
@@ -11,7 +13,7 @@ import {
   type Target,
 } from '@forkette/contracts'
 import { z } from 'zod'
-import { identity, type LiveCheckout, type Provider } from './model'
+import { identity, type Change, type LiveCheckout, type Provider } from './model'
 
 const api = '/api/v1'
 const sides = {
@@ -29,6 +31,11 @@ const badges = {
   conflict: '!',
   untracked: '?',
 }
+const fileChange = (remote: z.output<typeof changeSchema>): Change => ({
+  path: remote.displayPath,
+  status: badges[remote.kind],
+  remote,
+})
 
 export class ApiError extends Error {
   constructor(
@@ -121,11 +128,7 @@ function checkout(item: Checkout): LiveCheckout {
             : []
           if (changes.length !== count)
             throw new Error('Incomplete change list. Refresh the checkout.')
-          const files = changes.map((remote) => ({
-            path: remote.displayPath,
-            status: badges[remote.kind],
-            remote,
-          }))
+          const files = changes.map(fileChange)
           return [name, files] as const
         }),
       )
@@ -152,6 +155,41 @@ function checkout(item: Checkout): LiveCheckout {
       )
       if (data.comparisonId !== options.comparisonId) throw new Error('Unexpected comparison')
       return data
+    },
+    async history(cursor, signal) {
+      const query = cursor ? '?' + new URLSearchParams({ cursor }) : ''
+      const { data, generation } = await read(
+        url + '/history' + query,
+        historyPageSchema,
+        signal,
+        target,
+      )
+      if (!generation) throw new Error('Missing history generation')
+      return { ...data, generation }
+    },
+    async commit(oid, generation, signal) {
+      const query = new URLSearchParams({ generation })
+      const { data } = await read(
+        url + '/commits/' + encodeURIComponent(oid) + '?' + query,
+        commitDetailSchema,
+        signal,
+        target,
+        generation,
+      )
+      if (data.oid !== oid) throw new Error('Unexpected commit')
+      return data
+    },
+    async commitChanges(oid, generation, parent, signal) {
+      const query = new URLSearchParams({ generation })
+      if (parent !== undefined) query.set('parent', String(parent))
+      const changes = await pages(
+        url + '/commits/' + encodeURIComponent(oid) + '/changes?' + query,
+        changeSchema,
+        signal,
+        target,
+        generation,
+      )
+      return changes.map(fileChange)
     },
   }
 }

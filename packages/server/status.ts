@@ -29,7 +29,7 @@ export type Snapshot = {
 }
 
 const nonce = randomUUID()
-const kinds: Record<string, Change['kind']> = {
+export const kinds: Record<string, Change['kind']> = {
   A: 'add',
   M: 'modify',
   D: 'delete',
@@ -37,7 +37,7 @@ const kinds: Record<string, Change['kind']> = {
   C: 'copy',
   T: 'type',
 }
-function display(raw: string) {
+export function display(raw: string) {
   return raw.replace(/[\\\x00-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]/g, (char) => {
     if (char === '\\') return '\\\\'
     if (char === '\n') return '\\n'
@@ -47,7 +47,7 @@ function display(raw: string) {
   })
 }
 
-function blob(label: string, mode: string, oid: string): Input | null {
+export function blob(label: string, mode: string, oid: string): Input | null {
   if (mode === '000000') return null
   if (!/^[a-f0-9]{40}(?:[a-f0-9]{24})?$/.test(oid) || /^0+$/.test(oid)) throw unavailable()
   return { label, mode, version: oid }
@@ -133,9 +133,29 @@ function parseHeader(headers: Map<string, string>) {
   return { head, upstream }
 }
 
+// A branch can advance without changing the symbolic HEAD file. Check the
+// resolved object as well as both files around the entire porcelain scan.
+async function checkpoint(git: Git, repo: Repository) {
+  const [head, index, oid] = await Promise.all([
+    stat(join(repo.gitDir, 'HEAD')),
+    stat(join(repo.gitDir, 'index')),
+    git(repo.root, ['rev-parse', '--revs-only', 'HEAD']),
+  ])
+  return hash(head ? fileVersion(head) : '', index ? fileVersion(index) : '', oid)
+}
+
 export async function scan(git: Git, repo: Repository): Promise<Snapshot> {
+  if (repo.checkout.bare) throw unsupported()
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const before = await checkpoint(git, repo)
+    const result = await scanOnce(git, repo)
+    if (before === (await checkpoint(git, repo))) return result
+  }
+  throw new ReadError(409, 'BUSY', 'Git is updating the checkout.', true)
+}
+
+async function scanOnce(git: Git, repo: Repository): Promise<Snapshot> {
   const { root, gitDir, checkout } = repo
-  if (checkout.bare) throw unsupported()
   const state = await operation(gitDir)
   const output = await git(root, [
     'status',

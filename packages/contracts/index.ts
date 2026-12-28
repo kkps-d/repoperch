@@ -1,4 +1,7 @@
 import { z } from 'zod'
+import { headSchema, upstreamSchema } from './history.ts'
+
+export * from './history.ts'
 
 const id = z.string().min(1)
 export const targetSchema = z.object({ host: id, repo: id, worktree: id })
@@ -18,23 +21,11 @@ export const checkoutSchema = z.object({
   bare: z.boolean(),
   objectFormat: z.enum(['sha1', 'sha256']),
 })
-const oid = z.string().regex(/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/)
 const count = z.int().nonnegative()
 export const statusSchema = z.object({
   snapshot: id,
-  head: z.discriminatedUnion('kind', [
-    z.object({ kind: z.literal('unborn'), branch: id }),
-    z.object({ kind: z.literal('branch'), branch: id, oid }),
-    z.object({ kind: z.literal('detached'), oid }),
-  ]),
-  upstream: z
-    .object({
-      ref: id,
-      ahead: count.nullable(),
-      behind: count.nullable(),
-      state: z.enum(['available', 'missing', 'unknown']),
-    })
-    .nullable(),
+  head: headSchema,
+  upstream: upstreamSchema,
   counts: z.object({
     distinct: count,
     staged: count,
@@ -112,3 +103,5 @@ export type Envelope<T> = {
   target?: Target
   generation?: string
 }
+
+export * from './events.ts'

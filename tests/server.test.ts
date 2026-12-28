@@ -12,6 +12,33 @@ import {
   type Target,
 } from '@forkette/contracts'
 import { partiallyStaged, repository } from './repository'
+import { discover, gitReader, type Git } from '../packages/server/git'
+import { scan } from '../packages/server/status'
+
+test('retries unstable index scans and bounds retries during sustained edits', async () => {
+  const repo = fixture(true)
+  const git = await gitReader()
+  const target = await discover(git, repo.path)
+  let scans = 0
+  let edits = 1
+  const concurrent = Object.assign(
+    async (...args: Parameters<Git>) => {
+      const output = await git(...args)
+      if (args[1][0] === 'status' && ++scans <= edits) {
+        repo.write('agent.txt', 'edit ' + scans)
+        repo.git('add', 'agent.txt')
+      }
+      return output
+    },
+    { configKeys: git.configKeys },
+  )
+  const stable = await scan(concurrent, target)
+  expect(scans).toBe(2)
+  expect(stable.status.counts.staged).toBe(2)
+  edits = 10
+  await expect(scan(concurrent, target)).rejects.toMatchObject({ code: 'BUSY' })
+  expect(scans).toBe(5)
+}, 15000)
 
 const inventory = '/api/v1/hosts/local/repositories'
 const headers = { host: '127.0.0.1:4317', 'x-forkette': '1' }

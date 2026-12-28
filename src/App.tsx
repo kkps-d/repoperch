@@ -1,9 +1,10 @@
 import { GitFork, FolderGit2 } from 'lucide-react'
-import type { Target } from '@forkette/contracts'
+import type { InvalidationArea, Target } from '@forkette/contracts'
 import { useMenu, copy } from './Menu'
 import {
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   type KeyboardEvent as ReactKeyboardEvent,
@@ -25,9 +26,24 @@ import { NativeSelect } from '@/components/ui/native-select'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Action, Divider, Filter, Icon } from './controls'
 import { Graph } from './Graph'
+import { History, type HistoryPosition } from './History'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { identity, type AnyCheckout, type Provider, type Ref } from './data/model'
-import { workingQuery, snapshotQuery, searchQuery, targetKey } from './data/queries'
+import {
+  identity,
+  type AnyCheckout,
+  type LiveCheckout,
+  type Provider,
+  type Ref,
+} from './data/model'
+import {
+  historyHeadQuery,
+  historyQuery,
+  workingQuery,
+  snapshotQuery,
+  searchQuery,
+  targetKey,
+} from './data/queries'
+import { useCheckoutEvents } from './data/events'
 import { initialWorkspace, page, searchModes, serialize, type Page } from './workspace'
 import { ReadState, EmptyInventory } from './ReadState'
 import { FileTools } from './Timeline'
@@ -74,6 +90,17 @@ export function App({ provider, ...navigation }: Navigation & { provider: Provid
   )
 }
 
+// Background tabs need the dirty indicator, but no event stream or diff reads.
+function BackgroundChanges({ target, open }: { target: LiveCheckout; open: () => void }) {
+  const { data: count } = useQuery({
+    ...snapshotQuery(target),
+    select: (snapshot) => snapshot.status.counts.distinct,
+    refetchInterval: 60_000,
+    refetchIntervalInBackground: true,
+  })
+  return count ? <button className="dirty" aria-label="Open Local Changes" onClick={open} /> : null
+}
+
 function Workspace({
   provider,
   targets,
@@ -96,6 +123,10 @@ function Workspace({
       setTabs((current) => (current.includes(active) ? current : [...current, active]))
   }, [requested, active])
   const [pages, setPages] = useState(saved.pages)
+  const [historyPositions] = useState<HistoryPosition[]>(() =>
+    targets.map(() => ({ top: 0, left: 0, trail: [], renewal: 0 })),
+  )
+  const [manualHistoryRefresh, setManualHistoryRefresh] = useState<{ key: string; time: number }>()
   const [panel, setPanel] = useState(saved.tabs.length || requested >= 0 ? '' : 'Open')
   const [drawer, setDrawer] = useState(false)
   const [hidden, setHidden] = useState(saved.hidden)
@@ -185,6 +216,14 @@ function Workspace({
   const navWidth = Math.min(size.width - 720, width)
   const demoWorking = useQuery(workingQuery(target))
   const snapshot = useQuery(snapshotQuery(target))
+  const checkoutKey = identity(target)
+  const subscription = useMemo(
+    () => (target.live ? target : undefined),
+    [checkoutKey, target.generation],
+  )
+  const events = useCheckoutEvents(subscription, (areas, checkout, signal) =>
+    reconcile(checkout, areas, signal),
+  )
   const working = target.live ? snapshot : demoWorking
   const files = (target.live ? snapshot.data?.files : demoWorking.data) ?? {}
   const status = snapshot.data?.status
@@ -257,6 +296,7 @@ function Workspace({
     setDrawer(false)
   }
   function view(name: View) {
+    if (state.view !== name) setPreview(false)
     update({ view: name })
     setDrawer(false)
   }
@@ -265,13 +305,53 @@ function Workspace({
     setQuery('')
   }
   function find() {
-    if (state.view === 'All Commits') {
+    if (target.live && state.view === 'All Commits') return
+    if (state.view === 'All Commits' && !target.live) {
       update({ mode: 'Message' })
       setDrawer(true)
       setHidden(false)
     }
     const selector = state.view === 'All Commits' ? 'aside .filter input' : 'main .filter input'
     requestAnimationFrame(() => document.querySelector<HTMLInputElement>(selector)?.focus())
+  }
+  async function reconcile(
+    checkout: LiveCheckout,
+    areas: InvalidationArea[],
+    signal?: AbortSignal,
+  ) {
+    const refs = areas.includes('refs') || areas.includes('resync')
+    const local = async () => {
+      if (checkout.bare) return
+      const query = snapshotQuery(checkout)
+      const before = client.getQueryData(query.queryKey)?.status.snapshot
+      await client.invalidateQueries(
+        { queryKey: query.queryKey },
+        { throwOnError: true, cancelRefetch: false },
+      )
+      if (signal?.aborted) return
+      const after = client.getQueryData(query.queryKey)?.status.snapshot
+      if (after && after === before) {
+        await client.invalidateQueries(
+          { queryKey: [...targetKey(checkout), 'diff', after] },
+          { throwOnError: true, cancelRefetch: false },
+        )
+      }
+    }
+    const history = historyQuery(checkout)
+    const probe = historyHeadQuery(checkout)
+    const reads: Promise<unknown>[] = [local()]
+    if (refs && client.getQueryData(history.queryKey)) {
+      reads.push(
+        client.fetchQuery({
+          ...probe,
+          queryFn: ({ signal: querySignal }) =>
+            checkout.history(null, signal ? AbortSignal.any([signal, querySignal]) : querySignal),
+        }),
+      )
+    }
+    const result = await Promise.allSettled(reads)
+    const failure = result.find((read) => read.status === 'rejected')
+    if (failure?.status === 'rejected') throw failure.reason
   }
   async function refresh() {
     setPanel('')
@@ -284,15 +364,8 @@ function Workspace({
           await client.invalidateQueries({ queryKey: inventory }, { throwOnError: true })
           const updated = client.getQueryData<AnyCheckout[]>(inventory)
           if (!updated?.some((item) => identity(item) === identity(target))) return
-          const query = snapshotQuery(target)
-          await client.invalidateQueries({ queryKey: query.queryKey }, { throwOnError: true })
-          const snapshot = client.getQueryData(query.queryKey)?.status?.snapshot
-          if (snapshot) {
-            await client.invalidateQueries(
-              { queryKey: [...targetKey(target), 'diff', snapshot] },
-              { throwOnError: true },
-            )
-          }
+          await reconcile(target, ['resync'])
+          setManualHistoryRefresh({ key: checkoutKey, time: Date.now() })
         } else {
           await client.invalidateQueries({ queryKey: targetKey(target) }, { throwOnError: true })
         }
@@ -364,8 +437,8 @@ function Workspace({
   })
   const commands = [
     { name: 'Refresh', run: refresh },
-    ...(target.bare && target.live ? [] : [{ name: 'Find', run: find }]),
-    ...(target.live ? [] : [{ name: 'All Commits', run: () => view('All Commits') }]),
+    ...(target.live && state.view === 'All Commits' ? [] : [{ name: 'Find', run: find }]),
+    { name: 'All Commits', run: () => view('All Commits') },
     ...(target.bare ? [] : [{ name: 'Local Changes', run: () => view('Local Changes') }]),
     { name: 'Reset layout', run: reset },
   ]
@@ -469,8 +542,6 @@ function Workspace({
           Local Changes{dirty > 0 && <Badge className="count">{dirty}</Badge>}
         </Button>
         <Button
-          disabled={target.live}
-          title={target.live ? 'Commit history is unavailable' : ''}
           className={state.view === 'All Commits' ? 'chosen' : ''}
           onClick={() => view('All Commits')}
         >
@@ -649,8 +720,24 @@ function Workspace({
         </Tabs>
       )}
       <footer>
-        <span className={disconnected ? 'dot offline' : 'dot'} />
-        {disconnected ? 'Offline' : 'Connected'}
+        <span
+          className={
+            disconnected || events.state === 'stale' || events.state === 'unavailable'
+              ? 'dot offline'
+              : 'dot'
+          }
+        />
+        {disconnected
+          ? 'Offline'
+          : !target.live
+            ? 'Connected'
+            : {
+                stale: 'Offline',
+                unavailable: 'Unavailable',
+                polling: 'Polling',
+                connecting: 'Connecting',
+                live: working.isFetching && working.data ? 'Updating…' : 'Connected',
+              }[events.state]}
         {live ? (
           <Button
             aria-live="polite"
@@ -682,7 +769,12 @@ function Workspace({
             <Action icon="refresh" label="Refresh" click={refresh}>
               Refresh
             </Action>
-            <Action icon="find" label="Find" click={find} disabled={target.live && target.bare}>
+            <Action
+              icon="find"
+              label="Find"
+              click={find}
+              disabled={target.live && state.view === 'All Commits'}
+            >
               Find
             </Action>
           </div>
@@ -756,14 +848,18 @@ function Workspace({
                   {targets[index].name}
                   {targets[index].tabSuffix ? ' · ' + targets[index].tabSuffix : ''}
                 </button>
-                {(index === active && working.data
-                  ? dirty > 0
-                  : !targets[index].live && targets[index].dirty) && (
-                  <button
-                    className="dirty"
-                    aria-label="Open Local Changes"
-                    onClick={() => openChanges(index)}
-                  />
+                {index !== active && targets[index].live && !targets[index].bare ? (
+                  <BackgroundChanges target={targets[index]} open={() => openChanges(index)} />
+                ) : (
+                  (index === active && working.data
+                    ? dirty > 0
+                    : !targets[index].live && targets[index].dirty) && (
+                    <button
+                      className="dirty"
+                      aria-label="Open Local Changes"
+                      onClick={() => openChanges(index)}
+                    />
+                  )
                 )}
                 <Action
                   icon="close"
@@ -774,10 +870,9 @@ function Workspace({
             ))}
           </div>
           <Action icon="plus" label="Open repository" click={() => show('Open')} />
-          {narrow && !target.live && (
+          {narrow && !target.bare && (
             <Button
               onClick={() => view(state.view === 'All Commits' ? 'Local Changes' : 'All Commits')}
-              disabled={target.bare}
             >
               {state.view === 'All Commits' ? 'Local Changes' : 'All Commits'}
             </Button>
@@ -812,11 +907,25 @@ function Workspace({
             {disconnected && (
               <div className="banner">{target.host} offline · Showing cached results</div>
             )}
-            {working.isError && <ReadState result={working} label="local changes" />}
-            {working.isFetching && working.data && (
-              <span role="status" className="banner">
-                Refreshing…
-              </span>
+            {target.live && events.state === 'stale' && (
+              <div className="banner" role="status">
+                Connection lost · Showing cached results
+                {events.lastContact &&
+                  ' · Last contact ' + new Date(events.lastContact).toLocaleTimeString()}
+              </div>
+            )}
+            {target.live && events.state === 'unavailable' && (
+              <div className="banner" role="status">
+                Checkout updates unavailable
+              </div>
+            )}
+            {target.live && events.state === 'polling' && (
+              <div className="banner" role="status">
+                Polling for repository updates
+              </div>
+            )}
+            {(state.view === 'Local Changes' || state.compareLocal) && working.isError && (
+              <ReadState result={working} label="local changes" />
             )}
             {(state.view === 'Local Changes' || state.compareLocal) &&
             !working.data &&
@@ -833,9 +942,18 @@ function Workspace({
                 history={() => view('All Commits')}
               />
             ) : target.live ? (
-              <div className="empty">
-                Bare repository · Local changes and commit history are unavailable
-              </div>
+              <History
+                {...props}
+                target={target}
+                position={historyPositions[active]}
+                manualRefresh={
+                  manualHistoryRefresh?.key === checkoutKey ? manualHistoryRefresh.time : 0
+                }
+                height={graphHeight}
+                maxHeight={body - 200}
+                resize={(value) => setHeight(value / body)}
+                reset={() => setHeight(0.52)}
+              />
             ) : (
               <>
                 {!state.expanded && (

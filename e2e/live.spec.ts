@@ -1,4 +1,5 @@
-import { test, expect } from '@playwright/test'
+import { test, expect, type Page } from '@playwright/test'
+import { execFileSync } from 'node:child_process'
 import { join } from 'node:path'
 import { writeFileSync } from 'node:fs'
 
@@ -53,6 +54,8 @@ test('demo is explicit and never contacts the Git service', async ({ page }) => 
 test('retries an expired comparison using fresh metadata and the selected side', async ({
   page,
 }) => {
+  // Exercise manual recovery without a watcher racing the deliberate stale read.
+  await page.route('**/events', (route) => route.abort())
   await page.goto('/')
   await expect(page.locator('main .diff .code')).toContainText('working version')
   const path = join(process.env.FORKETTE_TEST_REPO!, 'untracked.txt')
@@ -65,4 +68,158 @@ test('retries an expired comparison using fresh metadata and the selected side',
   } finally {
     writeFileSync(path, 'not staged\n')
   }
+})
+
+test('a same-length edit updates the active diff without moving the selection', async ({
+  page,
+}) => {
+  await page.goto('/')
+  const diff = page.locator('main .diff .code')
+  await expect(diff).toContainText('working version')
+  const path = join(process.env.FORKETTE_TEST_REPO!, 'file with spaces.txt')
+  try {
+    writeFileSync(path, 'updated version\n')
+    await expect(diff).toContainText('updated version', { timeout: 8000 })
+    await expect(diff).toContainText('index version')
+    await expect(page.locator('.file-row[aria-current=true]')).toHaveAttribute(
+      'title',
+      'file with spaces.txt',
+    )
+    const lines = Array.from({ length: 150 }, (_, i) => 'agent line ' + i).join('\n')
+    writeFileSync(path, lines)
+    await expect(diff).toContainText('agent line 149')
+    await diff.evaluate((el) => {
+      el.scrollTop = 500
+    })
+    writeFileSync(path, lines + '\nnext edit')
+    await expect(diff).toContainText('next edit')
+    expect(await diff.evaluate((el) => el.scrollTop)).toBeGreaterThan(400)
+  } finally {
+    writeFileSync(path, 'working version\n')
+  }
+})
+
+async function openHistory(page: Page) {
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Open', exact: true }).click()
+  await page.getByRole('option', { name: /local \/ history/ }).click()
+  await page.getByRole('button', { name: 'All Commits', exact: true }).first().click()
+  const graph = page.getByRole('listbox', { name: 'Commit history' })
+  await expect(graph).toContainText('Merge topic for review')
+  return graph
+}
+
+test('history compares a real merge to either parent and a root to the empty tree', async ({
+  page,
+}) => {
+  const graph = await openHistory(page)
+  await graph.getByText('Merge topic for review', { exact: true }).click()
+  const parents = page
+    .locator('.inspector .metadata button[title]')
+    .filter({ hasText: /^[0-9a-f]{12}$/ })
+  await expect(parents).toHaveCount(2)
+  await parents.nth(1).click()
+  await expect(graph.locator('[aria-selected=true]')).toContainText('Topic change')
+  await page.getByRole('button', { name: 'Back to previous commit' }).click()
+  await expect(graph.locator('[aria-selected=true]')).toContainText('Merge topic for review')
+  await page.getByRole('tab', { name: 'Changes', exact: true }).click()
+  const diff = page.locator('main .diff .code')
+  await expect(diff).toContainText('from topic branch')
+  await page.getByRole('combobox', { name: 'Parent' }).selectOption({ index: 1 })
+  await expect(diff).toContainText('from main branch')
+  await graph.getByText('Root for browser review', { exact: true }).click()
+  await expect(diff).toContainText('original content')
+  await page
+    .getByRole('button', { name: /^Local Changes/ })
+    .first()
+    .click()
+  await page.getByRole('button', { name: 'All Commits', exact: true }).first().click()
+  await expect(graph.locator('[aria-selected=true]')).toContainText('Root for browser review')
+})
+
+test('a ref update is offered separately while reviewing an older commit', async ({ page }) => {
+  const graph = await openHistory(page)
+  await graph.getByText('Topic change', { exact: true }).click()
+  const tag = (...args: string[]) =>
+    execFileSync('git', ['-c', 'tag.gpgSign=false', 'tag', ...args], {
+      cwd: process.env.FORKETTE_HISTORY_REPO!,
+      env: Object.fromEntries(Object.entries(process.env).filter(([key]) => !/^GIT_/i.test(key))),
+    })
+  tag('review-marker')
+  try {
+    const show = page.getByRole('button', { name: /Show new history/i })
+    await expect(show).toBeVisible({ timeout: 8000 })
+    await expect(graph.locator('[aria-selected=true]')).toContainText('Topic change')
+    await show.click()
+    await expect(graph).toContainText('review-marker')
+    await expect(graph.locator('[aria-selected=true]')).toContainText('Topic change')
+  } finally {
+    tag('-d', 'review-marker')
+  }
+})
+
+test('switching checkouts while a history read is pending isolates the next view', async ({
+  page,
+}) => {
+  let release!: () => void
+  const held = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  const received = page.waitForRequest('**/commits/*/changes?*')
+  await page.route('**/commits/*/changes?*', async (route) => {
+    await held
+    await route.continue().catch(() => {})
+  })
+  try {
+    await openHistory(page)
+    await received
+    await page.getByRole('button', { name: 'Open', exact: true }).click()
+    await page.getByRole('option', { name: /local \/ demo/ }).click()
+    await expect(page.locator('main .diff .code')).toContainText('working version')
+  } finally {
+    release()
+  }
+  await expect(page.locator('main')).not.toContainText('Merge topic for review')
+})
+
+test('reconnect reconciles edits missed while the stream was offline', async ({ page }) => {
+  let offline = true
+  await page.route('**/events', (route) => (offline ? route.abort() : route.continue()))
+  await page.goto('/')
+  const diff = page.locator('main .diff .code')
+  await expect(diff).toContainText('working version')
+  await expect(page.getByText(/Connection lost/)).toBeVisible()
+  const path = join(process.env.FORKETTE_TEST_REPO!, 'file with spaces.txt')
+  try {
+    writeFileSync(path, 'changed while disconnected\n')
+    offline = false
+    await expect(diff).toContainText('changed while disconnected', { timeout: 10000 })
+    await expect(page.getByText(/Connection lost/)).toHaveCount(0)
+  } finally {
+    writeFileSync(path, 'working version\n')
+  }
+})
+
+test('the live graph loads another page as the reviewer reaches the end', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Open', exact: true }).click()
+  await page.getByRole('option', { name: /local \/ long-history/ }).click()
+  await page.getByRole('button', { name: 'All Commits', exact: true }).first().click()
+  const graph = page.getByRole('listbox', { name: 'Commit history' })
+  await expect(graph).toContainText('Archive entry 125')
+  const pageTwo = page.waitForResponse(
+    (response) => response.url().includes('/history?cursor=') && response.ok(),
+  )
+  await graph.evaluate((el) => {
+    el.scrollTop = el.scrollHeight
+  })
+  await pageTwo
+  await expect(async () => {
+    await graph.evaluate((el) => {
+      el.scrollTop = el.scrollHeight
+    })
+    await expect(graph.getByText('Archive entry 1', { exact: true })).toBeVisible({ timeout: 500 })
+  }).toPass({ timeout: 5000 })
+  await graph.getByText('Archive entry 1', { exact: true }).click()
+  await expect(graph.locator('[aria-selected=true]')).toContainText('Archive entry 1')
 })

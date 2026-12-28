@@ -109,17 +109,56 @@ export async function gitReader(path?: string) {
     GIT_PROTOCOL_FROM_USER: '0',
   }
   let workers = 0
-  async function run(cwd: string, args: string[], limit = 8 * 1024 * 1024, signal?: AbortSignal) {
-    if (workers >= 4) throw new ReadError(409, 'BUSY', 'All Git workers are busy.', true)
-    workers++
+  const queue: (() => void)[] = []
+  const canceled = () => new ReadError(409, 'BUSY', 'Read canceled.', true)
+  const timeout = () => new ReadError(504, 'READ_TIMEOUT', 'Git timed out.', true)
+  async function acquire(signal?: AbortSignal) {
+    if (signal?.aborted) throw canceled()
+    if (workers < 4) {
+      workers++
+      return
+    }
+    if (queue.length >= 32) throw new ReadError(409, 'BUSY', 'All Git workers are busy.', true)
+    await new Promise<void>((accept, reject) => {
+      const finish = () => {
+        clearTimeout(deadline)
+        signal?.removeEventListener('abort', cancel)
+      }
+      const next = () => {
+        finish()
+        accept()
+      }
+      const fail = (error: ReadError) => {
+        finish()
+        queue.splice(queue.indexOf(next), 1)
+        reject(error)
+      }
+      const cancel = () => fail(canceled())
+      const deadline = setTimeout(() => fail(timeout()), 10000)
+      queue.push(next)
+      signal?.addEventListener('abort', cancel, { once: true })
+    })
+  }
+  async function run(
+    cwd: string,
+    args: string[],
+    limit = 8 * 1024 * 1024,
+    signal?: AbortSignal,
+    options?: { input?: string; allowedExitCodes?: readonly number[] },
+  ) {
+    const started = Date.now()
+    await acquire(signal)
     try {
+      if (signal?.aborted) throw canceled()
+      const remaining = 10000 - (Date.now() - started)
+      if (remaining <= 0) throw timeout()
       return await new Promise<Buffer>((accept, reject) => {
         const child = spawn(git, [...flags, ...args], {
           cwd,
           env,
           shell: false,
           windowsHide: true,
-          stdio: ['ignore', 'pipe', 'pipe'],
+          stdio: [options?.input === undefined ? 'ignore' : 'pipe', 'pipe', 'pipe'],
         })
         const chunks: Buffer[] = []
         let bytes = 0
@@ -128,19 +167,20 @@ export async function gitReader(path?: string) {
           failure ??= error
           child.kill('SIGKILL')
         }
-        const cancel = () => stop(new ReadError(409, 'BUSY', 'Read canceled.', true))
-        const deadline = setTimeout(
-          () => stop(new ReadError(504, 'READ_TIMEOUT', 'Git timed out.', true)),
-          10000,
-        )
+        const cancel = () => stop(canceled())
+        const deadline = setTimeout(() => stop(timeout()), remaining)
         signal?.addEventListener('abort', cancel)
         if (signal?.aborted) cancel()
-        child.stdout.on('data', (chunk: Buffer) => {
+        child.stdout!.on('data', (chunk: Buffer) => {
           bytes += chunk.length
           if (bytes > limit) stop(unsupported())
           else chunks.push(chunk)
         })
-        child.stderr.resume()
+        child.stderr!.resume()
+        child.stdin?.on('error', (error: NodeJS.ErrnoException) => {
+          if (error.code !== 'EPIPE') stop(unavailable())
+        })
+        child.stdin?.end(options?.input)
         child.on('error', () => {
           failure = unavailable()
         })
@@ -148,12 +188,15 @@ export async function gitReader(path?: string) {
           clearTimeout(deadline)
           signal?.removeEventListener('abort', cancel)
           if (failure) reject(failure)
-          else if (code !== 0) reject(unavailable())
+          else if (code !== 0 && (code === null || !options?.allowedExitCodes?.includes(code)))
+            reject(unavailable())
           else accept(Buffer.concat(chunks))
         })
       })
     } finally {
-      workers--
+      const next = queue.shift()
+      if (next) next()
+      else workers--
     }
   }
   await run(bin, ['--version'])

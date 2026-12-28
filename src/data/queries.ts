@@ -1,4 +1,4 @@
-import { QueryClient, queryOptions, skipToken } from '@tanstack/react-query'
+import { infiniteQueryOptions, QueryClient, queryOptions, skipToken } from '@tanstack/react-query'
 import {
   identity,
   type AnyCheckout,
@@ -45,6 +45,53 @@ export function diffQuery(t: LiveCheckout, options: DiffOptions) {
   return queryOptions({
     queryKey: [...targetKey(t), 'diff', options.snapshot, options],
     queryFn: ({ signal }) => t.diff(options, signal),
+  })
+}
+
+export function historyQuery(t: LiveCheckout) {
+  return infiniteQueryOptions({
+    queryKey: [...targetKey(t), 'history'],
+    initialPageParam: null as { cursor: string; generation: string } | null,
+    queryFn: async ({ pageParam, signal }) => {
+      const page = await t.history(pageParam?.cursor ?? null, signal)
+      if (pageParam && page.generation !== pageParam.generation)
+        throw new Error('History changed between pages')
+      return page
+    },
+    getNextPageParam: (page, _pages, _param, params) => {
+      if (!page.nextCursor || params.some((param) => param?.cursor === page.nextCursor))
+        return undefined
+      return { cursor: page.nextCursor, generation: page.generation }
+    },
+    gcTime: 10 * 60_000,
+  })
+}
+
+export function historyHeadQuery(t: LiveCheckout) {
+  return queryOptions({
+    queryKey: [...targetKey(t), 'history-head'],
+    queryFn: ({ signal }) => t.history(null, signal),
+    staleTime: 0,
+  })
+}
+
+export function commitQuery(t: LiveCheckout, generation: string, oid: string, renewal: number) {
+  return queryOptions({
+    queryKey: [...targetKey(t), 'commit', generation, oid, renewal],
+    queryFn: ({ signal }) => t.commit(oid, generation, signal),
+  })
+}
+
+export function commitChangesQuery(
+  t: LiveCheckout,
+  generation: string,
+  oid: string,
+  renewal: number,
+  parent?: number,
+) {
+  return queryOptions({
+    queryKey: [...targetKey(t), 'commit-changes', generation, oid, renewal, parent],
+    queryFn: ({ signal }) => t.commitChanges(oid, generation, parent, signal),
   })
 }
 

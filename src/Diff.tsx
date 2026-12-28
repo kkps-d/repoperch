@@ -98,18 +98,33 @@ type RemoteProps = Pick<Props, 'split' | 'setSplit' | 'preview' | 'setPreview'> 
   file: ApiChange
   side: string
   snapshot: string
+  refreshComparison?: () => void
 }
 
-export function RemoteDiff({ target, file, side, snapshot, ...props }: RemoteProps) {
+export function RemoteDiff({
+  target,
+  file,
+  side,
+  snapshot,
+  refreshComparison,
+  ...props
+}: RemoteProps) {
   const [context, setContext] = useState(3)
   const [ignore, setIgnore] = useState(false)
   const [expanded, setExpanded] = useState(false)
   const [pair, setPair] = useState('')
   const client = useQueryClient()
   const pairs = file.conflictPairs ?? []
+  const pairKey = (item: (typeof pairs)[number]) => JSON.stringify([item.left, item.right])
   const comparisonId =
-    pairs.find((item) => item.comparisonId === pair)?.comparisonId ?? file.comparisonId
-  const result = useQuery(diffQuery(target, { comparisonId, snapshot, context, ignore, expanded }))
+    pairs.find((item) => pairKey(item) === pair)?.comparisonId ?? file.comparisonId
+  // Review keys this component by checkout-scoped path ID and side. Keep the
+  // same pane mounted across snapshot changes so refresh preserves its view.
+  const working = side === 'Unstaged' || side === 'Staged' || side === 'Conflicts'
+  const result = useQuery({
+    ...diffQuery(target, { comparisonId, snapshot, context, ignore, expanded }),
+    placeholderData: working ? (prior) => prior : undefined,
+  })
   const data = result.data
   const caption = data
     ? (data.left?.label ?? 'Empty') + ' → ' + (data.right?.label ?? 'Empty')
@@ -120,12 +135,16 @@ export function RemoteDiff({ target, file, side, snapshot, ...props }: RemotePro
   const details = (
     <div className="diff-info">
       <span>{side}</span>
+      {result.isPlaceholderData && <span role="status">Updating…</span>}
       {modes && <code>{modes}</code>}
       {pairs.length > 1 && (
         <NativeSelect
           aria-label="Conflict comparison"
           value={comparisonId}
-          onChange={(event) => setPair(event.target.value)}
+          onChange={(event) => {
+            const selected = pairs.find((item) => item.comparisonId === event.target.value)
+            if (selected) setPair(pairKey(selected))
+          }}
         >
           {pairs.map((item) => (
             <option key={item.comparisonId} value={item.comparisonId}>
@@ -143,12 +162,18 @@ export function RemoteDiff({ target, file, side, snapshot, ...props }: RemotePro
     </div>
   )
   const stale = result.error instanceof ApiError && result.error.code === 'SNAPSHOT_CHANGED'
-  const retry = stale
-    ? () =>
-        void client.invalidateQueries({
-          queryKey: snapshotQuery(target).queryKey,
-        })
-    : undefined
+  const expired =
+    result.error instanceof ApiError &&
+    ['INVALID_QUERY', 'CURSOR_EXPIRED'].includes(result.error.code)
+  const retry =
+    expired && refreshComparison
+      ? refreshComparison
+      : stale
+        ? () =>
+            void client.invalidateQueries({
+              queryKey: snapshotQuery(target).queryKey,
+            })
+        : undefined
   const error = (result.isError || !data) && (
     <ReadState result={result} label="diff" retry={retry} />
   )
@@ -269,6 +294,7 @@ function Patch({
   const [line, setLine] = useState(''),
     [index, setIndex] = useState(0)
   const pane = useRef<HTMLDivElement>(null)
+  const anchor = useRef<{ old: number; text: string; offset: number } | null>(null)
   const patch = useMemo(
     () =>
       remote ? fromHunks(remote.data, whole) : compare(file.before, file.after, ignore, context),
@@ -284,6 +310,15 @@ function Patch({
     return () => observer.disconnect()
   }, [preview, !!patch])
   const active = Math.max(0, Math.min(index, (patch?.hunks.length ?? 1) - 1))
+  useLayoutEffect(() => {
+    const el = pane.current
+    const saved = anchor.current
+    if (!el || !saved || patch?.left[saved.old - 1] !== saved.text) return
+    const row = el.querySelector<HTMLElement>('[data-context="' + saved.old + '"]')
+    if (row)
+      el.scrollTop +=
+        row.getBoundingClientRect().top - el.getBoundingClientRect().top - saved.offset
+  }, [patch])
   useLayoutEffect(() => {
     if (find) pane.current?.parentElement?.querySelector('input')?.focus()
   }, [find])
@@ -342,6 +377,7 @@ function Patch({
       <div
         key={id}
         data-line={id}
+        data-context={!row.changed ? row.old : undefined}
         className={
           'line ' +
           (sign === '+' ? 'add' : sign === '-' ? 'remove' : '') +
@@ -534,7 +570,25 @@ function Patch({
         }
         onScroll={(e) => {
           const el = e.currentTarget
+          anchor.current = null
           if (el.scrollHeight <= el.clientHeight + 1) return
+          if (remote && el.scrollTop > 0) {
+            // Anchor to the index line, which survives insertions above it.
+            const bounds = el.getBoundingClientRect()
+            for (let y = bounds.top + 6; y < bounds.bottom; y += 16) {
+              const row = document
+                .elementFromPoint(bounds.left + 12, y)
+                ?.closest<HTMLElement>('[data-context]')
+              if (!row || !el.contains(row)) continue
+              const old = Number(row.dataset.context)
+              anchor.current = {
+                old,
+                text: left[old - 1],
+                offset: row.getBoundingClientRect().top - bounds.top,
+              }
+              break
+            }
+          }
           const pos =
             Array.from(el.querySelectorAll<HTMLElement>('[data-hunk]')).filter(
               (n) => n.offsetTop <= el.scrollTop + 2,

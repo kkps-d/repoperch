@@ -1,4 +1,11 @@
-import type { Change as ApiChange, Diff, Status, Target } from '@forkette/contracts'
+import type {
+  Change as ApiChange,
+  CommitDetail,
+  Diff,
+  GraphRow as ApiGraphRow,
+  Status,
+  Target,
+} from '@forkette/contracts'
 export type Tree = Record<string, string>
 export type Revision = {
   id: string
@@ -61,6 +68,13 @@ export interface Checkout extends Repository {
   timeline(start: number, path: string, signal: AbortSignal): Promise<Entry[]>
 }
 export type Snapshot = { status: Status; files: Working }
+export type HistoryPage = {
+  generation: string
+  items: ApiGraphRow[]
+  nextCursor: string | null
+  head: Status['head']
+  upstream: Status['upstream']
+}
 export type DiffOptions = {
   comparisonId: string
   snapshot: string
@@ -72,6 +86,14 @@ export interface LiveCheckout extends Repository {
   live: true
   snapshot(signal: AbortSignal): Promise<Snapshot>
   diff(options: DiffOptions, signal: AbortSignal): Promise<Diff>
+  history(cursor: string | null, signal: AbortSignal): Promise<HistoryPage>
+  commit(oid: string, generation: string, signal: AbortSignal): Promise<CommitDetail>
+  commitChanges(
+    oid: string,
+    generation: string,
+    parent: number | undefined,
+    signal: AbortSignal,
+  ): Promise<Change[]>
 }
 export type AnyCheckout = Checkout | LiveCheckout
 export interface Provider<T extends AnyCheckout = Checkout> {

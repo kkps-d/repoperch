@@ -1,0 +1,309 @@
+import { afterEach, expect, test } from 'vitest'
+import { readFileSync, unlinkSync } from 'node:fs'
+import { join } from 'node:path'
+import {
+  changeSchema,
+  checkoutSchema,
+  commitDetailSchema,
+  diffSchema,
+  envelopeSchema,
+  historyPageSchema,
+  pageSchema,
+  type GraphRow,
+} from '@forkette/contracts'
+import { createServer } from '@forkette/server'
+import { repository } from './repository'
+
+const inventory = '/api/v1/hosts/local/repositories'
+const headers = { host: '127.0.0.1:4317', 'x-forkette': '1' }
+const cleanup: (() => void | Promise<void>)[] = []
+afterEach(async () => {
+  while (cleanup.length) await cleanup.pop()!()
+})
+
+function fixture() {
+  const repo = repository()
+  cleanup.push(repo.dispose)
+  function commit(name: string, files: Record<string, string>, date = '2020-01-01 20:00:00 +0530') {
+    for (const [path, content] of Object.entries(files)) repo.write(path, content)
+    repo.git('add', '--all')
+    repo.git('commit', '-m', name, '-m', 'Body for ' + name, '--date=' + date)
+    return repo.git('rev-parse', 'HEAD')
+  }
+  return { ...repo, commit }
+}
+
+async function serve(...repositories: string[]) {
+  const app = await createServer({ repositories })
+  cleanup.push(() => app.close())
+  const request = (url: string) => app.inject({ headers, url })
+  async function get(url: string) {
+    const response = await request(url)
+    expect(response.statusCode, response.body.slice(0, 300)).toBe(200)
+    return response.json()
+  }
+  const checkouts = envelopeSchema(pageSchema(checkoutSchema)).parse(await get(inventory)).data
+    .items
+  const bases = checkouts.map(
+    ({ target }) => inventory + '/' + target.repo + '/worktrees/' + target.worktree,
+  )
+  const [base] = bases
+  const history = async (query?: Record<string, string>) =>
+    envelopeSchema(historyPageSchema).parse(
+      await get(base + '/history?' + new URLSearchParams(query)),
+    )
+  const detail = async (oid: string, generation: string) =>
+    envelopeSchema(commitDetailSchema).parse(
+      await get(base + '/commits/' + oid + '?' + new URLSearchParams({ generation })),
+    )
+  const changes = async (oid: string, query?: Record<string, string>) =>
+    envelopeSchema(pageSchema(changeSchema)).parse(
+      await get(base + '/commits/' + oid + '/changes?' + new URLSearchParams(query)),
+    )
+  const diff = async (comparisonId: string) =>
+    envelopeSchema(diffSchema).parse(await get(base + '/diff?comparisonId=' + comparisonId))
+  return { base, bases, request, history, detail, changes, diff }
+}
+
+test('freezes ref labels and graph lanes across page sizes and a moving branch', async () => {
+  const repo = fixture()
+  const root = repo.commit('root', { 'root.txt': 'root\n' }, '2025-01-01 20:00:00 +0530')
+  repo.git('branch', 'topic')
+  const main = repo.commit('main work', { 'main.txt': 'main\n' })
+  repo.git('checkout', 'topic')
+  const topic = repo.commit('topic work', { 'topic.txt': 'topic\n' })
+  repo.git('checkout', 'main')
+  repo.git('merge', '--no-ff', '-m', 'merge', 'topic')
+  const merge = repo.git('rev-parse', 'HEAD')
+  repo.git('tag', '-a', 'v1', '-m', 'tag', root)
+  repo.git('tag', '-a', 'nested', '-m', 'nested tag', 'v1')
+  repo.git('tag', 'blob', root + ':root.txt')
+  repo.git('update-ref', 'refs/remotes/origin/main', main)
+  repo.git('config', 'remote.origin.fetch', '+refs/heads/*:refs/remotes/origin/*')
+  repo.git('branch', '--set-upstream-to=origin/main')
+  repo.write('root.txt', 'stash\n')
+  repo.git('stash', 'push', '-m', 'excluded')
+  const stash = repo.git('rev-parse', 'refs/stash')
+  const indexFile = join(repo.path, '.git', 'index')
+  const baseline = readFileSync(indexFile)
+
+  const api = await serve(repo.path)
+  const full = await api.history({ limit: '100' })
+  const { generation } = full
+  expect(generation).toBeTruthy()
+  expect(full.data.head).toEqual({
+    kind: 'branch',
+    branch: 'main',
+    oid: merge,
+  })
+  expect(full.data.upstream).toMatchObject({
+    ref: 'origin/main',
+    ahead: 2,
+    behind: 0,
+    state: 'available',
+  })
+  expect(full.data.items.map((row) => row.oid)).toEqual(
+    repo.git('rev-list', '--topo-order', merge, topic, main, root).split('\n'),
+  )
+  expect(full.data.items[0]).toMatchObject({
+    oid: merge,
+    parents: [main, topic],
+    connected: false,
+  })
+  expect(full.data.items[0].edges).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({ from: 0, to: 0, parent: main }),
+      expect.objectContaining({ from: 0, to: 1, parent: topic }),
+    ]),
+  )
+  expect(full.data.items.find((row) => row.oid === root)?.refs).toEqual([
+    'refs/tags/nested',
+    'refs/tags/v1',
+  ])
+  expect((await api.request(api.base + '/commits/' + stash)).statusCode).toBe(404)
+  expect(readFileSync(indexFile)).toEqual(baseline)
+
+  const first = await api.history({ limit: '1' })
+  expect(first.generation).toBe(generation)
+  expect(
+    (await api.request(api.base + '/history?limit=2&cursor=' + first.data.nextCursor)).statusCode,
+  ).toBe(410)
+  const next = repo.commit('new work', { 'news.txt': 'advance\n' })
+  const rows: GraphRow[] = [...first.data.items]
+  let cursor = first.data.nextCursor
+  while (cursor) {
+    const page = await api.history({ limit: '1', cursor })
+    expect(page.generation).toBe(generation)
+    expect((await api.history({ limit: '1', cursor })).data).toEqual(page.data)
+    rows.push(...page.data.items)
+    cursor = page.data.nextCursor
+  }
+  expect(rows).toEqual(full.data.items)
+  expect((await api.detail(merge, generation!)).data.refs).toEqual(['refs/heads/main'])
+  const fresh = await api.history()
+  expect(fresh.generation).not.toBe(generation)
+  expect(fresh.data.items[0].oid).toBe(next)
+})
+
+test('returns parent-specific immutable comparisons and supports roots, renames and file paging', async () => {
+  const repo = fixture()
+  const root = repo.commit('root', {
+    'old.txt': 'rename me\n',
+    '-space [x].txt': 'unchanged\n',
+  })
+  repo.git('branch', 'topic')
+  repo.git('mv', 'old.txt', 'new.txt')
+  const main = repo.commit('rename', { 'main.txt': 'ours\n' })
+  repo.git('checkout', 'topic')
+  const topic = repo.commit('theirs', { 'topic.txt': 'theirs\n' })
+  repo.git('checkout', 'main')
+  repo.git('merge', '--no-ff', '-m', 'merge', 'topic')
+  const merge = repo.git('rev-parse', 'HEAD')
+  const other = fixture()
+  other.commit('different repository', { 'other.txt': 'elsewhere\n' })
+  const api = await serve(repo.path, other.path)
+  const { generation = '' } = await api.history()
+  const detail = await api.detail(root, generation)
+  expect(detail.data).toMatchObject({
+    oid: root,
+    parents: [],
+    author: 'Fixture',
+    committer: 'Fixture',
+    authorOffsetMinutes: 330,
+    authoredAt: '2020-01-01T14:30:00.000Z',
+    message: 'root\n\nBody for root\n',
+  })
+  const rootPage = await api.changes(root, { generation, limit: '1' })
+  expect(rootPage.generation).toBe(generation)
+  expect(rootPage.data.items[0]).toMatchObject({
+    kind: 'add',
+    displayPath: '-space [x].txt',
+  })
+  const handle = rootPage.data.items[0].comparisonId
+  const cursor = rootPage.data.nextCursor!
+  expect((await api.request(api.bases[1] + '/diff?comparisonId=' + handle)).statusCode).toBe(400)
+  expect(
+    (await api.request(api.bases[1] + '/commits/' + root + '/changes?limit=1&cursor=' + cursor))
+      .statusCode,
+  ).toBe(410)
+
+  const [renamed] = (await api.changes(main, { generation })).data.items.filter(
+    (file) => file.kind === 'rename',
+  )
+  expect(renamed).toMatchObject({
+    previousPath: 'old.txt',
+    displayPath: 'new.txt',
+  })
+  expect((await api.diff(renamed.comparisonId)).data).toMatchObject({
+    before: 'rename me\n',
+    after: 'rename me\n',
+  })
+
+  expect((await api.detail(merge, generation)).data.parents).toEqual([main, topic])
+  const first = (await api.changes(merge, { generation })).data.items
+  const second = (await api.changes(merge, { generation, parent: '2' })).data.items
+  expect(first.map((item) => item.displayPath)).toEqual(['topic.txt'])
+  expect(second.map((item) => item.displayPath)).toEqual(['main.txt', 'new.txt'])
+  expect((await api.diff(second[0].comparisonId)).data).toMatchObject({
+    before: null,
+    after: 'ours\n',
+  })
+  expect((await api.request(api.base + '/commits/' + merge + '/changes?parent=3')).statusCode).toBe(
+    400,
+  )
+  expect((await api.request(api.base + '/commits/' + root + '/changes?parent=1')).statusCode).toBe(
+    400,
+  )
+  expect((await api.request(api.base + '/commits/HEAD')).statusCode).toBe(400)
+
+  repo.commit('move refs', { 'new.txt': 'live edits\n' })
+  const secondPage = await api.changes(root, { limit: '1', cursor })
+  expect(secondPage.generation).toBe(generation)
+  expect(secondPage.data.items[0]).toMatchObject({ displayPath: 'old.txt' })
+  expect(await api.diff(handle)).toMatchObject({
+    generation,
+    data: { before: null, after: 'unchanged\n' },
+  })
+})
+
+test('supports unborn, detached and shallow HEAD without pretending boundaries are roots', async () => {
+  const repo = fixture()
+  const api = await serve(repo.path)
+  expect((await api.history()).data).toEqual({
+    items: [],
+    nextCursor: null,
+    upstream: null,
+    head: { kind: 'unborn', branch: 'main' },
+  })
+  const root = repo.commit('root', { 'root.txt': 'root\n' })
+  const tip = repo.commit('tip', { 'root.txt': 'tip\n' })
+  repo.git('checkout', '--detach', root)
+  expect((await api.history()).data).toMatchObject({
+    head: { kind: 'detached', oid: root },
+  })
+  expect((await api.history()).data.items.find((row) => row.oid === root)?.refs).toContain('HEAD')
+
+  repo.git('checkout', 'main')
+  repo.write('.git/shallow', tip + '\n')
+  expect((await api.request(api.base + '/commits/' + tip + '/changes')).statusCode).toBe(422)
+  unlinkSync(join(repo.path, '.git', 'objects', root.slice(0, 2), root.slice(2)))
+  const page = await api.history()
+  expect(page.data.items).toMatchObject([
+    { oid: tip, parents: [root], edges: [{ boundary: true, parent: root }] },
+  ])
+  expect((await api.request(api.base + '/commits/' + tip + '/changes')).statusCode).toBe(422)
+  unlinkSync(join(repo.path, '.git', 'shallow'))
+  expect((await api.history()).data.items).toMatchObject([
+    { oid: tip, parents: [root], edges: [{ boundary: true, parent: root }] },
+  ])
+})
+
+test('preserves the stored order of three merge parents and compares against the third one', async () => {
+  const repo = fixture()
+  const root = repo.commit('root', { 'file.txt': 'root\n' })
+  const parents = []
+  for (const name of ['second', 'first', 'third']) {
+    repo.git('checkout', '--detach', root)
+    parents.push(repo.commit(name, { 'file.txt': name + '\n' }))
+  }
+  const tree = repo.git('rev-parse', parents[1] + '^{tree}')
+  const merge = repo.git(
+    'commit-tree',
+    tree,
+    ...parents.flatMap((oid) => ['-p', oid]),
+    '-m',
+    'octopus',
+  )
+  repo.git('update-ref', 'refs/heads/main', merge)
+  repo.git('checkout', 'main')
+  const api = await serve(repo.path)
+  const { data, generation } = await api.history()
+  expect(data.items[0]).toMatchObject({ oid: merge, parents, outgoing: 3 })
+  expect(data.items[0].edges.map((edge) => edge.parent)).toEqual(parents)
+  expect((await api.detail(merge, generation!)).data.parents).toEqual(parents)
+  const [changed] = (await api.changes(merge, { parent: '3' })).data.items
+  expect((await api.diff(changed.comparisonId)).data).toMatchObject({
+    before: 'third\n',
+    after: 'first\n',
+  })
+})
+
+test('serves full SHA-256 history from a registered bare repository', async () => {
+  const repo = fixture()
+  const bare = join(repo.root, 'sha256.git')
+  repo.git('init', '--bare', '--object-format=sha256', '-b', 'main', bare)
+  repo.write('tracked.txt', 'tracked\n')
+  repo.git('--git-dir=' + bare, '--work-tree=' + repo.path, 'add', '--', 'tracked.txt')
+  const tree = repo.git('--git-dir=' + bare, 'write-tree')
+  const oid = repo.git('--git-dir=' + bare, 'commit-tree', tree, '-m', 'root')
+  repo.git('--git-dir=' + bare, 'update-ref', 'refs/heads/main', oid)
+  const api = await serve(bare)
+  const history = await api.history()
+  expect(oid).toMatch(/^[a-f0-9]{64}$/)
+  expect(history.data.items).toMatchObject([{ oid, parents: [], refs: ['refs/heads/main'] }])
+  const [change] = (await api.changes(oid)).data.items
+  expect((await api.diff(change.comparisonId)).data).toMatchObject({
+    before: null,
+    after: 'tracked\n',
+  })
+})

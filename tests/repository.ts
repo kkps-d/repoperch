@@ -4,9 +4,9 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 // Git writes are confined to disposable fixtures. Ignore developer hooks and signing defaults.
-export function repository() {
+export function repository(name = 'demo') {
   const root = mkdtempSync(join(tmpdir(), 'forkette test '))
-  const path = join(root, 'demo')
+  const path = join(root, name)
   mkdirSync(path)
   const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !/^GIT_/i.test(key)))
   const git = (...args: string[]) =>

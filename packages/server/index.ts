@@ -1,7 +1,7 @@
-import Fastify, { type FastifyRequest } from 'fastify'
+import Fastify, { type FastifyReply, type FastifyRequest } from 'fastify'
 import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
-import { sideSchema, targetSchema, type Host, type Target } from '@forkette/contracts'
+import { oidSchema, sideSchema, targetSchema, type Host, type Target } from '@forkette/contracts'
 import {
   discover,
   gitReader,
@@ -14,6 +14,8 @@ import {
 } from './git.ts'
 import { scan, type Snapshot } from './status.ts'
 import { preview } from './diff.ts'
+import { historyReader } from './history.ts'
+import { createRepositoryEvents } from './events.ts'
 
 type Options = { repositories: string[]; gitPath?: string; origins?: string[] }
 const prefix = '/api/v1'
@@ -38,6 +40,14 @@ const diffQuery = z.strictObject({
   whitespace: z.enum(['exact', 'ignore']).default('exact'),
   size: z.enum(['normal', 'expanded']).default('normal'),
 })
+const historyQuery = z.strictObject(paging)
+const commitParams = targetSchema.extend({ oid: oidSchema })
+const commitQuery = z.strictObject({ generation: id.optional() })
+const commitChangesQuery = z.strictObject({
+  ...paging,
+  ...commitQuery.shape,
+  parent: integer(1, 65535).optional(),
+})
 const invalid = () => new ReadError(400, 'INVALID_QUERY', 'Invalid request parameters.')
 const forbidden = () => new ReadError(403, 'FORBIDDEN', 'This request is not authorized.')
 const loopback = /^(?:localhost|127\.0\.0\.1|\[::1\])(?::\d{1,5})?$/i
@@ -52,14 +62,29 @@ export async function createServer(options: Options) {
     requestIdHeader: false,
   })
   const git = await gitReader(options.gitPath)
+  const history = historyReader(git)
+  const events = createRepositoryEvents()
+  server.addHook('preClose', async () => events.close())
   const repositories = new Map<string, Repository>()
   for (const registered of options.repositories) {
     const repository = await discover(git, registered)
     repositories.set(repository.checkout.target.worktree, repository)
   }
-  const cursors = new Map<string, { key: string; offset: number }>()
+  const cursors = new Map<
+    string,
+    {
+      key: string
+      offset: number
+      history?: { target: string; generation: string }
+    }
+  >()
   const nonce = randomUUID()
-  function page<T>(items: T[], query: { limit: number; cursor?: string }, key: string) {
+  function page<T>(
+    items: T[],
+    query: { limit: number; cursor?: string },
+    key: string,
+    history?: { target: string; generation: string },
+  ) {
     key = hash(key, String(query.limit))
     const cursor = query.cursor && cursors.get(query.cursor)
     if (query.cursor && (!cursor || cursor.key !== key)) {
@@ -70,7 +95,7 @@ export async function createServer(options: Options) {
     const nextCursor = next < items.length ? hash(nonce, key, String(next)) : null
     if (nextCursor) {
       if (cursors.size >= 1024) cursors.delete(cursors.keys().next().value!)
-      cursors.set(nextCursor, { key, offset: next })
+      cursors.set(nextCursor, { key, offset: next, history })
     }
     return { items: items.slice(offset, next), nextCursor }
   }
@@ -115,6 +140,17 @@ export async function createServer(options: Options) {
     )
       throw missing()
     return repo
+  }
+  async function whileConnected<T>(reply: FastifyReply, read: (signal: AbortSignal) => Promise<T>) {
+    const controller = new AbortController()
+    const cancel = () => controller.abort()
+    reply.raw.once('close', cancel)
+    if (reply.raw.destroyed) cancel()
+    try {
+      return await read(controller.signal)
+    } finally {
+      reply.raw.off('close', cancel)
+    }
   }
   server.addHook('onRequest', async (request, reply) => {
     if (!request.url.startsWith('/api/') && !request.routeOptions.url?.startsWith(prefix + '/'))
@@ -164,7 +200,7 @@ export async function createServer(options: Options) {
       name: 'Local',
       online: true,
       lastContact: new Date().toISOString(),
-      capabilities: ['status', 'changes', 'diff'],
+      capabilities: ['status', 'changes', 'diff', 'history', 'events'],
     }
     return envelope([host])
   })
@@ -206,10 +242,65 @@ export async function createServer(options: Options) {
       query.snapshot,
     )
   })
+  server.get(targetPath + '/history', async (request, reply) => {
+    const query = historyQuery.parse(request.query)
+    const repo = await authorized(registered(request))
+    const { data, generation } = await whileConnected(reply, (signal) =>
+      history.page(repo, query, signal),
+    )
+    return envelope(data, repo.checkout.target, generation)
+  })
+  server.get(targetPath + '/commits/:oid', async (request, reply) => {
+    const { oid } = commitParams.parse(request.params)
+    const { generation } = commitQuery.parse(request.query)
+    const repo = await authorized(registered(request))
+    const { data, traversal } = await whileConnected(reply, (signal) =>
+      history.detail(repo, oid, generation, signal),
+    )
+    return envelope(data, repo.checkout.target, traversal.generation)
+  })
+  server.get(targetPath + '/commits/:oid/changes', async (request, reply) => {
+    const { oid } = commitParams.parse(request.params)
+    const query = commitChangesQuery.parse(request.query)
+    const repo = await authorized(registered(request))
+    const target = repo.checkout.target.worktree
+    const prior = query.cursor ? cursors.get(query.cursor)?.history : undefined
+    if (
+      query.cursor &&
+      (!prior ||
+        prior.target !== target ||
+        (query.generation && prior.generation !== query.generation))
+    ) {
+      throw new ReadError(410, 'CURSOR_EXPIRED', 'Refresh the list to continue.')
+    }
+    const generation = prior?.generation ?? query.generation
+    const result = await whileConnected(reply, (signal) =>
+      history.changes(repo, oid, generation, query.parent, signal),
+    )
+    const data = page(result.items, query, result.key, {
+      target,
+      generation: result.traversal.generation,
+    })
+    history.issue(result.traversal, data.items, result.pairs)
+    return envelope(data, repo.checkout.target, result.traversal.generation)
+  })
+  server.get(targetPath + '/events', async (request, reply) => {
+    empty.parse(request.query)
+    const repo = await authorized(registered(request))
+    events.subscribe(repo, request, reply, () => authorized(repo))
+  })
   server.get(targetPath + '/diff', async (request, reply) => {
     const query = diffQuery.parse(request.query)
     const repo = registered(request)
     const target = repo.checkout.target
+    const historical = history.comparison(repo, query.comparisonId)
+    if (historical) {
+      await authorized(repo)
+      const data = await whileConnected(reply, (signal) =>
+        preview(git, repo, historical.pair, query, signal),
+      )
+      return envelope(data, target, historical.generation)
+    }
     if (!previous.get(target.worktree)?.pairs.has(query.comparisonId)) {
       if (expired.get(query.comparisonId) === target.worktree) throw stale()
       throw invalid()
@@ -217,17 +308,12 @@ export async function createServer(options: Options) {
     const snapshot = await current(repo)
     const pair = snapshot.pairs.get(query.comparisonId)
     if (!pair) throw stale()
-    const controller = new AbortController()
-    const cancel = () => controller.abort()
-    reply.raw.once('close', cancel)
-    try {
-      const data = await preview(git, repo, pair, query, controller.signal)
+    return whileConnected(reply, async (signal) => {
+      const data = await preview(git, repo, pair, query, signal)
       const verified = await current(repo)
       if (verified.status.snapshot !== snapshot.status.snapshot) throw stale()
       return envelope(data, repo.checkout.target, snapshot.status.snapshot)
-    } finally {
-      reply.raw.off('close', cancel)
-    }
+    })
   })
   return server
 }

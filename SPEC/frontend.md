@@ -7,14 +7,14 @@
 | Layer | Technology | Current scope |
 | --- | --- | --- |
 | Monorepo | pnpm workspaces | Vite app at the root and shared TypeScript contracts in `packages/contracts` |
-| Backend | Node.js, TypeScript, Fastify | Loopback-only Local Changes API in `packages/server` |
-| Git integration | Native Git CLI through `child_process.spawn` | Status, tracked blobs and worktree metadata |
+| Backend | Node.js, TypeScript, Fastify | Loopback-only read API and event streams in `packages/server` |
+| Git integration | Native Git CLI through `child_process.spawn` | Status, worktrees, refs, history, trees and tracked blobs |
 | Frontend | React, Vite, TanStack Router | Checkout links, browser history and workspace |
 | Data fetching | TanStack Query | Cached and cancellable provider reads |
 | Styling | Tailwind CSS, shadcn/ui | Shared components, Radix UI interactions, Lucide icons and [semantic tokens](ui/design-system.md). Tailwind preflight is omitted to preserve desktop sizing. |
 | Virtualization | TanStack Virtual | Large file lists. The graph uses a fixed-height window. |
-| Live updates | Server-Sent Events | Planned invalidations. Development scenarios currently simulate changes. |
-| Validation | Zod | Shared target, checkout route and saved workspace |
+| Live updates | Server-Sent Events | Active checkout invalidations, reconnect and periodic reconciliation |
+| Validation | Zod | Shared API and event schemas, checkout route and saved workspace |
 | Testing | Vitest, Playwright | Provider and workspace tests plus browser workflows |
 
 ## Data boundary
@@ -23,7 +23,11 @@ The application entry point passes one provider into `mount`, which owns a route
 
 The UI consumes `src/data/model.ts`. Live inventory supplies checkout metadata. Only the demo provider supplies an in-memory history index. Synchronous graph geometry and revision summaries are pure lookups. Working files, search, inspection and file history are asynchronous and receive an AbortSignal. Fixture-specific ordering, generated file trees, comparisons and line ownership stay behind the mock provider. Keep imports of raw fixture data outside React views.
 
-Live status reads supply a snapshot ID. Paginate the change lists for nonempty sides of that snapshot, then fetch a diff only for the selected comparison. Each response must match the checkout and snapshot. Retry an expired comparison by fetching a new snapshot and matching the selected path ID and side. The API returns bounded before and after strings for Whole file alongside positioned hunks for normal display. The demo provider computes changes in memory. Future history integration will need paged reads and full OIDs.
+Live status reads supply a snapshot ID. Paginate the change lists for nonempty sides of that snapshot, then fetch a diff only for the selected comparison. Each response must match the checkout and snapshot. Retry an expired comparison by fetching a new snapshot and matching the selected path ID and side. The API returns bounded before and after strings for Whole file alongside positioned hunks for normal display. The demo provider computes changes in memory.
+
+Live history uses an infinite query over frozen graph pages. `src/History.tsx` windows the loaded rows, tracks selection by full OID and probes the latest generation separately. `src/Review.tsx` keys the changed files by generation, commit and parent. Historical and working comparisons share the diff viewer.
+
+`src/data/events.ts` consumes SSE through fetch so it can send the local API header and resume cursor. One subscription follows the selected checkout. Inactive workspace tabs poll status every 60 seconds for dirty indicators and reconcile on selection. The hidden browser document uses a slower timer. The demo never opens a stream.
 
 ## Navigation and state
 

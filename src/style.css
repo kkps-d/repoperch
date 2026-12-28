@@ -520,6 +520,36 @@ footer span:last-child {
 .graph {
   container-type: inline-size;
 }
+.live-history .columns {
+  grid-template-columns: var(--lane-width) minmax(180px, 1fr) 120px 112px 142px;
+  min-width: calc(var(--lane-width) + 554px);
+}
+.live-history .columns.header {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+.live-history .columns .author,
+.live-history .columns .date {
+  display: block;
+}
+.history-banner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.live-metadata {
+  grid-template-columns: 75px minmax(0, 1fr);
+}
+.live-commit-id {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.live-commit-id code {
+  overflow-wrap: anywhere;
+}
 .columns {
   display: grid;
   grid-template-columns: 78px minmax(0, 1fr) 130px 88px 142px;

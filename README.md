@@ -2,7 +2,7 @@
 
 [Roadmap and current progress](ROADMAP.md) · [Specification](SPEC/README.md)
 
-A browser-based Git review workspace. This milestone reads Local Changes from trusted repositories on the computer running Forkette. The service listens on IPv4 loopback only. It has no sign-in or LAN access yet.
+A browser-based Git review workspace. Inspect Local Changes and commit history in trusted repositories on the computer running Forkette. The service listens on IPv4 loopback only. It has no sign-in or LAN access yet.
 
 ## Run locally
 
@@ -27,11 +27,20 @@ For a built UI served by Fastify, run `pnpm build`, then `pnpm start` with the s
 | `FORKETTE_PORT` | Browser port, default 5173 for development and 4317 for the built app |
 | `FORKETTE_GIT` | Optional absolute path to the Git executable. Otherwise the service resolves Git on PATH at startup. |
 
-Use **Open** or **Ctrl K** to switch between registered checkouts. Select an entry under Unstaged or Staged to load its comparison. Choose **Refresh** after an agent edits the checkout. Refresh does not fetch from a remote. For simulated history, graph, blame and scenario controls, open [demo mode](http://127.0.0.1:5173/?demo=1). Demo fixtures do not access the repositories.
+## Review a checkout
+
+1. Use **Open** or **Ctrl K** to switch between registered checkouts. In **Local Changes**, select an entry under Unstaged or Staged to load its comparison. A partially staged path appears on both sides.
+2. Open **All Commits** and select a graph row. **Commit** shows metadata, the message and parent links. **Changes** shows file comparisons. On a merge, use **Parent** to change the comparison base.
+3. Keep reviewing while another process edits files. The active checkout refreshes automatically. **Show new history** adopts updated refs while keeping the selected commit when possible. **Refresh** rescans local state without fetching from a remote.
+
+The browser uses a server-sent event stream and periodically checks for missed edits. **Polling** means native watching is unavailable. After a disconnect, visible results may be stale until the service reconnects. Switching checkouts starts a subscription for the newly active checkout.
+
+For simulated search, blame, file history and scenario controls, open [demo mode](http://127.0.0.1:5173/?demo=1). Demo fixtures do not access the repositories.
 
 ## Boundaries
 
-- The live application supports local inspection only. Commit history, automatic file watching, remote operations and Git writes are outside this milestone.
+- The live application supports local inspection only. Remote operations and Git writes are outside this milestone. The graph uses locally available objects, including remote-tracking refs. It never downloads missing objects.
+- History currently supports up to 250,000 reachable commits. The server freezes their order and returns graph pages of 100 rows. Idle traversals expire after five minutes. Refresh history if a comparison has expired.
 - Use only trusted checkouts. The API has no write routes and disables optional Git writes, but the process inherits your OS permissions. This is a local development setup, without OS-enforced read-only mounts or a worker sandbox. Do not forward the port or expose it to the network. Use the built app when Vite's development file server is unnecessary.
 - Register standard repositories and linked worktrees. The service rejects local config includes, clean/process filters, alternate object stores and non-UTF-8 filenames. It skips submodule changes. System and user Git settings are disabled, so ignored paths and line endings may differ from your terminal.
 - Binary files are identified without displaying their contents. The default preview limit is 2 MiB per side and 10,000 lines. **Load Diff** raises these limits to 8 MiB and 40,000 lines. Large or slow comparisons can remain unavailable.

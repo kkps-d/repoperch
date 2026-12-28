@@ -3,7 +3,7 @@ import { open, readlink } from 'node:fs/promises'
 import { isUtf8 } from 'node:buffer'
 import { diffArrays } from 'diff'
 import type { Diff } from '@forkette/contracts'
-import { stale, unavailable, type Git, type Repository } from './git.ts'
+import { hash, stale, unavailable, type Git, type Repository } from './git.ts'
 import { fileVersion, type Input, type Pair } from './status.ts'
 
 type Options = {
@@ -37,7 +37,10 @@ async function load(
     if (data.length !== bytes) throw unavailable()
     return { endpoint, data }
   }
-  if (mode === '120000') return { endpoint, data: await readlink(path, { encoding: 'buffer' }) }
+  if (mode === '120000') {
+    const data = await readlink(path, { encoding: 'buffer' })
+    return { endpoint: { ...endpoint, version: hash(mode, data) }, data }
+  }
   const file = await open(
     path,
     constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0),
@@ -54,7 +57,7 @@ async function load(
       offset += bytesRead
     }
     if (fileVersion(await file.stat({ bigint: true })) !== version) throw stale()
-    return { endpoint, data }
+    return { endpoint: { ...endpoint, version: hash(mode, data) }, data }
   } finally {
     await file.close()
   }

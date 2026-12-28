@@ -12,8 +12,14 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { useVirtualizer } from '@tanstack/react-virtual'
-import { useQuery } from '@tanstack/react-query'
-import { inspectionQuery } from './data/queries'
+import { useQuery, type UseQueryResult } from '@tanstack/react-query'
+import type {
+  CommitDetail,
+  GraphRow as ApiGraphRow,
+  Status as ApiStatus,
+} from '@forkette/contracts'
+import { commitChangesQuery, inspectionQuery } from './data/queries'
+import { ApiError } from './data/live'
 import { ReadState } from './ReadState'
 import { useContext, useMemo } from 'react'
 import { saveFile } from './saveFile'
@@ -23,7 +29,7 @@ import { FileIcon } from './FileIcon'
 import { useMenu, copy } from './Menu'
 import { useState, useLayoutEffect, useRef, type Dispatch, type SetStateAction } from 'react'
 import { Action, Divider, Filter, Icon } from './controls'
-import type { AnyCheckout, Change, Checkout } from './data/model'
+import type { AnyCheckout, Change, Checkout, LiveCheckout } from './data/model'
 import { inspectorTabs, type Page } from './workspace'
 
 export type Props = {
@@ -560,6 +566,264 @@ export function Review(
         )
       }
     </Files>
+  )
+}
+
+export function HistoryRefs({ refs, head }: { refs: string[]; head: ApiStatus['head'] }) {
+  return refs.map((ref) => {
+    const [, kind, name] = /^refs\/(heads|remotes|tags)\/(.*)$/.exec(ref) ?? []
+    const group = kind === 'tags' ? 'Tags' : kind === 'remotes' ? 'Remotes' : 'Branches'
+    const current =
+      ref === 'HEAD' || (head.kind === 'branch' && ref === 'refs/heads/' + head.branch)
+    return (
+      <Badge className={'label ' + group + (current ? ' current' : '')} key={ref} title={ref}>
+        <Icon name={kind === 'tags' ? 'tag' : kind === 'remotes' ? 'remote' : 'branch'} />
+        {ref === 'HEAD' ? 'Detached HEAD' : (name ?? ref)}
+      </Badge>
+    )
+  })
+}
+
+function gitTime(time: string, offset: number) {
+  const local = new Date(Date.parse(time) + offset * 60_000).toISOString()
+  const hours = String(Math.floor(Math.abs(offset) / 60)).padStart(2, '0')
+  const minutes = String(Math.abs(offset) % 60).padStart(2, '0')
+  return (
+    local.slice(0, 19).replace('T', ' ') + ' ' + (offset < 0 ? '−' : '+') + hours + ':' + minutes
+  )
+}
+
+export function LiveInspector({
+  target,
+  oid,
+  fallback,
+  detail,
+  generation,
+  renewal,
+  restart,
+  head,
+  follow,
+  restoreScroll,
+  back,
+  ...props
+}: Props & {
+  target: LiveCheckout
+  oid: string
+  fallback?: ApiGraphRow
+  detail: UseQueryResult<CommitDetail>
+  generation: string
+  renewal: number
+  restart: () => void
+  head: ApiStatus['head']
+  follow: (oid: string, inspectorTop: number) => void
+  restoreScroll: number
+  back?: () => void
+}) {
+  const { state, update } = props
+  const commit = detail.data ?? fallback
+  const message = detail.data?.message.trimEnd()
+  const body =
+    message === commit?.subject
+      ? ''
+      : message?.startsWith(commit?.subject + '\n')
+        ? message.slice((commit?.subject ?? '').length).trimStart()
+        : message
+  const tab = state.tab === 'Changes' ? 'Changes' : 'Commit'
+  const parents = commit?.parents ?? []
+  const parent = Math.min(state.parent, Math.max(0, parents.length - 1))
+  const paths = useQuery({
+    ...commitChangesQuery(
+      target,
+      generation,
+      oid,
+      renewal,
+      parents.length ? parent + 1 : undefined,
+    ),
+    enabled: !!commit && !state.collapsed,
+  })
+  const files = paths.data ?? []
+  const detailsScroll = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    if (detailsScroll.current) detailsScroll.current.scrollTop = restoreScroll
+  }, [oid, tab, restoreScroll, !!commit])
+  const chosen = files.find((file) => file.remote?.pathId === state.historyPath) ?? files[0]
+  const retry = (error: Error | null) =>
+    error instanceof ApiError && error.code === 'CURSOR_EXPIRED' ? restart : undefined
+  const basis = parents.length ? 'Parent ' + (parent + 1) : 'Empty tree'
+  const comparison =
+    parents.length > 1 ? (
+      <NativeSelect
+        aria-label="Parent"
+        value={parent}
+        onChange={(event) => update({ parent: Number(event.target.value) })}
+      >
+        {parents.map((id, index) => (
+          <option key={id} value={index}>
+            Parent {index + 1} · {id.slice(0, 12)}
+          </option>
+        ))}
+      </NativeSelect>
+    ) : (
+      <span>
+        {basis}
+        {parents[0] && ' · ' + parents[0].slice(0, 12)}
+      </span>
+    )
+  return (
+    <section className={'inspector ' + (state.collapsed ? 'collapsed' : '')}>
+      <Tabs
+        value={tab}
+        onValueChange={(value) =>
+          update({ tab: value === 'Changes' ? 'Changes' : 'Commit', collapsed: false })
+        }
+      >
+        <div className="tabs">
+          {back && <Action icon="left" label="Back to previous commit" click={back} />}
+          <TabsList aria-label="Commit inspector" className="h-full">
+            <TabsTrigger value="Commit">Commit</TabsTrigger>
+            <TabsTrigger value="Changes">Changes</TabsTrigger>
+          </TabsList>
+          <div className="actions">
+            <Action
+              icon={state.expanded ? 'collapse' : 'expand'}
+              label={state.expanded ? 'Restore split' : 'Expand inspector'}
+              click={() => update({ expanded: !state.expanded, collapsed: false })}
+            />
+            <Action
+              icon={state.collapsed ? 'up' : 'down'}
+              label={state.collapsed ? 'Show details' : 'Collapse details'}
+              click={() => update({ collapsed: !state.collapsed, expanded: false })}
+            />
+          </div>
+        </div>
+        <TabsContent value={tab} className="inspector-tab-content">
+          {!state.collapsed &&
+            (!commit ? (
+              <ReadState result={detail} label="commit" retry={retry(detail.error)} />
+            ) : tab === 'Commit' ? (
+              <div className="commit-detail scroll" ref={detailsScroll}>
+                <div className="metadata live-metadata">
+                  <span>Author</span>
+                  <div>
+                    {commit.author} ·{' '}
+                    {detail.data
+                      ? gitTime(detail.data.authoredAt, detail.data.authorOffsetMinutes)
+                      : commit.authoredAt}
+                  </div>
+                  {detail.data && (
+                    <>
+                      <span>Committer</span>
+                      <div>
+                        {detail.data.committer} ·{' '}
+                        {gitTime(detail.data.committedAt, detail.data.committerOffsetMinutes)}
+                      </div>
+                    </>
+                  )}
+                  <span>Commit</span>
+                  <div className="live-commit-id">
+                    <code>{commit.oid}</code>
+                    <Action icon="copy" label="Copy ID" click={() => copy(commit.oid)} />
+                  </div>
+                  <span>Parents</span>
+                  <div>
+                    {parents.map((id) => {
+                      const boundary = fallback?.edges.some(
+                        (edge) => edge.parent === id && edge.boundary,
+                      )
+                      return boundary ? (
+                        <span key={id} title={id}>
+                          {id.slice(0, 12)} (history boundary)
+                        </span>
+                      ) : (
+                        <Button
+                          key={id}
+                          title={id}
+                          onClick={() => follow(id, detailsScroll.current?.scrollTop ?? 0)}
+                        >
+                          <code>{id.slice(0, 12)}</code>
+                        </Button>
+                      )
+                    })}
+                    {!parents.length && 'Empty tree'}
+                  </div>
+                  {!!commit.refs.length && (
+                    <>
+                      <span>Refs</span>
+                      <div>
+                        <HistoryRefs refs={commit.refs} head={head} />
+                      </div>
+                    </>
+                  )}
+                </div>
+                <h2>{commit.subject}</h2>
+                {detail.data ? (
+                  body && <p>{body}</p>
+                ) : (
+                  <ReadState result={detail} label="commit message" retry={retry(detail.error)} />
+                )}
+                <div className="section-title">
+                  {paths.data ? files.length + ' changed files' : 'Changed files'}
+                  {comparison}
+                  {files.length > 0 && (
+                    <Button onClick={() => update({ tab: 'Changes' })}>View changes</Button>
+                  )}
+                </div>
+                {(!paths.data || paths.isError) && (
+                  <ReadState result={paths} label="changed files" retry={retry(paths.error)} />
+                )}
+                {files.slice(0, 100).map((file) => (
+                  <FileRow
+                    key={file.remote?.pathId ?? file.path}
+                    root={target.path}
+                    file={file}
+                    selected={false}
+                    choose={() => update({ historyPath: file.remote?.pathId, tab: 'Changes' })}
+                  />
+                ))}
+              </div>
+            ) : (
+              <>
+                <div className="revisions">
+                  <div>
+                    <code>{oid.slice(0, 12)}</code>
+                    <strong className="truncate" title={commit.subject}>
+                      {commit.subject}
+                    </strong>
+                    {comparison}
+                  </div>
+                </div>
+                {(!paths.data || paths.isError) && (
+                  <ReadState result={paths} label="changed files" retry={retry(paths.error)} />
+                )}
+                {paths.data && (
+                  <Files
+                    root={target.path}
+                    sections={{ Changes: files }}
+                    chosen={chosen}
+                    choose={(file) => update({ historyPath: file.remote?.pathId })}
+                    preview={props.preview}
+                    show={() => props.setPreview(true)}
+                  >
+                    {(file) =>
+                      file.remote && (
+                        <RemoteDiff
+                          {...props}
+                          key={oid + ':' + parent + ':' + file.remote.pathId}
+                          target={target}
+                          file={file.remote}
+                          side={basis}
+                          snapshot={generation}
+                          refreshComparison={restart}
+                        />
+                      )
+                    }
+                  </Files>
+                )}
+              </>
+            ))}
+        </TabsContent>
+      </Tabs>
+    </section>
   )
 }
 

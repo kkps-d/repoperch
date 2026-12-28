@@ -37,6 +37,11 @@ const pageSchema = z.object({
   path: z.string(),
   side: z.string(),
   file: z.string(),
+  historyOid: z
+    .string()
+    .regex(/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/)
+    .optional(),
+  historyPath: z.string().optional(),
   filter: z.string(),
   search: z.string(),
   mode: z.enum(['Refs', ...searchModes]),
@@ -99,7 +104,19 @@ export function restore(
       const entry = saved.pages[ids[i]]
       if (!entry || entry.generation !== t.generation) return initial.pages[i]
       const value = entry.page
-      if (t.live) return { ...initial.pages[i], side: value.side, file: value.file }
+      if (t.live)
+        return {
+          ...initial.pages[i],
+          side: value.side,
+          file: value.file,
+          historyOid: value.historyOid,
+          historyPath: value.historyPath,
+          view: t.bare ? 'All Commits' : value.view,
+          tab: value.tab === 'File Tree' ? 'Commit' : value.tab,
+          parent: value.parent,
+          expanded: !!value.historyOid && value.expanded,
+          collapsed: value.collapsed,
+        }
       if (t.bare && (value.view === 'Local Changes' || value.compareLocal)) return initial.pages[i]
       const graph = t.graph(null)
       const valid = (n: number) => graph.position(n) >= 0 && graph.position(n) < graph.count
