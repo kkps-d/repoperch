@@ -2,3 +2,5 @@ node_modules/
 .pnpm-store/
 dist/
 *.tsbuildinfo
+/test-results/
+/playwright-report/

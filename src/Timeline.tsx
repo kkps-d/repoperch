@@ -1,6 +1,9 @@
-import { createContext, useState, useMemo, useLayoutEffect, useRef } from 'react'
-import { fileHistory, saveFile } from './fileHistory'
-import { revision, targets, type Change } from './fixtures'
+import { createContext, useState, useLayoutEffect, useRef } from 'react'
+import { saveFile } from './saveFile'
+import { useQuery } from '@tanstack/react-query'
+import { timelineQuery } from './data/queries'
+import { ReadState } from './ReadState'
+import type { Change, Checkout, Entry } from './data/model'
 import { Action, Icon } from './controls'
 import { FileIcon } from './FileIcon'
 import { MenuProvider, useMenu, copy } from './Menu'
@@ -35,7 +38,7 @@ export function FileTools({
   const [request, setRequest] = useState<{ file: Change; blame: boolean; start: number }>()
   const inspect: Inspect = (file, blame) => {
     const start =
-      state.view === 'Local Changes' || state.compareLocal ? targets[target].head : state.selected[0]
+      state.view === 'Local Changes' || state.compareLocal ? target.head : state.selected[0]
     setRequest({
       file,
       blame,
@@ -75,7 +78,7 @@ export function FileTools({
   )
 }
 type HistoryProps = {
-  target: number
+  target: Checkout
   start: number
   file: Change
   blame: boolean
@@ -105,8 +108,30 @@ function HistoryWindow(props: HistoryProps) {
     </dialog>
   )
 }
-function Timeline({ target, start, file, blame, close, reveal }: HistoryProps) {
-  const entries = useMemo(() => fileHistory(target, start, file.path), [target, start, file.path])
+function Timeline(props: HistoryProps) {
+  const result = useQuery(timelineQuery(props.target, props.start, props.file.path))
+  if (!result.data)
+    return (
+      <>
+        <button onClick={props.close}>Close</button>
+        <ReadState result={result} label="file history" />
+      </>
+    )
+  return (
+    <>
+      {result.isError && <ReadState result={result} label="file history" />}
+      <Revisions {...props} entries={result.data} />
+    </>
+  )
+}
+function Revisions({
+  target,
+  file,
+  blame,
+  close,
+  reveal,
+  entries,
+}: HistoryProps & { entries: Entry[] }) {
   const [mode, setMode] = useState(blame ? 'Blame' : 'History')
   const [position, setPosition] = useState(
     blame && entries.length > 1 && entries[0].file.status === 'D' ? 1 : 0,
@@ -118,7 +143,7 @@ function Timeline({ target, start, file, blame, close, reveal }: HistoryProps) {
     source = useRef<HTMLDivElement>(null)
   const menu = useMenu()
   const selected = entries[position]
-  const commit = selected && revision(target, selected.index)
+  const commit = selected && target.revision(selected.index)
   const pick = (i: number) => {
     if (i < 0 || i >= entries.length) return
     setPosition(i)
@@ -138,7 +163,9 @@ function Timeline({ target, start, file, blame, close, reveal }: HistoryProps) {
       if (source.current) source.current.scrollTop = last.top
     })
   }
-  const dates = entries.map((e) => Date.parse(revision(target, e.index).date.replace(' ', 'T') + 'Z'))
+  const dates = entries.map((e) =>
+    Date.parse(target.revision(e.index).date.replace(' ', 'T') + 'Z'),
+  )
   const oldest = dates.at(-1) ?? 0,
     span = dates[0] - oldest || 1
   return (
@@ -157,7 +184,12 @@ function Timeline({ target, start, file, blame, close, reveal }: HistoryProps) {
       }}
     >
       <div className="timeline-head">
-        <Action icon="left" label="Back to previous attribution" disabled={!trail.length} click={back} />
+        <Action
+          icon="left"
+          label="Back to previous attribution"
+          disabled={!trail.length}
+          click={back}
+        />
         {['History', 'Blame', 'File'].map((m) => (
           <button key={m} aria-pressed={mode === m} onClick={() => setMode(m)}>
             {m}
@@ -167,7 +199,7 @@ function Timeline({ target, start, file, blame, close, reveal }: HistoryProps) {
         <strong className="truncate">{file.path}</strong>
         <div className="actions">
           <Icon name="branch" />
-          {targets[target].branch}
+          {target.branch}
           <Action icon="close" label="Close history" click={close} />
         </div>
       </div>
@@ -177,7 +209,7 @@ function Timeline({ target, start, file, blame, close, reveal }: HistoryProps) {
             {entries.map(({ index }, i) => (
               <button
                 key={index}
-                title={revision(target, index).date + ' · ' + revision(target, index).subject}
+                title={target.revision(index).date + ' · ' + target.revision(index).subject}
                 aria-pressed={i === position}
                 tabIndex={-1}
                 style={{ left: 1 + (98 * (dates[i] - oldest)) / span + '%' }}
@@ -186,16 +218,16 @@ function Timeline({ target, start, file, blame, close, reveal }: HistoryProps) {
             ))}
           </div>
           <div className="time-labels">
-            <span>{revision(target, entries.at(-1)!.index).date.slice(0, 10)}</span>
+            <span>{target.revision(entries.at(-1)!.index).date.slice(0, 10)}</span>
             <button onClick={() => reveal(selected.index)}>
               Reveal in Forkette · {commit.id.slice(0, 7)} ↗
             </button>
-            <span>{revision(target, entries[0].index).date.slice(0, 10)}</span>
+            <span>{target.revision(entries[0].index).date.slice(0, 10)}</span>
           </div>
           <div className="history-body">
             <div className="scroll revisions-feed" ref={feed}>
               {entries.map(({ index, file }, i) => {
-                const c = revision(target, index)
+                const c = target.revision(index)
                 return (
                   <button
                     key={index}
@@ -213,7 +245,8 @@ function Timeline({ target, start, file, blame, close, reveal }: HistoryProps) {
                         ['Copy Commit SHA', () => copy(c.id)],
                         [
                           'Copy Commit Info',
-                          () => copy([c.id, c.author, c.date, '', c.subject, c.body].join('\n').trim()),
+                          () =>
+                            copy([c.id, c.author, c.date, '', c.subject, c.body].join('\n').trim()),
                         ],
                       ])
                     }}
@@ -255,7 +288,7 @@ function Timeline({ target, start, file, blame, close, reveal }: HistoryProps) {
                 ) : (
                   lines(selected.file.after).map((text, i) => {
                     const owner = selected.owners[i]
-                    const origin = owner >= 0 ? revision(target, owner) : undefined
+                    const origin = owner >= 0 ? target.revision(owner) : undefined
                     return (
                       <div className="line" key={i}>
                         {mode === 'Blame' &&

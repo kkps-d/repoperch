@@ -1,3 +1,4 @@
+import tailwindcss from '@tailwindcss/vite'
 import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { basename, dirname, resolve } from 'node:path'
@@ -19,9 +20,22 @@ function associations(entries) {
 }
 
 export default defineConfig({
+  resolve: { alias: { '@': resolve(import.meta.dirname, 'src') } },
   build: {
     rollupOptions: {
-      output: { manualChunks: { 'file-icons': ['./src/FileIcon.tsx'] } },
+      // The browser-only bundle has no server component boundary.
+      onwarn(warning, warn) {
+        if (warning.code === 'MODULE_LEVEL_DIRECTIVE' &&
+          warning.message.includes('"use client"') &&
+          warning.id?.includes('node_modules/')) return
+        warn(warning)
+      },
+      output: {
+        manualChunks: {
+          'file-icons': ['./src/FileIcon.tsx'],
+          'react-runtime': ['react', 'react-dom/client'],
+        },
+      },
     },
   },
   define: {
@@ -36,6 +50,7 @@ export default defineConfig({
     }),
   },
   plugins: [
+    tailwindcss(),
     {
       name: 'material-icon-assets',
       apply: 'build',

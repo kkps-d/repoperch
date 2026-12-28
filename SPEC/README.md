@@ -6,7 +6,7 @@ Forkette lets you review Git checkouts on several headless computers from one br
 
 ## Frontend first
 
-Start with the [UI specification](ui/README.md) and [mock walkthroughs](ui/mock-data.md). The prototype includes selected P1 screens to test navigation before connecting the Git service.
+See the [frontend architecture and technology choices](frontend.md) for the implementation boundary. Start with the [UI specification](ui/README.md) and [mock walkthroughs](ui/mock-data.md). The prototype includes selected P1 screens to test navigation before connecting the Git service.
 
 ## Implementation order
 

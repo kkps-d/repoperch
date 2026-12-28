@@ -1,4 +1,5 @@
-import { archiveFiles, hasPackages, revision, type Change } from './fixtures'
+import type { Change } from './data/model'
+import { archiveFiles, hasPackages, revision } from './fixtures'
 import { compare, textLines } from './comparison'
 
 export function fileHistory(target: number, start: number, path: string) {
@@ -42,12 +43,4 @@ export function fileHistory(target: number, start: number, path: string) {
     owners = entry.owners = next
   }
   return entries
-}
-export function saveFile(file: Change) {
-  const blob = new Blob([file.after ?? file.before ?? ''], { type: 'text/plain' })
-  const link = document.createElement('a')
-  link.href = URL.createObjectURL(blob)
-  link.download = file.path.split('/').at(-1)!
-  link.click()
-  setTimeout(() => URL.revokeObjectURL(link.href), 1000)
 }

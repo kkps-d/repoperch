@@ -1,0 +1,40 @@
+import { createRoot } from 'react-dom/client'
+import { QueryClientProvider } from '@tanstack/react-query'
+import { createRootRoute, createRoute, createRouter, RouterProvider } from '@tanstack/react-router'
+import { targetSchema } from '@forkette/contracts'
+import { App } from './App'
+import { MenuProvider } from './Menu'
+import type { Provider } from './data/model'
+import { createClient } from './data/queries'
+
+export function mount(provider: Provider) {
+  const client = createClient()
+  const root = createRootRoute()
+  const workspace = createRoute({
+    getParentRoute: () => root,
+    path: '/',
+    validateSearch: (value) =>
+      targetSchema.catch({ host: '', repo: '', worktree: '' }).parse(value),
+    component: function WorkspaceRoute() {
+      const search = workspace.useSearch()
+      const navigate = workspace.useNavigate()
+      return (
+        <App
+          provider={provider}
+          route={search.host ? search : undefined}
+          navigate={({ host, repo, worktree }, replace) => {
+            void navigate({ to: '/', search: { host, repo, worktree }, replace })
+          }}
+        />
+      )
+    },
+  })
+  const router = createRouter({ routeTree: root.addChildren([workspace]) })
+  createRoot(document.getElementById('root')!).render(
+    <QueryClientProvider client={client}>
+      <MenuProvider>
+        <RouterProvider router={router} />
+      </MenuProvider>
+    </QueryClientProvider>,
+  )
+}

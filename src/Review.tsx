@@ -1,20 +1,22 @@
 import { useVirtualizer } from '@tanstack/react-virtual'
-import { archiveFiles, hasPackages, packageChanges } from './fixtures'
+import { useQuery } from '@tanstack/react-query'
+import { inspectionQuery } from './data/queries'
+import { ReadState } from './ReadState'
 import { useContext, useMemo } from 'react'
-import { saveFile } from './fileHistory'
+import { saveFile } from './saveFile'
 import { Diff, lines, sourceLine } from './Diff'
 import { InspectFile, Status } from './Timeline'
 import { FileIcon } from './FileIcon'
 import { useMenu, copy } from './Menu'
 import { useState, useLayoutEffect, useRef, type Dispatch, type SetStateAction } from 'react'
 import { Action, Divider, Filter, Icon } from './controls'
-import { targets, changes, revision, refs, type Change } from './fixtures'
-import type { Page } from './main'
+import type { Change, Checkout } from './data/model'
+import { inspectorTabs, type Page } from './workspace'
 
 export type Props = {
   state: Page
   update: (patch: Partial<Page>) => void
-  target: number
+  target: Checkout
   split: boolean
   setSplit: Dispatch<SetStateAction<boolean>>
   preview: boolean
@@ -89,7 +91,8 @@ function FileRow({
     </button>
   )
 }
-type FileEntry = { file: Change; depth: number } | { folder: string; depth: number; expanded: boolean }
+type FileEntry =
+  { file: Change; depth: number } | { folder: string; depth: number; expanded: boolean }
 function WindowedRows({
   entries,
   selected,
@@ -121,7 +124,11 @@ function WindowedRows({
   )
 }
 function EntryList(props: Parameters<typeof WindowedRows>[0]) {
-  return props.entries.length > 150 ? <WindowedRows {...props} /> : props.entries.map(props.children)
+  return props.entries.length > 150 ? (
+    <WindowedRows {...props} />
+  ) : (
+    props.entries.map(props.children)
+  )
 }
 const collator = new Intl.Collator(undefined, { numeric: true })
 function fileEntries(
@@ -229,13 +236,16 @@ function Files({
   const names = Object.keys(sections)
   const groups = names.map((name) => {
     const visible = sections[name].filter(
-      (file) => (!hide || file.status !== '?') && file.path.toLowerCase().includes(filter.toLowerCase()),
+      (file) =>
+        (!hide || file.status !== '?') && file.path.toLowerCase().includes(filter.toLowerCase()),
     )
     const entries = fileEntries(visible, mode, closed, name, !!filter)
     return { name, visible, entries, expanded: !folded.includes(name) }
   })
   const rows = groups.flatMap(({ name, entries, expanded }) =>
-    expanded ? entries.flatMap((entry) => ('file' in entry ? [{ file: entry.file, name }] : [])) : [],
+    expanded
+      ? entries.flatMap((entry) => ('file' in entry ? [{ file: entry.file, name }] : []))
+      : [],
   )
   const current = rows.find((row) => row.file === chosen) ?? rows[0]
   const snapshot = 'File Tree' in sections
@@ -250,7 +260,8 @@ function Files({
   function move(event: React.KeyboardEvent) {
     if (event.target instanceof HTMLInputElement || !current) return
     if (event.ctrlKey || event.metaKey || event.altKey) return
-    if (!preview && !(event.target instanceof HTMLElement && event.target.closest('.file-row'))) return
+    if (!preview && !(event.target instanceof HTMLElement && event.target.closest('.file-row')))
+      return
     if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return
     event.preventDefault()
     const next = rows[rows.indexOf(current) + (event.key === 'ArrowDown' ? 1 : -1)]
@@ -301,10 +312,10 @@ function Files({
                 menu(e, [
                   ...(['Tree', 'List', 'Combined List'] as const).map(
                     (value) =>
-                      [(mode === value ? '✓ ' : '') + 'View as ' + value, () => switchMode(value)] as [
-                        string,
-                        () => void,
-                      ],
+                      [
+                        (mode === value ? '✓ ' : '') + 'View as ' + value,
+                        () => switchMode(value),
+                      ] as [string, () => void],
                   ),
                   ...(review
                     ? [
@@ -321,7 +332,12 @@ function Files({
               <Icon name={mode === 'Tree' ? 'tree' : 'list'} />
             </button>
             {hide && (
-              <Action icon="filter" label="Show untracked files" active click={() => setHide(false)} />
+              <Action
+                icon="filter"
+                label="Show untracked files"
+                active
+                click={() => setHide(false)}
+              />
             )}
           </div>
           {groups.map(({ name, visible, entries, expanded }, index) => {
@@ -471,7 +487,8 @@ export function Review(props: Props & { files: Record<string, Change[]>; history
   const side = files[state.side]?.some((file) => file.path === state.file)
     ? state.side
     : (Object.keys(files).find((name) => files[name].some((file) => file.path === state.file)) ??
-      Object.keys(files)[0])
+      Object.keys(files).find((name) => files[name].length) ??
+      '')
   const chosen = files[side]?.find((file) => file.path === state.file) ?? files[side]?.[0]
   if (!chosen)
     return (
@@ -481,7 +498,7 @@ export function Review(props: Props & { files: Record<string, Change[]>; history
     )
   return (
     <Files
-      root={targets[props.target].path}
+      root={props.target.path}
       sections={files}
       chosen={chosen}
       review
@@ -502,56 +519,47 @@ export function Review(props: Props & { files: Record<string, Change[]>; history
 }
 
 export function Inspector(
-  props: Props & { working: Record<string, Change[]>; select: (indices: number[]) => void },
+  props: Props & {
+    version: number
+    working: Record<string, Change[]>
+    select: (indices: number[]) => void
+  },
 ) {
   const { state, update, target, select } = props
   const [all, setAll] = useState(false)
   const [inline, setInline] = useState('')
   const pair = state.selected.length === 2
   const [to, from] = state.selected
-  const commit = useMemo(() => revision(target, to), [target, to])
+  const commit = useMemo(() => target.revision(to), [target, to])
   const baseline = pair ? from : commit.parents[state.parent]
   const parent = useMemo(
-    () => (baseline === undefined ? undefined : revision(target, baseline)),
+    () => (baseline === undefined ? undefined : target.revision(baseline)),
     [target, baseline],
   )
   const localComparison = state.compareLocal && !pair && state.tab === 'Changes'
-  const list = useMemo(() => {
-    if (!localComparison) {
-      const delta = changes(parent?.tree ?? {}, commit.tree)
-      return target === 3 ? delta.concat(packageChanges(baseline, to)) : delta
-    }
-    const working = { ...revision(target, targets[target].head).tree }
-    for (const side of ['Staged', 'Unstaged', 'Conflicts']) {
-      for (const f of props.working[side] ?? []) {
-        if (f.after === undefined) delete working[f.path]
-        else working[f.path] = f.after
-      }
-    }
-    const delta = changes(commit.tree, working)
-    return target === 3 ? delta.concat(packageChanges(to, targets[target].head)) : delta
-  }, [target, commit, parent, localComparison, props.working, baseline, to])
   const snapshot = state.tab === 'File Tree'
-  const files = useMemo(
-    () =>
-      snapshot
-        ? [
-            ...Object.entries(commit.tree)
-              .sort()
-              .map(([path, after]) => ({ path, after, status: '' })),
-            ...(target === 3 && hasPackages(to) ? archiveFiles() : []),
-          ]
-        : list,
-    [snapshot, commit, list, target, to],
-  )
-  const chosen =
-    files.find((file) => file.path === state.path) ??
-    (snapshot && target === 3 && files.length > 1 ? files[1] : files[0])
   const count = state.selected.length
+  const result = useQuery({
+    ...inspectionQuery(
+      target,
+      {
+        to,
+        from: baseline,
+        kind: snapshot ? 'tree' : localComparison ? 'working' : 'changes',
+      },
+      props.working,
+      props.version,
+    ),
+    enabled: !state.collapsed && count <= 2,
+  })
+  const list = result.data ?? []
+  const files = list
+  const chosen = files.find((file) => file.path === state.path) ?? files[0]
   return (
     <section className={'inspector ' + (state.collapsed ? 'collapsed' : '')}>
+      {result.data && result.isError && <ReadState result={result} label="commit files" />}
       <div className="tabs">
-        {['Commit', 'Changes', 'File Tree'].map((name) => (
+        {inspectorTabs.map((name) => (
           <button
             key={name}
             className={state.tab === name ? 'active' : ''}
@@ -583,7 +591,7 @@ export function Inspector(
                 navigator.clipboard.writeText(
                   [...state.selected]
                     .sort((a, b) => a - b)
-                    .map((index) => revision(target, index).id)
+                    .map((index) => target.revision(index).id)
                     .join('\n'),
                 )
               }
@@ -591,6 +599,8 @@ export function Inspector(
               Copy IDs
             </button>
           </div>
+        ) : !result.data ? (
+          <ReadState result={result} label="commit files" />
         ) : state.tab === 'Commit' ? (
           <div
             className="commit-detail scroll"
@@ -619,17 +629,17 @@ export function Inspector(
                 {commit.parents.map((index) => (
                   <button
                     key={index}
-                    title={revision(target, index).subject}
+                    title={target.revision(index).subject}
                     onClick={() => select([index])}
                   >
-                    <code>{revision(target, index).id.slice(0, 7)}</code>
+                    <code>{target.revision(index).id.slice(0, 7)}</code>
                   </button>
                 ))}
                 {!commit.parents.length && 'Empty tree'}
               </div>
               <span>Refs</span>
               <div>
-                {refs(target)
+                {target.refs
                   .filter((ref) => ref.tip === to && ref.group !== 'Stashes')
                   .map((ref) => (
                     <span className={'label ' + ref.group} key={ref.name}>
@@ -652,7 +662,7 @@ export function Inspector(
               <div key={file.path}>
                 <FileRow
                   open={() => setInline(file.path)}
-                  root={targets[target].path}
+                  root={target.path}
                   reveal={() => update({ tab: 'File Tree', path: file.path })}
                   file={file}
                   selected={inline === file.path}
@@ -708,7 +718,7 @@ export function Inspector(
                   >
                     {commit.parents.map((index, i) => (
                       <option key={index} value={i}>
-                        Parent {i + 1} · {revision(target, index).id.slice(0, 7)}
+                        Parent {i + 1} · {target.revision(index).id.slice(0, 7)}
                       </option>
                     ))}
                     {!commit.parents.length && <option>Empty tree</option>}
@@ -718,7 +728,7 @@ export function Inspector(
             </div>
             <Files
               key={state.tab}
-              root={targets[target].path}
+              root={target.path}
               reveal={
                 snapshot || pair || localComparison
                   ? undefined
@@ -752,7 +762,11 @@ export function Inspector(
                     key={chosen.path}
                     file={chosen}
                     caption={
-                      localComparison ? 'Commit → Working tree' : pair ? 'From → To' : 'Parent → Commit'
+                      localComparison
+                        ? 'Commit → Working tree'
+                        : pair
+                          ? 'From → To'
+                          : 'Parent → Commit'
                     }
                   />
                 )

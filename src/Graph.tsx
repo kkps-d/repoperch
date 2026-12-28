@@ -1,71 +1,10 @@
+import type { Page } from './workspace'
 import { useMenu, copy } from './Menu'
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Action, Icon } from './controls'
-import { archiveParents, history, refs, revision, targets } from './fixtures'
+import type { Checkout, GraphRow, Ref } from './data/model'
 
-const colors = ['#70b7ff', '#ffa86a', '#b99cff', '#68d8b3', '#f29ac4', '#d4d879']
-type Lane = { index: number; color: string }
-function graph(target: number, scope: number | null) {
-  if (targets[target].head < 0) return []
-  const pending: Lane[] = []
-  let color = 0
-  const reachable = new Set<number>()
-  if (scope !== null) {
-    reachable.add(scope)
-    for (const index of reachable)
-      (target === 3 ? archiveParents(index) : history[index].parents).forEach((parent) => {
-        if (target !== 3 || parent < 40) reachable.add(parent)
-      })
-  }
-  const indices =
-    target === 3
-      ? Array.from({ length: 40 }, (_, i) => i).filter((i) => scope === null || reachable.has(i))
-      : history
-          .map((_, index) => index)
-          .filter((index) => (target !== 1 || index !== 0) && (scope === null || reachable.has(index)))
-  return indices.map((index) => {
-    const commit = revision(target, index)
-    const incoming = pending.slice()
-    let column = pending.findIndex((lane) => lane.index === index)
-    if (column < 0) {
-      column = pending.length
-      pending.push({ index, color: colors[color++ % colors.length] })
-    }
-    const node = pending.splice(column, 1)[0]
-    let insert = column
-    for (const [position, parent] of commit.parents.entries()) {
-      if (!pending.some((lane) => lane.index === parent)) {
-        pending.splice(insert++, 0, {
-          index: parent,
-          color: position === 0 ? node.color : colors[color++ % colors.length],
-        })
-      }
-    }
-    const edges = incoming.flatMap((lane, from) =>
-      lane === node ? [] : [{ from, to: pending.indexOf(lane), color: lane.color, top: true }],
-    )
-    for (const parent of commit.parents) {
-      const to = pending.findIndex((lane) => lane.index === parent)
-      edges.push({ from: column, to, color: pending[to].color, top: false })
-    }
-    return { node, column, edges, connected: incoming.includes(node) }
-  })
-}
-function archiveTail(row: ReturnType<typeof graph>[number], index: number) {
-  const main = row.node.color,
-    side = colors[(colors.indexOf(main) + 1) % colors.length]
-  if (index === 99997)
-    return {
-      ...row,
-      edges: [
-        { from: 0, to: 0, color: main, top: false },
-        { from: 0, to: 1, color: side, top: false },
-      ],
-    }
-  if (index === 99998) return { ...row, edges: [{ from: 1, to: 0, color: side, top: true }] }
-  return { ...row, node: { index, color: side }, edges: [] }
-}
-function Lanes({ row, head }: { row: ReturnType<typeof graph>[number]; head: boolean }) {
+function Lanes({ row, head }: { row: GraphRow; head: boolean }) {
   const x = (lane: number) => 10 + lane * 14
   const center = x(row.column)
   return (
@@ -90,15 +29,15 @@ function Lanes({ row, head }: { row: ReturnType<typeof graph>[number]; head: boo
   )
 }
 type Props = {
-  target: number
+  target: Checkout
   selected: number[]
   scope: number | null
   clearScope: () => void
   select: (indices: number[]) => void
   reveal: (name: string) => void
-  refContext: (event: React.MouseEvent, ref: ReturnType<typeof refs>[number]) => void
+  refContext: (event: React.MouseEvent, ref: Ref) => void
   compareLocal?: (index: number) => void
-  inspect: (tab: string) => void
+  inspect: (tab: Page['tab']) => void
   preview: () => void
 }
 export function Graph({
@@ -118,19 +57,13 @@ export function Graph({
   const anchor = useRef(selected[0])
   const [scrollRow, setScrollRow] = useState(0)
   const [visibleCount, setVisibleCount] = useState(40)
-  const rows = useMemo(() => graph(target, scope), [target, scope])
-  // Scope can skip siblings in the first block. Later blocks share the same topology.
-  const first = target === 3 ? 40 - rows.length : 0
-  const count = target === 3 ? 100000 - first : rows.length
+  const rows = useMemo(() => target.graph(scope), [target, scope])
+  const { count, indexAt, position } = rows
   const start = Math.max(0, Math.min(scrollRow, count - visibleCount) - 20)
   const end = Math.min(count, start + visibleCount + 40)
-  const head = targets[target].head
-  const labels = refs(target)
+  const head = target.head
+  const labels = target.refs
   const active = selected.at(-1)
-  const position = (index: number) =>
-    target === 3 && index >= 40 ? index - first : rows.findIndex((row) => row.node.index === index)
-  const indexAt = (offset: number) =>
-    target === 3 && offset >= rows.length ? first + offset : rows[offset].node.index
   useLayoutEffect(() => {
     const element = list.current
     if (!element) return
@@ -168,7 +101,7 @@ export function Graph({
   function context(event: React.MouseEvent, index: number) {
     const ids = selected.includes(index) ? selected : [index]
     if (ids !== selected) choose(index, false, false)
-    const commit = revision(target, index)
+    const commit = target.revision(index)
     menu(
       event,
       ids.length === 1
@@ -200,7 +133,7 @@ export function Graph({
           ]
         : [
             ids.length === 2 && ['Swap', () => select([...ids].reverse())],
-            ['Copy Commit SHAs', () => copy(ids.map((id) => revision(target, id).id).join('\\n'))],
+            ['Copy Commit SHAs', () => copy(ids.map((id) => target.revision(id).id).join('\\n'))],
           ],
       list.current!,
     )
@@ -284,9 +217,8 @@ export function Graph({
           {Array.from({ length: end - start }, (_, i) => {
             const offset = start + i
             const index = indexAt(offset)
-            const commit = revision(target, index)
-            const template = rows[offset] ?? rows[rows.length - 20 + (index % 20)]
-            const row = target === 3 && index >= 99997 ? archiveTail(template, index) : template
+            const commit = target.revision(index)
+            const row = rows.rowAt(offset)
             return (
               <div
                 key={index}
@@ -312,7 +244,7 @@ export function Graph({
                         key={ref.name}
                         onContextMenu={(event) => refContext(event, ref)}
                         className={
-                          'label ' + ref.group + (ref.name === targets[target].branch ? ' current' : '')
+                          'label ' + ref.group + (ref.name === target.branch ? ' current' : '')
                         }
                         onClick={(event) => {
                           event.stopPropagation()
@@ -321,7 +253,11 @@ export function Graph({
                       >
                         <Icon
                           name={
-                            ref.group === 'Tags' ? 'tag' : ref.group === 'Remotes' ? 'remote' : 'branch'
+                            ref.group === 'Tags'
+                              ? 'tag'
+                              : ref.group === 'Remotes'
+                                ? 'remote'
+                                : 'branch'
                           }
                         />
                         {ref.name}

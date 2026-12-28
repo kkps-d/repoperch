@@ -1,13 +1,4 @@
-export type Tree = Record<string, string>
-export type Revision = {
-  id: string
-  author: string
-  date: string
-  subject: string
-  body?: string
-  parents: number[]
-  tree: Tree
-}
+import type { Revision, Ref, Change, Tree } from './data/model'
 export const options = 'src/options.ts'
 export const usage = 'docs/usage.md'
 export const settings = (limit: number) => `export interface Options {
@@ -225,7 +216,6 @@ export function revision(target: number, index: number): Revision {
   const commit = history[index]
   return target === 1 ? { ...commit, id: oid(index + 100) } : commit
 }
-export type Ref = { name: string; tip: number; group: string }
 export function refs(target: number): Ref[] {
   if (target === 4) return []
   const head = targets[target].head
@@ -243,7 +233,6 @@ export function refs(target: number): Ref[] {
   if (target === 2) list.unshift({ name: 'docs', tip: 2, group: 'Branches' })
   return list
 }
-export type Change = { path: string; before?: string; after?: string; status: string }
 export function changes(from: Tree, to: Tree): Change[] {
   return [...new Set([...Object.keys(from), ...Object.keys(to)])].sort().flatMap((path) => {
     const before = from[path],

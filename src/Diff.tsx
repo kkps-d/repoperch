@@ -3,7 +3,7 @@ import { FileIcon } from './FileIcon'
 import { Action, Filter } from './controls'
 import { compare } from './comparison'
 import { diffWordsWithSpace } from 'diff'
-import type { Change } from './fixtures'
+import type { Change } from './data/model'
 import type { Props } from './Review'
 // Lightweight highlighting for the TypeScript samples in the fixture adapter.
 const tokens =
