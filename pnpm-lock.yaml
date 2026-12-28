@@ -4,6 +4,10 @@ settings:
   autoInstallPeers: true
   excludeLinksFromLockfile: false
 
+overrides:
+  seti-icons@0.0.4>svgo: '-'
+  seti-icons@0.0.4>@types/svgo: '-'
+
 importers:
 
   .:
@@ -14,6 +18,9 @@ importers:
       react-dom:
         specifier: ^19.2.0
         version: 19.3.1(react@19.3.1)
+      seti-icons:
+        specifier: 0.0.4
+        version: 0.0.4
     devDependencies:
       '@types/react':
         specifier: ^19.2.0
@@ -395,6 +402,9 @@ packages:
   scheduler@0.28.0:
     resolution: {integrity: sha512-juorfCmIkIw8tT+p5BXSm6PJjQF/ycEYmKyzURCIt/RaZIhL+PulbQ9Yu2z1HdOJDdqDTlxA1+xKBmHXJsczAw==}
 
+  seti-icons@0.0.4:
+    resolution: {integrity: sha512-DXP6OzUzPtfSHQHKQ++U4mFByATGlN/fs5e43W3EAUtWf1FKauA3Li6Z2SQDB70l1m1Kr0mYzCtP6TsvRYT4Uw==}
+
   source-map-js@1.3.0:
     resolution: {integrity: sha512-pdUVfIWcK0kCgK831ibqkZDcL7I9zljjOu0TQFnA+fiQ6y1CYqYB7RkTOHHO45FGMg5P/Mvk/+4ToQ7gAYAL5Q==}
     engines: {node: '>=6.0.0'}
@@ -706,6 +716,8 @@ snapshots:
       fsevents: 2.3.3
 
   scheduler@0.28.0: {}
+
+  seti-icons@0.0.4: {}
 
   source-map-js@1.3.0: {}
 

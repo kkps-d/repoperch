@@ -29,4 +29,4 @@ The prototype exercises selected P1 views with fixtures, including comparisons, 
 | Press Ctrl+P | Quick Launch exposed a search input, recent repositories and commands. |
 | Inspect local files and commit details | An edited staged file appeared on both sides with a single sidebar count. The three inspector tabs offered summary, changed paths and a whole revision tree. |
 
-Windows did not expose the context menu entries during inspection. Exact menu order, splitter drag persistence, narrow layouts and multi-host behavior are proposed here. Review against the [mock scenarios](mock-data.md) using synthetic data only.
+The [context menu audit](context-menus.md) records five observed menus and the corresponding read-only commands. Splitter persistence, narrow layouts and multi-host behavior are browser design decisions. Review against the [mock scenarios](mock-data.md) using synthetic data only.

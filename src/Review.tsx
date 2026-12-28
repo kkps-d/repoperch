@@ -1,6 +1,8 @@
+import { FileIcon } from './FileIcon'
+import { useMenu, copy } from './Menu'
 import { useState, useLayoutEffect, useRef, type Dispatch, type SetStateAction } from 'react'
 import { Action, Divider, Filter, Icon } from './controls'
-import { changes, revision, refs, type Change } from './fixtures'
+import { targets, changes, revision, refs, type Change } from './fixtures'
 import type { Page } from './main'
 
 type Props = {
@@ -37,18 +39,37 @@ function sourceLine(path: string, text: string) {
   })
 }
 function FileRow({
+  root,
+  reveal,
+  selectRow,
+  open,
   file,
   selected,
   choose,
   preview,
 }: {
+  root: string
+  reveal?: () => void
+  open?: () => void
+  selectRow?: () => void
   file: Change
   selected: boolean
   choose: () => void
   preview: () => void
 }) {
+  const menu = useMenu()
   return (
     <button
+      onContextMenu={(event) => {
+        if (!selected) selectRow?.()
+        menu(event, [
+          ['Open', open ?? choose],
+          !!reveal && file.status !== 'D' && ['Show in File Tree', reveal],
+          null,
+          ['Copy Path', () => copy(file.path)],
+          ['Copy Full Path', () => copy(root + '/' + file.path)],
+        ])
+      }}
       className={'file-row ' + (selected ? 'chosen' : '')}
       onClick={choose}
       title={file.path}
@@ -60,7 +81,8 @@ function FileRow({
         }
       }}
     >
-      <strong className={'status ' + file.status}>{file.status}</strong>
+      {file.status && <strong className={'status ' + file.status}>{file.status}</strong>}
+      <FileIcon path={file.path} />
       <span className="truncate">{file.path.split('/').at(-1)}</span>
       <span className="parent-path truncate">{file.path.split('/').slice(0, -1).join('/')}</span>
     </button>
@@ -238,6 +260,8 @@ function Diff({
 }
 
 function Files({
+  root,
+  reveal,
   sections,
   chosen,
   choose,
@@ -245,6 +269,8 @@ function Files({
   children,
   review,
 }: {
+  root: string
+  reveal?: (path: string) => void
   sections: Record<string, Change[]>
   chosen?: Change
   choose: (file: Change, side: string) => void
@@ -254,7 +280,7 @@ function Files({
 }) {
   const [filter, setFilter] = useState('')
   const [folded, setFolded] = useState<string[]>([])
-  const [tree, setTree] = useState(false)
+  const [tree, setTree] = useState('File Tree' in sections)
   const [width, setWidth] = useState(0)
   const [height, setHeight] = useState(50)
   const [detail, setDetail] = useState(false)
@@ -350,6 +376,9 @@ function Files({
                           )
                           .map((file) => (
                             <FileRow
+                              root={root}
+                              selectRow={() => choose(file, name)}
+                              reveal={reveal ? () => reveal(file.path) : undefined}
                               key={file.path}
                               file={file}
                               selected={file === chosen}
@@ -421,6 +450,7 @@ export function Review(props: Props & { files: Record<string, Change[]>; history
     )
   return (
     <Files
+      root={targets[props.target].path}
       sections={files}
       chosen={chosen}
       review
@@ -544,6 +574,9 @@ export function Inspector(props: Props & { select: (indices: number[]) => void }
             {list.map((file) => (
               <div key={file.path}>
                 <FileRow
+                  open={() => setInline(file.path)}
+                  root={targets[target].path}
+                  reveal={() => update({ tab: 'File Tree', path: file.path })}
                   file={file}
                   selected={inline === file.path}
                   choose={() => setInline(inline === file.path ? '' : file.path)}
@@ -598,6 +631,9 @@ export function Inspector(props: Props & { select: (indices: number[]) => void }
               </div>
             </div>
             <Files
+              key={state.tab}
+              root={targets[target].path}
+              reveal={snapshot || pair ? undefined : (path) => update({ tab: 'File Tree', path })}
               sections={{ [snapshot ? 'File Tree' : 'Changes']: files }}
               chosen={chosen}
               choose={(file) => update({ path: file.path })}
@@ -607,7 +643,7 @@ export function Inspector(props: Props & { select: (indices: number[]) => void }
                 (snapshot ? (
                   <section className="diff">
                     <div className="diff-head">
-                      <Icon name="file" />
+                      <FileIcon path={chosen.path} />
                       {chosen.path}
                     </div>
                     <div className="code scroll">

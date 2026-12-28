@@ -905,3 +905,48 @@ aside select {
     outline-color: Highlight;
   }
 }
+
+.file-icon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 17px;
+  height: 22px;
+}
+.file-icon svg {
+  width: 23px;
+  height: 22px;
+  margin: 0 -3px;
+}
+.context-menu {
+  position: fixed;
+  z-index: 100;
+  background: var(--panel);
+  border: 1px solid #495666;
+  border-radius: 6px;
+  box-shadow: 0 8px 28px #0008;
+  padding: 4px;
+  min-width: min(198px, 98vw);
+  max-height: calc(100dvh - 8px);
+  overflow: auto;
+}
+.context-menu button {
+  width: 100%;
+  display: flex;
+  justify-content: flex-start;
+  min-height: 26px;
+}
+.context-menu button:focus-visible {
+  background: var(--active);
+  outline: none;
+}
+.context-menu hr {
+  border: none;
+  border-top: 1px solid var(--border);
+  margin: 4px 2px;
+}
+.folder ~ .file-row {
+  padding-left: 28px;
+}
+.folder ~ .file-row .parent-path {
+  display: none;
+}

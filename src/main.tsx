@@ -1,3 +1,4 @@
+import { MenuProvider, useMenu, copy } from './Menu'
 import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react'
 import { createRoot } from 'react-dom/client'
 import { Action, Divider, Filter, Icon } from './controls'
@@ -122,7 +123,7 @@ function App() {
     'fix',
   ])
   const [notice, setNotice] = useState('')
-  const [refMenu, setRefMenu] = useState<Ref>()
+  const menu = useMenu()
   const tabBar = useRef<HTMLDivElement>(null)
   const target = targets[active],
     state = pages[active]
@@ -312,6 +313,35 @@ function App() {
             return fields[state.mode as keyof typeof fields]?.toLowerCase().includes(search)
           },
         )
+  function refContext(event: React.MouseEvent, ref: Ref) {
+    menu(event, [
+      ['Reveal tip', () => reveal(ref)],
+      [
+        'Scope history',
+        () => {
+          reveal(ref)
+          update({ scope: ref.tip })
+        },
+      ],
+      target.head >= 0 &&
+        target.head !== ref.tip && [
+          'Compare with HEAD',
+          () => {
+            update({ scope: null })
+            select([target.head, ref.tip])
+          },
+        ],
+      [
+        pins.includes(ref.name) ? 'Unpin' : 'Pin',
+        () =>
+          setPins(
+            pins.includes(ref.name) ? pins.filter((name) => name !== ref.name) : [...pins, ref.name],
+          ),
+      ],
+      null,
+      [ref.group === 'Branches' ? 'Copy Branch Name' : 'Copy Name', () => copy(ref.name)],
+    ])
+  }
   function refButton(ref: Ref) {
     const current = ref.name === target.branch
     return (
@@ -323,11 +353,7 @@ function App() {
         title={ref.name + ' · ' + revision(active, ref.tip).id}
         aria-current={current ? 'true' : undefined}
         onClick={() => reveal(ref)}
-        onContextMenu={(event) => {
-          event.preventDefault()
-          setRefMenu(ref)
-          show('Ref')
-        }}
+        onContextMenu={(event) => refContext(event, ref)}
       >
         <Icon name={ref.group === 'Tags' ? 'tag' : ref.group === 'Stashes' ? 'stash' : 'branch'} />
         <span className="truncate">{ref.name.split('/').at(-1)}</span>
@@ -393,7 +419,17 @@ function App() {
               !state.filter &&
               group(
                 'Worktrees',
-                <button className="tree-row" onClick={() => open(2)}>
+                <button
+                  className="tree-row"
+                  onContextMenu={(e) =>
+                    menu(e, [
+                      ['Open Worktree', () => open(2)],
+                      null,
+                      ['Copy Repository Path', () => copy(targets[2].path)],
+                    ])
+                  }
+                  onClick={() => open(2)}
+                >
                   <Icon name="folder" />
                   atlas-docs
                 </button>,
@@ -509,6 +545,32 @@ function App() {
                 key={index}
                 className={'repo-tab ' + (index === active ? 'active' : '')}
                 title={targets[index].path}
+                onContextMenu={(event) =>
+                  menu(
+                    event,
+                    [
+                      ['Close', () => close(index)],
+                      tabs.length > 1 && [
+                        'Close All',
+                        () => {
+                          setTabs([])
+                          setQuery('')
+                          setPanel('Open')
+                        },
+                      ],
+                      tabs.length > 1 && [
+                        'Close All But This',
+                        () => {
+                          open(index)
+                          setTabs([index])
+                        },
+                      ],
+                      null,
+                      ['Copy Repository Path', () => copy(targets[index].path)],
+                    ],
+                    event.currentTarget.querySelector('button')!,
+                  )
+                }
                 onAuxClick={(event) => {
                   if (event.button === 1) close(index)
                 }}
@@ -577,12 +639,14 @@ function App() {
                   }}
                 >
                   <Graph
+                    refContext={refContext}
                     key={active}
                     target={active}
                     selected={state.selected}
                     select={select}
                     scope={state.scope}
                     clearScope={() => update({ scope: null })}
+                    inspect={(tab) => update({ tab, collapsed: false })}
                     preview={() => update({ expanded: true, collapsed: false })}
                     reveal={(name) => {
                       update({ filter: name, mode: 'Refs' })
@@ -771,45 +835,14 @@ function App() {
                 </button>
               </>
             )}
-            {panel === 'Ref' && refMenu && (
-              <>
-                <button onClick={() => reveal(refMenu)}>Reveal tip</button>
-                <button
-                  onClick={() => {
-                    reveal(refMenu)
-                    update({ scope: refMenu.tip })
-                  }}
-                >
-                  Scope history
-                </button>
-                <button
-                  onClick={() => {
-                    select([target.head, refMenu.tip])
-                    setPanel('')
-                  }}
-                  disabled={target.head === refMenu.tip}
-                >
-                  Compare with HEAD
-                </button>
-                <button
-                  onClick={() => {
-                    setPins(
-                      pins.includes(refMenu.name)
-                        ? pins.filter((name) => name !== refMenu.name)
-                        : [...pins, refMenu.name],
-                    )
-                    setPanel('')
-                  }}
-                >
-                  {pins.includes(refMenu.name) ? 'Unpin' : 'Pin'}
-                </button>
-                <button onClick={() => navigator.clipboard.writeText(refMenu.name)}>Copy name</button>
-              </>
-            )}
           </section>
         </div>
       )}
     </>
   )
 }
-createRoot(document.getElementById('root')!).render(<App />)
+createRoot(document.getElementById('root')!).render(
+  <MenuProvider>
+    <App />
+  </MenuProvider>,
+)

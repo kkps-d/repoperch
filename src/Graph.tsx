@@ -1,3 +1,4 @@
+import { useMenu, copy } from './Menu'
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Action, Icon } from './controls'
 import { history, refs, revision, targets } from './fixtures'
@@ -78,9 +79,22 @@ type Props = {
   clearScope: () => void
   select: (indices: number[]) => void
   reveal: (name: string) => void
+  refContext: (event: React.MouseEvent, ref: ReturnType<typeof refs>[number]) => void
+  inspect: (tab: string) => void
   preview: () => void
 }
-export function Graph({ target, selected, scope, clearScope, select, reveal, preview }: Props) {
+export function Graph({
+  target,
+  selected,
+  scope,
+  clearScope,
+  select,
+  reveal,
+  preview,
+  inspect,
+  refContext,
+}: Props) {
+  const menu = useMenu()
   const list = useRef<HTMLDivElement>(null)
   const anchor = useRef(selected[0])
   const [scrollRow, setScrollRow] = useState(0)
@@ -130,6 +144,44 @@ export function Graph({ target, selected, scope, clearScope, select, reveal, pre
       } else select(toggle ? [...selected, index] : [index])
     }
   }
+  function context(event: React.MouseEvent, index: number) {
+    const ids = selected.includes(index) ? selected : [index]
+    if (ids !== selected) choose(index, false, false)
+    const commit = revision(target, index)
+    menu(
+      event,
+      ids.length === 1
+        ? [
+            ['Open Commit', () => inspect('Commit')],
+            ['Show Changes', () => inspect('Changes')],
+            ['Show File Tree', () => inspect('File Tree')],
+            index !== head &&
+              head >= 0 && [
+                'Compare with HEAD',
+                () => {
+                  clearScope()
+                  select([head, index])
+                },
+              ],
+            null,
+            ['Copy Commit SHA', () => copy(commit.id)],
+            [
+              'Copy Commit Info',
+              () =>
+                copy(
+                  [commit.id, commit.author, commit.date, '', commit.subject, commit.body]
+                    .filter((x) => x !== undefined)
+                    .join('\\n'),
+                ),
+            ],
+          ]
+        : [
+            ids.length === 2 && ['Swap', () => select([...ids].reverse())],
+            ['Copy Commit SHAs', () => copy(ids.map((id) => revision(target, id).id).join('\\n'))],
+          ],
+      list.current!,
+    )
+  }
   return (
     <section className="graph">
       {scope !== null && (
@@ -166,9 +218,29 @@ export function Graph({ target, selected, scope, clearScope, select, reveal, pre
             ? 'commit-' + active
             : undefined
         }
+        onContextMenu={(event) => {
+          if (active !== undefined && event.target === event.currentTarget) context(event, active)
+        }}
         onScroll={(event) => setScrollRow(Math.floor(event.currentTarget.scrollTop / 26))}
         onKeyDown={(event) => {
           if (!count || event.target !== event.currentTarget) return
+          if (
+            (event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10')) &&
+            active !== undefined
+          ) {
+            event.preventDefault()
+            const row = document.getElementById('commit-' + active)
+            const box = (row ?? event.currentTarget).getBoundingClientRect()
+            ;(row ?? event.currentTarget).dispatchEvent(
+              new MouseEvent('contextmenu', {
+                bubbles: true,
+                cancelable: true,
+                clientX: box.left + 80,
+                clientY: box.bottom,
+              }),
+            )
+            return
+          }
           if (event.key === ' ') {
             event.preventDefault()
             preview()
@@ -210,11 +282,7 @@ export function Graph({ target, selected, scope, clearScope, select, reveal, pre
                   list.current?.focus()
                   choose(index, event.shiftKey, event.ctrlKey || event.metaKey)
                 }}
-                onContextMenu={(event) => {
-                  if (!selected.includes(index)) choose(index, false, false)
-                  event.preventDefault()
-                  list.current?.focus()
-                }}
+                onContextMenu={(event) => context(event, index)}
               >
                 <Lanes row={row} head={head === index} />
                 <div className="subject">
@@ -223,6 +291,7 @@ export function Graph({ target, selected, scope, clearScope, select, reveal, pre
                     .map((ref) => (
                       <button
                         key={ref.name}
+                        onContextMenu={(event) => refContext(event, ref)}
                         className={
                           'label ' + ref.group + (ref.name === targets[target].branch ? ' current' : '')
                         }

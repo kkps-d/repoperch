@@ -20,18 +20,9 @@ Commands are shared by toolbar, palette, context menus and keyboard handlers. Ea
 
 Keep browser print, bookmark, tab-close and reload shortcuts available. Fork's Ctrl+P and Ctrl+Shift+D are desktop observations. Provide Open and Collapse details controls in the browser. Shortcut labels reflect the actual platform. Avoid global interception inside text inputs, IME composition and text selection. An unmodified Enter activates the focused command.
 
-## Proposed context menus
+## Context menus
 
-| Target | Actions in order |
-| --- | --- |
-| Tab | Copy host path, Pin, Move left, Move right, Close others, Close |
-| Ref | Reveal tip, Scope history, Compare with HEAD, Pin, Copy name |
-| One revision | Copy ID, Copy subject, Open detail, Compare with HEAD, Reveal in tree |
-| Two revisions | Compare, Swap, Copy IDs |
-| File | Copy relative path, Open preview, History, Blame, Show in tree |
-| Code selection | Copy, Copy line link, Find selection |
-
-Right-click outside a selection first selects its target. Within a selection preserve the group. Use a keyboard-accessible menu button as an alternative. Keep native text menus in editable fields. Position overlays inside the viewport. Up/Down move among entries, Enter activates, Escape closes. Restore focus after closure. Hide unavailable capabilities. Explain temporary restrictions such as missing HEAD or an offline host.
+Use the [target and command matrix](context-menus.md) for menu groups, selection rules, clipboard formats, focus and acceptance checks. Keep native menus in editable controls and selectable code. Hide unavailable actions and explain temporary restrictions such as a disconnected host.
 
 ## Navigation history
 
