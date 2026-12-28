@@ -18,6 +18,7 @@ const badges: Record<string, [string, string]> = {
   A: ['+', 'Added'],
   D: ['−', 'Deleted'],
   M: ['M', 'Modified'],
+  T: ['T', 'Type changed'],
   '!': ['!', 'Conflict'],
   R: ['R', 'Renamed'],
   C: ['C', 'Copied'],
@@ -45,6 +46,7 @@ export function FileTools({
     start: number
     opener: HTMLElement | null
   }>()
+  if (target.live) return children
   const inspect: Inspect = (file, blame) => {
     const start =
       state.view === 'Local Changes' || state.compareLocal ? target.head : state.selected[0]
@@ -325,7 +327,9 @@ function Revisions({ target, file, blame, reveal, entries }: HistoryProps & { en
                           (origin ? (
                             <button
                               className="origin"
-                              style={{ borderColor: 'hsl(' + owner * 57 + ' 58% 62%)' }}
+                              style={{
+                                borderColor: 'hsl(' + owner * 57 + ' 58% 62%)',
+                              }}
                               title={origin.date + ' · ' + origin.subject}
                               onClick={() => follow(owner)}
                               onContextMenu={(e) =>

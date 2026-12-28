@@ -1,5 +1,13 @@
-import { QueryClient, queryOptions } from '@tanstack/react-query'
-import { identity, type Checkout, type Inspection, type Working } from './model'
+import { QueryClient, queryOptions, skipToken } from '@tanstack/react-query'
+import {
+  identity,
+  type AnyCheckout,
+  type Checkout,
+  type DiffOptions,
+  type Inspection,
+  type LiveCheckout,
+  type Working,
+} from './model'
 
 export function createClient() {
   return new QueryClient({
@@ -15,21 +23,36 @@ export function createClient() {
   })
 }
 
-export const targetKey = (t: Checkout) => ['checkout', identity(t), t.generation] as const
+export const targetKey = (t: AnyCheckout) => ['checkout', identity(t), t.generation] as const
 
-export function workingQuery(t: Checkout) {
+export function workingQuery(t: AnyCheckout) {
   return queryOptions({
     queryKey: [...targetKey(t), 'working'],
-    queryFn: ({ signal }) => t.working(signal),
-    enabled: !t.bare,
+    queryFn: t.live ? skipToken : ({ signal }) => t.working(signal),
+    enabled: !t.live && !t.bare,
   })
 }
 
-export function searchQuery(t: Checkout, mode: string, text: string) {
+export function snapshotQuery(t: AnyCheckout) {
+  return queryOptions({
+    queryKey: [...targetKey(t), 'snapshot'],
+    queryFn: t.live ? ({ signal }) => t.snapshot(signal) : skipToken,
+    enabled: t.live && !t.bare,
+  })
+}
+
+export function diffQuery(t: LiveCheckout, options: DiffOptions) {
+  return queryOptions({
+    queryKey: [...targetKey(t), 'diff', options.snapshot, options],
+    queryFn: ({ signal }) => t.diff(options, signal),
+  })
+}
+
+export function searchQuery(t: AnyCheckout, mode: string, text: string) {
   return queryOptions({
     queryKey: [...targetKey(t), 'search', mode, text],
-    queryFn: ({ signal }) => t.search(mode, text, signal),
-    enabled: !!text && mode !== 'Refs' && t.head >= 0,
+    queryFn: t.live ? skipToken : ({ signal }) => t.search(mode, text, signal),
+    enabled: !t.live && !!text && mode !== 'Refs' && t.head >= 0,
     gcTime: 10_000,
   })
 }

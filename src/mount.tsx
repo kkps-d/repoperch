@@ -6,17 +6,19 @@ import { createRootRoute, createRoute, createRouter, RouterProvider } from '@tan
 import { targetSchema } from '@forkette/contracts'
 import { App } from './App'
 import { MenuProvider } from './Menu'
-import type { Provider } from './data/model'
+import type { AnyCheckout, Provider } from './data/model'
 import { createClient } from './data/queries'
 
-export function mount(provider: Provider) {
+export function mount(provider: Provider<AnyCheckout>) {
   const client = createClient()
   const root = createRootRoute()
   const workspace = createRoute({
     getParentRoute: () => root,
     path: '/',
-    validateSearch: (value) =>
-      targetSchema.catch({ host: '', repo: '', worktree: '' }).parse(value),
+    validateSearch: (value) => ({
+      ...targetSchema.catch({ host: '', repo: '', worktree: '' }).parse(value),
+      ...(provider.namespace === 'mock' ? { demo: 1 } : {}),
+    }),
     component: function WorkspaceRoute() {
       const search = workspace.useSearch()
       const navigate = workspace.useNavigate()
@@ -25,7 +27,12 @@ export function mount(provider: Provider) {
           provider={provider}
           route={search.host ? search : undefined}
           navigate={({ host, repo, worktree }, replace) => {
-            void navigate({ to: '/', search: { host, repo, worktree }, replace })
+            const demo = provider.namespace === 'mock' ? { demo: 1 } : {}
+            void navigate({
+              to: '/',
+              search: { host, repo, worktree, ...demo },
+              replace,
+            })
           }}
         />
       )

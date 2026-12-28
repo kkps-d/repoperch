@@ -194,6 +194,7 @@ kbd {
 }
 .branch-chip {
   display: inline-flex;
+  min-width: 0;
   align-items: center;
   gap: 5px;
   color: var(--highlight);
@@ -763,6 +764,16 @@ h2 {
 }
 .caption {
   white-space: nowrap;
+}
+.diff-metadata {
+  padding: 12px 16px;
+  overflow-wrap: anywhere;
+}
+.diff-metadata pre {
+  white-space: pre-wrap;
+}
+.popup.Repository p {
+  overflow-wrap: anywhere;
 }
 .code {
   font: 13px/22px var(--font-code);

@@ -17,19 +17,19 @@ import { inspectionQuery } from './data/queries'
 import { ReadState } from './ReadState'
 import { useContext, useMemo } from 'react'
 import { saveFile } from './saveFile'
-import { Diff, lines, sourceLine } from './Diff'
+import { Diff, RemoteDiff, lines, sourceLine } from './Diff'
 import { InspectFile, Status } from './Timeline'
 import { FileIcon } from './FileIcon'
 import { useMenu, copy } from './Menu'
 import { useState, useLayoutEffect, useRef, type Dispatch, type SetStateAction } from 'react'
 import { Action, Divider, Filter, Icon } from './controls'
-import type { Change, Checkout } from './data/model'
+import type { AnyCheckout, Change, Checkout } from './data/model'
 import { inspectorTabs, type Page } from './workspace'
 
 export type Props = {
   state: Page
   update: (patch: Partial<Page>) => void
-  target: Checkout
+  target: AnyCheckout
   split: boolean
   setSplit: Dispatch<SetStateAction<boolean>>
   preview: boolean
@@ -76,7 +76,10 @@ function FileRow({
           !!inspect && file.status !== '?' && ['History…', () => inspect(file, false)],
           !!reveal && file.status !== 'D' && ['Show in File Tree', reveal],
           null,
-          [file.status === 'D' ? 'Save Parent Version…' : 'Save as…', () => saveFile(file)],
+          !file.remote && [
+            file.status === 'D' ? 'Save Parent Version…' : 'Save as…',
+            () => saveFile(file),
+          ],
           ['Copy Path', () => copy(file.path)],
           ['Copy Full Path', () => copy(root + '/' + file.path)],
         ])
@@ -85,7 +88,7 @@ function FileRow({
       style={mode === 'Tree' ? { paddingLeft: 22 + depth * 14 } : undefined}
       aria-current={selected || undefined}
       onClick={choose}
-      title={file.path}
+      title={file.remote?.previousPath ? file.remote.previousPath + ' → ' + file.path : file.path}
       onKeyDown={(event) => {
         if (event.key === ' ' && preview) {
           event.preventDefault()
@@ -250,7 +253,9 @@ function Files({
   const groups = names.map((name) => {
     const visible = sections[name].filter(
       (file) =>
-        (!hide || file.status !== '?') && file.path.toLowerCase().includes(filter.toLowerCase()),
+        (!hide || file.status !== '?') &&
+        (file.path.toLowerCase().includes(filter.toLowerCase()) ||
+          file.remote?.previousPath?.toLowerCase().includes(filter.toLowerCase())),
     )
     const entries = fileEntries(visible, mode, closed, name, !!filter)
     return { name, visible, entries, expanded: !folded.includes(name) }
@@ -360,7 +365,13 @@ function Files({
                 key={name}
                 className="file-group"
                 style={{
-                  flex: expanded ? (index === 0 ? upperHeight : listHeight - upperHeight) : 'none',
+                  flex: expanded
+                    ? names.length > 2
+                      ? 1
+                      : index === 0
+                        ? upperHeight
+                        : listHeight - upperHeight
+                    : 'none',
                 }}
               >
                 <button
@@ -423,7 +434,7 @@ function Files({
                             root={root}
                             selectRow={() => choose(file, name)}
                             reveal={reveal ? () => reveal(file.path) : undefined}
-                            key={file.path}
+                            key={file.remote?.pathId ?? file.path}
                             file={file}
                             selected={file === current?.file}
                             choose={() => {
@@ -440,7 +451,7 @@ function Files({
                     )}
                   </div>
                 )}
-                {index === 0 && names.length > 1 && folded.length === 0 && (
+                {index === 0 && names.length === 2 && folded.length === 0 && (
                   <Divider
                     axis="y"
                     size={upperHeight}
@@ -496,18 +507,27 @@ function Files({
     </div>
   )
 }
-export function Review(props: Props & { files: Record<string, Change[]>; history: () => void }) {
+export function Review(
+  props: Props & {
+    files: Record<string, Change[]>
+    snapshot?: string
+    history: () => void
+  },
+) {
   const { files, state, update, history } = props
-  const side = files[state.side]?.some((file) => file.path === state.file)
+  const fileId = (file: Change) => file.remote?.pathId ?? file.path
+  const selected = (file: Change) => fileId(file) === state.file
+  const side = files[state.side]?.some(selected)
     ? state.side
-    : (Object.keys(files).find((name) => files[name].some((file) => file.path === state.file)) ??
+    : (Object.keys(files).find((name) => files[name].some(selected)) ??
       Object.keys(files).find((name) => files[name].length) ??
       '')
-  const chosen = files[side]?.find((file) => file.path === state.file) ?? files[side]?.[0]
+  const chosen = files[side]?.find(selected) ?? files[side]?.[0]
   if (!chosen)
     return (
       <div className="empty">
-        Working tree clean<Button onClick={history}>All Commits</Button>
+        Working tree clean
+        {!props.target.live && <Button onClick={history}>All Commits</Button>}
       </div>
     )
   return (
@@ -516,24 +536,36 @@ export function Review(props: Props & { files: Record<string, Change[]>; history
       sections={files}
       chosen={chosen}
       review
-      choose={(file, side) => update({ file: file.path, side })}
+      choose={(file, side) => update({ file: fileId(file), side })}
       preview={props.preview}
       show={() => props.setPreview(true)}
     >
-      {(chosen, side) => (
-        <Diff
-          {...props}
-          key={side + chosen.path}
-          file={chosen}
-          caption={chosen.status === '?' ? 'Untracked' : endpoints[side]}
-        />
-      )}
+      {(chosen, side) =>
+        props.target.live && chosen.remote && props.snapshot ? (
+          <RemoteDiff
+            {...props}
+            key={side + chosen.remote.pathId}
+            target={props.target}
+            file={chosen.remote}
+            side={side}
+            snapshot={props.snapshot}
+          />
+        ) : (
+          <Diff
+            {...props}
+            key={side + chosen.path}
+            file={chosen}
+            caption={chosen.status === '?' ? 'Untracked' : endpoints[side]}
+          />
+        )
+      }
     </Files>
   )
 }
 
 export function Inspector(
   props: Props & {
+    target: Checkout
     version: number
     working: Record<string, Change[]>
     select: (indices: number[]) => void

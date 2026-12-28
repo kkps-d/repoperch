@@ -15,7 +15,7 @@ async function withProvider(page: Page, setup: string) {
     `,
     }),
   )
-  await page.goto('/')
+  await page.goto('/?demo=1')
 }
 
 test('loads inventory, retries an error, refreshes empty results', async ({ page }) => {
@@ -93,7 +93,7 @@ test('refresh failure keeps previous content and allows retry', async ({ page })
 })
 
 test('deep links, graph navigation and per-target state survive reload', async ({ page }) => {
-  await page.goto('/?host=forge&repo=archive&worktree=default')
+  await page.goto('/?host=forge&repo=archive&worktree=default&demo=1')
   const graph = page.getByRole('listbox', { name: 'Commit history' })
   await graph.press('End')
   await expect(page.locator('#commit-99999')).toHaveAttribute('aria-selected', 'true')
@@ -108,7 +108,7 @@ test('deep links, graph navigation and per-target state survive reload', async (
 test('linked worktrees have separate state and file history opens from local changes', async ({
   page,
 }) => {
-  await page.goto('/')
+  await page.goto('/?demo=1')
   const files = page.locator('main .file-row')
   await files.filter({ hasText: 'options.ts' }).first().click({ button: 'right' })
   await page.getByRole('menuitem', { name: 'History…', exact: true }).click()
@@ -152,7 +152,7 @@ test('failed inspector reads can be retried without leaving the selected commit'
 })
 
 test('simulated staging updates the working files without switching targets', async ({ page }) => {
-  await page.goto('/')
+  await page.goto('/?demo=1')
   const paths = page.locator('main .file-row').filter({ hasText: 'options.ts' })
   await expect(paths).toHaveCount(2)
   await page.getByRole('button', { name: 'View', exact: true }).click()
@@ -190,7 +190,7 @@ test('renders no matches and recovers from an unavailable search', async ({ page
 test('Quick Launch filters, selects with Enter and restores focus on dismissal', async ({
   page,
 }) => {
-  await page.goto('/')
+  await page.goto('/?demo=1')
   const open = page.getByRole('button', { name: 'Open', exact: true })
   await open.click()
   const search = page.getByRole('combobox', { name: 'Search repositories and commands' })
@@ -209,7 +209,7 @@ test('Quick Launch filters, selects with Enter and restores focus on dismissal',
 test('file menu, whitespace toggle and preview have independent keyboard state', async ({
   page,
 }) => {
-  await page.goto('/')
+  await page.goto('/?demo=1')
   await page.getByRole('button', { name: 'File view options' }).click()
   await page.getByRole('menuitemcheckbox', { name: 'Hide Untracked Files' }).click()
   await expect(page.locator('.file-row').filter({ hasText: 'notes.txt' })).toHaveCount(0)
@@ -232,7 +232,7 @@ test('file menu, whitespace toggle and preview have independent keyboard state',
 })
 
 test('Escape dismisses a revision menu before its history dialog', async ({ page }) => {
-  await page.goto('/')
+  await page.goto('/?demo=1')
   const row = page.locator('.file-row.chosen')
   await row.click({ button: 'right' })
   await page.getByRole('menuitem', { name: 'History…', exact: true }).click()
@@ -249,7 +249,7 @@ test('Escape dismisses a revision menu before its history dialog', async ({ page
 
 test('mobile navigator and inspector tabs work with a keyboard', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 800 })
-  await page.goto('/')
+  await page.goto('/?demo=1')
   await page.getByRole('button', { name: 'Navigator' }).click()
   const sheet = page.getByRole('dialog', { name: 'Navigator' })
   await expect(sheet).toBeVisible()

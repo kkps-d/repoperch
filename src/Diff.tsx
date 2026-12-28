@@ -5,7 +5,13 @@ import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
 import { Fragment, useMemo, useLayoutEffect, useRef, useState } from 'react'
 import { FileIcon } from './FileIcon'
 import { Action, Filter } from './controls'
-import { compare } from './comparison'
+import { compare, fromHunks } from './comparison'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { diffQuery, snapshotQuery } from './data/queries'
+import { ApiError } from './data/live'
+import { ReadState } from './ReadState'
+import type { Change as ApiChange, Diff as ApiDiff } from '@forkette/contracts'
+import type { LiveCheckout } from './data/model'
 import { diffWordsWithSpace } from 'diff'
 import type { Change } from './data/model'
 import type { Props } from './Review'
@@ -80,11 +86,162 @@ export function Diff(
   if (!loaded && (file.before?.length ?? 0) + (file.after?.length ?? 0) > 80000)
     return (
       <div className="empty">
-        Changes are too large to display<Button onClick={() => setLoaded(true)}>Load Diff</Button>
+        Changes are too large to display
+        <Button onClick={() => setLoaded(true)}>Load Diff</Button>
       </div>
     )
   return <Patch {...props} />
 }
+
+type RemoteProps = Pick<Props, 'split' | 'setSplit' | 'preview' | 'setPreview'> & {
+  target: LiveCheckout
+  file: ApiChange
+  side: string
+  snapshot: string
+}
+
+export function RemoteDiff({ target, file, side, snapshot, ...props }: RemoteProps) {
+  const [context, setContext] = useState(3)
+  const [ignore, setIgnore] = useState(false)
+  const [expanded, setExpanded] = useState(false)
+  const [pair, setPair] = useState('')
+  const client = useQueryClient()
+  const pairs = file.conflictPairs ?? []
+  const comparisonId =
+    pairs.find((item) => item.comparisonId === pair)?.comparisonId ?? file.comparisonId
+  const result = useQuery(diffQuery(target, { comparisonId, snapshot, context, ignore, expanded }))
+  const data = result.data
+  const caption = data
+    ? (data.left?.label ?? 'Empty') + ' → ' + (data.right?.label ?? 'Empty')
+    : side
+  const path = file.previousPath ? file.previousPath + ' → ' + file.displayPath : file.displayPath
+  const modes =
+    file.oldMode !== file.newMode && (file.oldMode ?? '—') + ' → ' + (file.newMode ?? '—')
+  const details = (
+    <div className="diff-info">
+      <span>{side}</span>
+      {modes && <code>{modes}</code>}
+      {pairs.length > 1 && (
+        <NativeSelect
+          aria-label="Conflict comparison"
+          value={comparisonId}
+          onChange={(event) => setPair(event.target.value)}
+        >
+          {pairs.map((item) => (
+            <option key={item.comparisonId} value={item.comparisonId}>
+              {item.left} → {item.right}
+            </option>
+          ))}
+        </NativeSelect>
+      )}
+      {data?.truncated && (
+        <>
+          <span>Diff truncated</span>
+          {!expanded && <Button onClick={() => setExpanded(true)}>Load Diff</Button>}
+        </>
+      )}
+    </div>
+  )
+  const stale = result.error instanceof ApiError && result.error.code === 'SNAPSHOT_CHANGED'
+  const retry = stale
+    ? () =>
+        void client.invalidateQueries({
+          queryKey: snapshotQuery(target).queryKey,
+        })
+    : undefined
+  const error = (result.isError || !data) && (
+    <ReadState result={result} label="diff" retry={retry} />
+  )
+  if (data?.kind === 'text') {
+    return (
+      <Patch
+        {...props}
+        file={{
+          path,
+          status: '',
+          before: data.before ?? undefined,
+          after: data.after ?? undefined,
+        }}
+        caption={caption}
+        remote={{
+          data,
+          context,
+          setContext,
+          ignore,
+          setIgnore,
+          details: (
+            <>
+              {details}
+              {error}
+            </>
+          ),
+        }}
+      />
+    )
+  }
+  const content = (
+    <section className={'diff ' + (props.preview ? 'preview' : '')}>
+      <div className="diff-head">
+        <FileIcon path={file.displayPath} />
+        <strong className="truncate" title={path}>
+          {path}
+        </strong>
+        <span className="caption">{caption}</span>
+        {props.preview && (
+          <Action icon="close" label="Close preview" click={() => props.setPreview(false)} />
+        )}
+      </div>
+      {details}
+      {error}
+      {data && (
+        <>
+          <div className="empty">
+            {data.kind === 'mode'
+              ? 'Mode change'
+              : data.kind === 'large'
+                ? 'File too large'
+                : data.kind}
+            {data.kind === 'large' && !expanded && !data.truncated && (
+              <Button onClick={() => setExpanded(true)}>Load Diff</Button>
+            )}
+          </div>
+          {data.kind !== 'mode' && (
+            <div className="scroll">
+              {[data.left, data.right].map(
+                (endpoint, index) =>
+                  endpoint && (
+                    <div key={index} className="diff-metadata">
+                      {endpoint.label}
+                      {endpoint.bytes !== null &&
+                        ' · ' + endpoint.bytes.toLocaleString() + ' bytes'}
+                      {data.kind !== 'binary' && data.kind !== 'large' && (
+                        <pre>{(index === 0 ? data.before : data.after) ?? endpoint.version}</pre>
+                      )}
+                    </div>
+                  ),
+              )}
+            </div>
+          )}
+        </>
+      )}
+    </section>
+  )
+  return props.preview ? (
+    <Preview close={() => props.setPreview(false)}>{content}</Preview>
+  ) : (
+    content
+  )
+}
+
+type RemotePatch = {
+  data: ApiDiff
+  details: React.ReactNode
+  context: number
+  setContext: (context: number) => void
+  ignore: boolean
+  setIgnore: (ignore: boolean) => void
+}
+
 function Patch({
   file,
   caption,
@@ -92,22 +249,30 @@ function Patch({
   setSplit,
   preview,
   setPreview,
-}: Parameters<typeof Diff>[0]) {
+  remote,
+}: Parameters<typeof Diff>[0] & { remote?: RemotePatch }) {
   const [wrap, setWrap] = useState<boolean>(),
     [whole, setWhole] = useState(false),
-    [ignore, setIgnore] = useState(false),
+    [localIgnore, setLocalIgnore] = useState(false),
     [spaces, setSpaces] = useState(false)
   const [find, setFind] = useState(false),
     [query, setQuery] = useState(''),
-    [context, setContext] = useState(3)
+    [localContext, setLocalContext] = useState(3)
+  const { context, setContext, ignore, setIgnore } = remote ?? {
+    context: localContext,
+    setContext: setLocalContext,
+    ignore: localIgnore,
+    setIgnore: setLocalIgnore,
+  }
   const [wide, setWide] = useState(true),
     [previewSplit, setPreviewSplit] = useState(true)
   const [line, setLine] = useState(''),
     [index, setIndex] = useState(0)
   const pane = useRef<HTMLDivElement>(null)
   const patch = useMemo(
-    () => compare(file.before, file.after, ignore, context),
-    [file.before, file.after, ignore, context],
+    () =>
+      remote ? fromHunks(remote.data, whole) : compare(file.before, file.after, ignore, context),
+    [file.before, file.after, ignore, context, remote?.data, whole],
   )
   useLayoutEffect(() => {
     const el = pane.current
@@ -298,6 +463,7 @@ function Patch({
           />
         </div>
       </div>
+      {remote?.details}
       <div className="diff-info">
         <span className="added">+{added}</span>
         <span className="removed">−{removed}</span>

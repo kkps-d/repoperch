@@ -1,19 +1,22 @@
 import { z } from 'zod'
-import { identity, type Checkout } from './data/model'
+import { identity, type AnyCheckout } from './data/model'
 
 export const inspectorTabs = ['Commit', 'Changes', 'File Tree'] as const
 export const searchModes = ['Message', 'Author', 'Path', 'Changed text'] as const
 export type Page = z.infer<typeof pageSchema>
-export function page(target: Checkout): Page {
+export function page(target: AnyCheckout): Page {
   return {
-    view: !target.bare && (target.dirty || target.head < 0) ? 'Local Changes' : 'All Commits',
-    selected: target.head < 0 ? [] : [target.head],
+    view:
+      !target.bare && (target.live || target.dirty || target.head < 0)
+        ? 'Local Changes'
+        : 'All Commits',
+    selected: target.live || target.head < 0 ? [] : [target.head],
     tab: 'Commit',
     parent: 0,
     scope: null,
     path: '',
     side: 'Unstaged',
-    file: target.initialFile ?? '',
+    file: target.live ? '' : (target.initialFile ?? ''),
     filter: '',
     search: '',
     mode: 'Refs',
@@ -52,9 +55,13 @@ const schema = settings.extend({
   tabs: z.array(z.string()),
   pages: z.record(z.string(), z.object({ generation: z.string(), page: pageSchema })),
 })
-export type Workspace = z.infer<typeof settings> & { active: number; tabs: number[]; pages: Page[] }
+export type Workspace = z.infer<typeof settings> & {
+  active: number
+  tabs: number[]
+  pages: Page[]
+}
 
-export function serialize(targets: Checkout[], state: Workspace) {
+export function serialize(targets: AnyCheckout[], state: Workspace) {
   const ids = targets.map(identity)
   return JSON.stringify({
     ...state,
@@ -66,7 +73,11 @@ export function serialize(targets: Checkout[], state: Workspace) {
   })
 }
 
-export function restore(targets: Checkout[], defaults: number[], raw?: string | null): Workspace {
+export function restore(
+  targets: AnyCheckout[],
+  defaults: number[],
+  raw?: string | null,
+): Workspace {
   const open = [...new Set(defaults.filter((i) => targets[i]))]
   const initial = {
     tabs: open,
@@ -88,6 +99,7 @@ export function restore(targets: Checkout[], defaults: number[], raw?: string | 
       const entry = saved.pages[ids[i]]
       if (!entry || entry.generation !== t.generation) return initial.pages[i]
       const value = entry.page
+      if (t.live) return { ...initial.pages[i], side: value.side, file: value.file }
       if (t.bare && (value.view === 'Local Changes' || value.compareLocal)) return initial.pages[i]
       const graph = t.graph(null)
       const valid = (n: number) => graph.position(n) >= 0 && graph.position(n) < graph.count
@@ -111,7 +123,7 @@ export function restore(targets: Checkout[], defaults: number[], raw?: string | 
   }
 }
 
-export function initialWorkspace(targets: Checkout[], defaults: number[], key: string) {
+export function initialWorkspace(targets: AnyCheckout[], defaults: number[], key: string) {
   try {
     const raw = localStorage.getItem(key)
     if (!raw && key === 'forkette.mock.workspace.v2') {

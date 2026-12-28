@@ -1,4 +1,8 @@
 import { mount } from './mount'
-import { mockProvider } from './data/mock'
+import { liveProvider } from './data/live'
 
-mount(mockProvider())
+if (new URLSearchParams(location.search).get('demo') === '1') {
+  void import('./data/mock').then(({ mockProvider }) => mount(mockProvider()))
+} else {
+  mount(liveProvider())
+}

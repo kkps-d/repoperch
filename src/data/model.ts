@@ -1,4 +1,4 @@
-import type { Target } from '@forkette/contracts'
+import type { Change as ApiChange, Diff, Status, Target } from '@forkette/contracts'
 export type Tree = Record<string, string>
 export type Revision = {
   id: string
@@ -10,7 +10,13 @@ export type Revision = {
   tree: Tree
 }
 export type Ref = { name: string; tip: number; group: string }
-export type Change = { path: string; before?: string; after?: string; status: string }
+export type Change = {
+  path: string
+  before?: string
+  after?: string
+  status: string
+  remote?: ApiChange
+}
 
 export type Working = Record<string, Change[]>
 export type Entry = { index: number; file: Change; owners: number[] }
@@ -32,15 +38,18 @@ export type Inspection = {
   kind: 'changes' | 'tree' | 'working'
 }
 // Numeric revision handles are local to this immutable history generation.
-export interface Checkout extends Target {
+interface Repository extends Target {
   name: string
-  branch: string
   path: string
   generation: string
-  head: number
   bare: boolean
-  dirty: boolean
   tabSuffix?: string
+}
+export interface Checkout extends Repository {
+  live?: false
+  branch: string
+  head: number
+  dirty: boolean
   operation?: string
   initialFile?: string
   refs: Ref[]
@@ -51,9 +60,23 @@ export interface Checkout extends Target {
   inspect(input: Inspection, working: Working | undefined, signal: AbortSignal): Promise<Change[]>
   timeline(start: number, path: string, signal: AbortSignal): Promise<Entry[]>
 }
-export interface Provider {
+export type Snapshot = { status: Status; files: Working }
+export type DiffOptions = {
+  comparisonId: string
+  snapshot: string
+  context: number
+  ignore: boolean
+  expanded: boolean
+}
+export interface LiveCheckout extends Repository {
+  live: true
+  snapshot(signal: AbortSignal): Promise<Snapshot>
+  diff(options: DiffOptions, signal: AbortSignal): Promise<Diff>
+}
+export type AnyCheckout = Checkout | LiveCheckout
+export interface Provider<T extends AnyCheckout = Checkout> {
   namespace: string
-  inventory(signal: AbortSignal): Promise<Checkout[]>
+  inventory(signal: AbortSignal): Promise<T[]>
   defaults?: number[]
   scenarios?: {
     target: number

@@ -7,8 +7,8 @@
 | Layer | Technology | Current scope |
 | --- | --- | --- |
 | Monorepo | pnpm workspaces | Vite app at the root and shared TypeScript contracts in `packages/contracts` |
-| Backend | Node.js, TypeScript, Fastify | Planned read service |
-| Git integration | Native Git CLI through `child_process.spawn` | Service only, planned |
+| Backend | Node.js, TypeScript, Fastify | Loopback-only Local Changes API in `packages/server` |
+| Git integration | Native Git CLI through `child_process.spawn` | Status, tracked blobs and worktree metadata |
 | Frontend | React, Vite, TanStack Router | Checkout links, browser history and workspace |
 | Data fetching | TanStack Query | Cached and cancellable provider reads |
 | Styling | Tailwind CSS, shadcn/ui | Shared components, Radix UI interactions, Lucide icons and [semantic tokens](ui/design-system.md). Tailwind preflight is omitted to preserve desktop sizing. |
@@ -19,15 +19,15 @@
 
 ## Data boundary
 
-The application entry point passes one provider into `mount`, which owns a router and QueryClient for that session. The current entry point uses the mock provider in all builds. Scenario controls are visible in development only. A future authenticated session must get its own client and user-scoped persistence namespace.
+The application entry point passes one provider into `mount`, which owns a router and QueryClient for that session. Both builds use the local API by default. Add ?demo=1 to load the mock provider with a separate workspace and no API requests. Scenario controls are visible in development only. A future authenticated session must get its own client and user-scoped persistence namespace.
 
-The UI consumes `src/data/model.ts`. Inventory supplies checkout metadata and an in-memory history index. Synchronous graph geometry and revision summaries are pure lookups. Working files, search, inspection and file history are asynchronous and receive an AbortSignal. Fixture-specific ordering, generated file trees, comparisons and line ownership stay behind the mock provider. Keep imports of raw fixture data outside React views.
+The UI consumes `src/data/model.ts`. Live inventory supplies checkout metadata. Only the demo provider supplies an in-memory history index. Synchronous graph geometry and revision summaries are pure lookups. Working files, search, inspection and file history are asynchronous and receive an AbortSignal. Fixture-specific ordering, generated file trees, comparisons and line ownership stay behind the mock provider. Keep imports of raw fixture data outside React views.
 
-These are UI models. Do not send the fixture history or full trees to the browser as an inventory payload. When connecting the service, introduce paged history reads and lazy diff content following the read API. Map generation-local handles to full OIDs. Use the server's snapshot ID for working comparisons in place of the current query update time.
+Live status reads supply a snapshot ID. Paginate the change lists for nonempty sides of that snapshot, then fetch a diff only for the selected comparison. Each response must match the checkout and snapshot. Retry an expired comparison by fetching a new snapshot and matching the selected path ID and side. The API returns bounded before and after strings for Whole file alongside positioned hunks for normal display. The demo provider computes changes in memory. Future history integration will need paged reads and full OIDs.
 
 ## Navigation and state
 
-A link such as `/?host=forge&repo=atlas&worktree=docs` identifies a checkout. Back and Forward follow checkout changes. Missing or stale targets fall back to the saved workspace, and an unavailable target opens the picker. Only a target returned by inventory can be opened.
+A link such as `/?demo=1&host=forge&repo=atlas&worktree=docs` identifies a checkout. Back and Forward follow checkout changes. Missing or stale targets fall back to the saved workspace, and an unavailable target opens the picker. Only a target returned by inventory can be opened.
 
 React owns panel state, keyboard focus, selections and layout. The saved workspace uses host, repository and worktree IDs, with history generation attached to each page. Restore only valid handles, drop missing tabs and reject invalid layout data. A generation change resets that checkout's page. Read valid v1 mock layouts once and save in v2 format. No Git content or query results go into local storage.
 

@@ -1,12 +1,14 @@
 # Forkette specification
 
+See the [roadmap](../ROADMAP.md) for implementation status and the next milestone. P0, P1 and P2 indicate release priority. Phase numbers describe the order of implementation.
+
 Forkette lets you review Git checkouts on several headless computers from one browser. A Node.js service reads each host's local Git state. The browser and service share TypeScript contracts.
 
 **First release — read-only review.** Find an agent's checkout, watch edits arrive, inspect the index alongside the working tree and trace changes through history. Git operations that modify a checkout, contact a remote or run project tools belong to later releases. Workspace preferences live outside repositories.
 
-## Frontend first
+## Running the current milestone
 
-See the [frontend architecture and technology choices](frontend.md) for the implementation boundary. Start with the [UI specification](ui/README.md) and [mock walkthroughs](ui/mock-data.md). The prototype includes selected P1 screens to test navigation before connecting the Git service.
+See the [frontend architecture and technology choices](frontend.md) for the implementation boundary. Start with the [UI specification](ui/README.md) and [mock walkthroughs](ui/mock-data.md). The [setup guide](../README.md) covers the loopback service and registered checkouts. Local Changes uses the live Git service. The demo still includes simulated P1 screens. Authenticated LAN deployment and OS isolation remain future work.
 
 ## Implementation order
 

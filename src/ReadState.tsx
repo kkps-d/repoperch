@@ -1,14 +1,24 @@
 import { Button } from './components/ui/button'
 import type { UseQueryResult } from '@tanstack/react-query'
+import { ApiError } from './data/live'
 
-export function ReadState({ result, label }: { result: UseQueryResult; label: string }) {
+export function ReadState({
+  result,
+  label,
+  retry,
+}: {
+  result: UseQueryResult
+  label: string
+  retry?: () => void
+}) {
   if (result.isError)
     return (
       <div className="flex items-center justify-center gap-3 p-4 text-destructive" role="alert">
         {result.data !== undefined && 'Showing cached data. '}Could not load {label}.
+        {result.error instanceof ApiError && <span>{result.error.message}</span>}
         <Button
           variant="secondary"
-          onClick={() => void result.refetch()}
+          onClick={retry ?? (() => void result.refetch())}
           disabled={result.isFetching}
         >
           Retry

@@ -4,6 +4,12 @@
 
 All endpoints use authenticated GET requests under `/api/v1`. Authorize before resolving object IDs, cursors or file handles. Route host requests through the same origin. A target prefix **T** expands to `/hosts/{host}/repositories/{repo}/worktrees/{worktree}`. Bare repositories use a reserved history-only target returned by inventory. Every target response carries its target identity and generation. Dates use ISO 8601 UTC. OIDs are full hexadecimal strings in the repository's object format.
 
+## Implemented local subset
+
+This development milestone implements the hosts, repositories, status, changes and diff routes on IPv4 loopback. Use the same origin and send the X-Forkette header with value 1. The service checks the Host and Origin headers. These checks do not authenticate a user. Keep the service private until the deployment requirements in [Git reads](git-reads.md) and [workspace](workspace.md) are met.
+
+Register paths at startup. IDs derive from canonical Git directories and can change when a checkout moves. Status creates a frozen change list for that target. Page through that list with its snapshot ID. Diff handles are valid only within the issuing target and snapshot. The service rescans before and after reading endpoints and returns 409 on detected changes. Working versions use file metadata including size, identity, modification and change timestamps. This approach cannot detect edits that preserve all observed metadata. The current limits and exclusions are in the [setup guide](../README.md).
+
 ## P0 endpoints
 
 | Path | Input | Response data |
@@ -94,6 +100,8 @@ type Diff = {
   right: Endpoint | null;
   kind: "text" | "binary" | "large" | "symlink" | "submodule" | "lfs" | "mode";
   truncated: boolean;
+  before: string | null;
+  after: string | null;
   hunks: { oldStart: number; newStart: number; lines: DiffLine[] }[];
 };
 type Invalidation = {

@@ -26,8 +26,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Action, Divider, Filter, Icon } from './controls'
 import { Graph } from './Graph'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { identity, type Checkout, type Provider, type Ref } from './data/model'
-import { workingQuery, searchQuery, targetKey } from './data/queries'
+import { identity, type AnyCheckout, type Provider, type Ref } from './data/model'
+import { workingQuery, snapshotQuery, searchQuery, targetKey } from './data/queries'
 import { initialWorkspace, page, searchModes, serialize, type Page } from './workspace'
 import { ReadState, EmptyInventory } from './ReadState'
 import { FileTools } from './Timeline'
@@ -47,22 +47,30 @@ function dialogKey(event: ReactKeyboardEvent<HTMLElement>) {
 }
 
 type View = Page['view']
-type Navigation = { route?: Target; navigate: (target: Target, replace?: boolean) => void }
+type Navigation = {
+  route?: Target
+  navigate: (target: Target, replace?: boolean) => void
+}
 
-export function App({ provider, ...navigation }: Navigation & { provider: Provider }) {
+export function App({ provider, ...navigation }: Navigation & { provider: Provider<AnyCheckout> }) {
   const result = useQuery({
     queryKey: ['inventory', provider.namespace],
     queryFn: ({ signal }) => provider.inventory(signal),
   })
   if (!result.data) return <ReadState result={result} label="repositories" />
-  if (!result.data.length) return <EmptyInventory refresh={() => void result.refetch()} />
+  if (!result.data.length && !result.isError)
+    return <EmptyInventory refresh={() => void result.refetch()} />
+  if (!result.data.length) return <ReadState result={result} label="repositories" />
   return (
-    <Workspace
-      {...navigation}
-      provider={provider}
-      targets={result.data}
-      key={JSON.stringify(result.data.map((t) => [identity(t), t.generation]))}
-    />
+    <>
+      {result.isError && <ReadState result={result} label="repositories" />}
+      <Workspace
+        {...navigation}
+        provider={provider}
+        targets={result.data}
+        key={JSON.stringify(result.data.map((t) => [identity(t), t.generation]))}
+      />
+    </>
   )
 }
 
@@ -71,7 +79,7 @@ function Workspace({
   targets,
   route,
   navigate,
-}: Navigation & { provider: Provider; targets: Checkout[] }) {
+}: Navigation & { provider: Provider<AnyCheckout>; targets: AnyCheckout[] }) {
   const workspaceKey = 'forkette.' + provider.namespace + '.workspace.v2'
   const [saved] = useState(() => initialWorkspace(targets, provider.defaults ?? [0], workspaceKey))
   const client = useQueryClient()
@@ -99,7 +107,9 @@ function Workspace({
   function observe() {
     if (!demo) return
     demo.advance()
-    void client.invalidateQueries({ queryKey: workingQuery(targets[demo.target]).queryKey })
+    void client.invalidateQueries({
+      queryKey: workingQuery(targets[demo.target]).queryKey,
+    })
     setObserved(new Date().toLocaleTimeString())
   }
   useEffect(() => {
@@ -116,7 +126,10 @@ function Workspace({
   }, [live])
   const [split, setSplit] = useState(saved.split)
   const [preview, setPreview] = useState(false)
-  const [size, setSize] = useState({ width: window.innerWidth, height: window.innerHeight })
+  const [size, setSize] = useState({
+    width: window.innerWidth,
+    height: window.innerHeight,
+  })
   const [width, setWidth] = useState(saved.width)
   const [height, setHeight] = useState(saved.height)
   const [query, setQuery] = useState('')
@@ -140,7 +153,15 @@ function Workspace({
       try {
         localStorage.setItem(
           workspaceKey,
-          serialize(targets, { tabs, active, pages, width, height, split, hidden }),
+          serialize(targets, {
+            tabs,
+            active,
+            pages,
+            width,
+            height,
+            split,
+            hidden,
+          }),
         )
       } catch {
         // Keep the current workspace usable in memory.
@@ -162,8 +183,22 @@ function Workspace({
   const body = size.height - 100
   const graphHeight = Math.max(180, Math.min(body - 200, Math.round(body * height)))
   const navWidth = Math.min(size.width - 720, width)
-  const working = useQuery(workingQuery(target))
-  const files = working.data ?? {}
+  const demoWorking = useQuery(workingQuery(target))
+  const snapshot = useQuery(snapshotQuery(target))
+  const working = target.live ? snapshot : demoWorking
+  const files = (target.live ? snapshot.data?.files : demoWorking.data) ?? {}
+  const status = snapshot.data?.status
+  const head = status?.head
+  const branch = !target.live
+    ? target.branch
+    : target.bare
+      ? 'Bare repository'
+      : !head
+        ? 'HEAD'
+        : head.kind === 'detached'
+          ? 'Detached · ' + head.oid.slice(0, 12)
+          : head.branch + (head.kind === 'unborn' ? ' · First commit' : '')
+  const operation = target.live ? status?.operation : target.operation
   const linked = targets
     .map((item, index) => ({ ...item, index }))
     .filter(
@@ -171,11 +206,13 @@ function Workspace({
         item.host === target.host && item.repo === target.repo && item.worktree !== target.worktree,
     )
 
-  const dirty = new Set(
-    Object.values(files)
-      .flat()
-      .map((file) => file.path),
-  ).size
+  const dirty =
+    status?.counts.distinct ??
+    new Set(
+      Object.values(files)
+        .flat()
+        .map((file) => file.path),
+    ).size
   const label = target.host + ' / ' + target.name
   const selected = state.selected[0]
   const disconnected = target.host === demo?.host && offline
@@ -242,7 +279,23 @@ function Workspace({
     else {
       if (live) demo?.advance()
       try {
-        await client.invalidateQueries({ queryKey: targetKey(target) }, { throwOnError: true })
+        if (target.live) {
+          const inventory = ['inventory', provider.namespace]
+          await client.invalidateQueries({ queryKey: inventory }, { throwOnError: true })
+          const updated = client.getQueryData<AnyCheckout[]>(inventory)
+          if (!updated?.some((item) => identity(item) === identity(target))) return
+          const query = snapshotQuery(target)
+          await client.invalidateQueries({ queryKey: query.queryKey }, { throwOnError: true })
+          const snapshot = client.getQueryData(query.queryKey)?.status?.snapshot
+          if (snapshot) {
+            await client.invalidateQueries(
+              { queryKey: [...targetKey(target), 'diff', snapshot] },
+              { throwOnError: true },
+            )
+          }
+        } else {
+          await client.invalidateQueries({ queryKey: targetKey(target) }, { throwOnError: true })
+        }
         if (live) setObserved(new Date().toLocaleTimeString())
         toast.success('Refreshed · ' + label)
       } catch {
@@ -311,8 +364,8 @@ function Workspace({
   })
   const commands = [
     { name: 'Refresh', run: refresh },
-    { name: 'Find', run: find },
-    { name: 'All Commits', run: () => view('All Commits') },
+    ...(target.bare && target.live ? [] : [{ name: 'Find', run: find }]),
+    ...(target.live ? [] : [{ name: 'All Commits', run: () => view('All Commits') }]),
     ...(target.bare ? [] : [{ name: 'Local Changes', run: () => view('Local Changes') }]),
     { name: 'Reset layout', run: reset },
   ]
@@ -322,19 +375,20 @@ function Workspace({
   const results = targets
     .map((item, index) => ({ ...item, index }))
     .filter((item) =>
-      (item.host + ' ' + item.name + ' ' + item.branch + ' ' + item.path)
+      (item.host + ' ' + item.name + ' ' + (item.live ? '' : item.branch) + ' ' + item.path)
         .toLowerCase()
         .includes(query.toLowerCase()),
     )
-  const visibleRefs = target.refs.filter((ref) =>
-    ref.name.toLowerCase().includes(state.filter.toLowerCase()),
-  )
+  const visibleRefs = target.live
+    ? []
+    : target.refs.filter((ref) => ref.name.toLowerCase().includes(state.filter.toLowerCase()))
   const search = state.search.toLowerCase()
   const [limit, setLimit] = useState(100)
   useEffect(() => setLimit(100), [active, search, state.mode])
   const searchResult = useQuery(searchQuery(target, state.mode, search))
   const matches = searchResult.data ?? []
   function refContext(event: React.MouseEvent, ref: Ref) {
+    if (target.live) return
     menu(event, [
       ['Reveal tip', () => reveal(ref)],
       [
@@ -366,6 +420,7 @@ function Workspace({
     ])
   }
   function refButton(ref: Ref) {
+    if (target.live) return null
     const current = ref.name === target.branch
     return (
       <button
@@ -414,143 +469,185 @@ function Workspace({
           Local Changes{dirty > 0 && <Badge className="count">{dirty}</Badge>}
         </Button>
         <Button
+          disabled={target.live}
+          title={target.live ? 'Commit history is unavailable' : ''}
           className={state.view === 'All Commits' ? 'chosen' : ''}
           onClick={() => view('All Commits')}
         >
           <Icon name="history" />
           All Commits
         </Button>
-        {target.operation && (
-          <Button onClick={() => view('Local Changes')}>{target.operation}</Button>
-        )}
+        {operation && <Button onClick={() => view('Local Changes')}>{operation}</Button>}
       </div>
-      <Tabs
-        value={state.mode === 'Refs' ? 'Refs' : 'Search'}
-        onValueChange={(name) => update({ mode: name === 'Refs' ? 'Refs' : 'Message' })}
-      >
-        <TabsList className="tabs" aria-label="Repository navigator">
-          {['Refs', 'Search'].map((name) => (
-            <TabsTrigger
-              key={name}
-              value={name}
-              className={(name === 'Refs') === (state.mode === 'Refs') ? 'active' : ''}
-            >
-              {name}
-            </TabsTrigger>
-          ))}
-        </TabsList>
-        <TabsContent value="Refs" className="nav-tab-content" tabIndex={-1}>
-          <Filter
-            value={state.filter}
-            update={(filter) => update({ filter })}
-            placeholder="Filter refs"
-          />
-          <div className="scroll tree">
-            {linked.length > 0 &&
-              !state.filter &&
-              group(
-                'Worktrees',
-                linked.map((item) => (
-                  <button
-                    key={item.index}
-                    className="tree-row"
-                    onContextMenu={(e) =>
-                      menu(e, [
-                        ['Open Worktree', () => open(item.index)],
-                        null,
-                        ['Copy Repository Path', () => copy(item.path)],
-                      ])
-                    }
-                    onClick={() => open(item.index)}
-                  >
-                    <Icon name="folder" />
-                    {item.path.split(/[\\/]/).at(-1)}
-                  </button>
-                )),
+      {target.live ? (
+        <div className="scroll tree">
+          {head && (
+            <div className="tree-row" title={head.kind !== 'unborn' ? head.oid : branch}>
+              <Icon name="branch" />
+              <span className="truncate">{branch}</span>
+            </div>
+          )}
+          {status?.upstream && (
+            <div className="tree-row" title={status.upstream.ref}>
+              <Icon name="remote" />
+              <span className="truncate">{status.upstream.ref}</span>
+              {status.upstream.state === 'available' ? (
+                <span>
+                  ↑ {status.upstream.ahead} ↓ {status.upstream.behind}
+                </span>
+              ) : (
+                <span>{status.upstream.state}</span>
               )}
-            {pins.length > 0 &&
-              group('Pinned', visibleRefs.filter((ref) => pins.includes(ref.name)).map(refButton))}
-            {['Branches', 'Remotes', 'Tags', 'Stashes', 'Submodules'].map((name) => {
-              const list = visibleRefs.filter((ref) => ref.group === name)
-              if (state.filter && !list.length) return null
-              const folders = new Set(
-                list.filter((ref) => ref.name.includes('/')).map((ref) => ref.name.split('/')[0]),
-              )
-              return group(
-                name,
-                <>
-                  {[...folders]
-                    .sort()
-                    .map((folder) =>
-                      group(
-                        folder,
-                        list.filter((ref) => ref.name.startsWith(folder + '/')).map(refButton),
-                      ),
-                    )}
-                  {list.filter((ref) => !ref.name.includes('/')).map(refButton)}
-                </>,
-              )
-            })}
-          </div>
-        </TabsContent>
-        <TabsContent value="Search" className="nav-tab-content" tabIndex={-1}>
-          <Filter
-            value={state.search}
-            update={(search) => update({ search })}
-            placeholder="Search commits"
-          />
-          <NativeSelect
-            aria-label="Search by"
-            value={state.mode}
-            onChange={(event) => update({ mode: searchModes[event.target.selectedIndex] })}
-          >
-            {searchModes.map((name) => (
-              <option key={name}>{name}</option>
-            ))}
-          </NativeSelect>
-          <div className="scroll">
-            {search && matches.length > 0 && (
-              <p className="result-count">{matches.length.toLocaleString()} matches</p>
+            </div>
+          )}
+          {linked.length > 0 &&
+            group(
+              'Worktrees',
+              linked.map((item) => (
+                <button
+                  key={item.index}
+                  className="tree-row"
+                  title={item.path}
+                  onClick={() => open(item.index)}
+                >
+                  <Icon name="folder" />
+                  <span className="truncate">{item.name}</span>
+                </button>
+              )),
             )}
-            {matches.slice(0, limit).map((index) => (
-              <button
-                className="result"
-                onContextMenu={(event) =>
-                  menu(event, [
-                    [
-                      'Reveal in Forkette',
-                      () => {
-                        update({ scope: null })
-                        select([index])
-                      },
-                    ],
-                    null,
-                    ['Copy Commit SHA', () => copy(target.revision(index).id)],
-                    ['Copy Subject', () => copy(target.revision(index).subject)],
-                  ])
-                }
-                key={index}
-                onClick={() => {
-                  update({ scope: null })
-                  select([index])
-                }}
+        </div>
+      ) : (
+        <Tabs
+          value={state.mode === 'Refs' ? 'Refs' : 'Search'}
+          onValueChange={(name) => update({ mode: name === 'Refs' ? 'Refs' : 'Message' })}
+        >
+          <TabsList className="tabs" aria-label="Repository navigator">
+            {['Refs', 'Search'].map((name) => (
+              <TabsTrigger
+                key={name}
+                value={name}
+                className={(name === 'Refs') === (state.mode === 'Refs') ? 'active' : ''}
               >
-                {target.revision(index).subject}
-                <code>{target.revision(index).id.slice(0, 7)}</code>
-              </button>
+                {name}
+              </TabsTrigger>
             ))}
-            {limit < matches.length && (
-              <Button onClick={() => setLimit(limit + 100)}>Show more</Button>
-            )}
-            {(searchResult.isLoading || searchResult.isError) && (
-              <ReadState result={searchResult} label="search results" />
-            )}
-            {search && !matches.length && (searchResult.isSuccess || target.head < 0) && (
-              <p className="empty">No matches</p>
-            )}
-          </div>
-        </TabsContent>
-      </Tabs>
+          </TabsList>
+          <TabsContent value="Refs" className="nav-tab-content" tabIndex={-1}>
+            <Filter
+              value={state.filter}
+              update={(filter) => update({ filter })}
+              placeholder="Filter refs"
+            />
+            <div className="scroll tree">
+              {linked.length > 0 &&
+                !state.filter &&
+                group(
+                  'Worktrees',
+                  linked.map((item) => (
+                    <button
+                      key={item.index}
+                      className="tree-row"
+                      onContextMenu={(e) =>
+                        menu(e, [
+                          ['Open Worktree', () => open(item.index)],
+                          null,
+                          ['Copy Repository Path', () => copy(item.path)],
+                        ])
+                      }
+                      onClick={() => open(item.index)}
+                    >
+                      <Icon name="folder" />
+                      {item.path.split(/[\\/]/).at(-1)}
+                    </button>
+                  )),
+                )}
+              {pins.length > 0 &&
+                group(
+                  'Pinned',
+                  visibleRefs.filter((ref) => pins.includes(ref.name)).map(refButton),
+                )}
+              {['Branches', 'Remotes', 'Tags', 'Stashes', 'Submodules'].map((name) => {
+                const list = visibleRefs.filter((ref) => ref.group === name)
+                if (state.filter && !list.length) return null
+                const folders = new Set(
+                  list.filter((ref) => ref.name.includes('/')).map((ref) => ref.name.split('/')[0]),
+                )
+                return group(
+                  name,
+                  <>
+                    {[...folders]
+                      .sort()
+                      .map((folder) =>
+                        group(
+                          folder,
+                          list.filter((ref) => ref.name.startsWith(folder + '/')).map(refButton),
+                        ),
+                      )}
+                    {list.filter((ref) => !ref.name.includes('/')).map(refButton)}
+                  </>,
+                )
+              })}
+            </div>
+          </TabsContent>
+          <TabsContent value="Search" className="nav-tab-content" tabIndex={-1}>
+            <Filter
+              value={state.search}
+              update={(search) => update({ search })}
+              placeholder="Search commits"
+            />
+            <NativeSelect
+              aria-label="Search by"
+              value={state.mode}
+              onChange={(event) => update({ mode: searchModes[event.target.selectedIndex] })}
+            >
+              {searchModes.map((name) => (
+                <option key={name}>{name}</option>
+              ))}
+            </NativeSelect>
+            <div className="scroll">
+              {search && matches.length > 0 && (
+                <p className="result-count">{matches.length.toLocaleString()} matches</p>
+              )}
+              {matches.slice(0, limit).map((index) => (
+                <button
+                  className="result"
+                  onContextMenu={(event) =>
+                    menu(event, [
+                      [
+                        'Reveal in Forkette',
+                        () => {
+                          update({ scope: null })
+                          select([index])
+                        },
+                      ],
+                      null,
+                      ['Copy Commit SHA', () => copy(target.revision(index).id)],
+                      ['Copy Subject', () => copy(target.revision(index).subject)],
+                    ])
+                  }
+                  key={index}
+                  onClick={() => {
+                    update({ scope: null })
+                    select([index])
+                  }}
+                >
+                  {target.revision(index).subject}
+                  <code>{target.revision(index).id.slice(0, 7)}</code>
+                </button>
+              ))}
+              {limit < matches.length && (
+                <Button onClick={() => setLimit(limit + 100)}>Show more</Button>
+              )}
+              {(searchResult.isLoading || searchResult.isError) && (
+                <ReadState result={searchResult} label="search results" />
+              )}
+              {search && !matches.length && (searchResult.isSuccess || target.head < 0) && (
+                <p className="empty">No matches</p>
+              )}
+            </div>
+          </TabsContent>
+        </Tabs>
+      )}
       <footer>
         <span className={disconnected ? 'dot offline' : 'dot'} />
         {disconnected ? 'Offline' : 'Connected'}
@@ -585,7 +682,7 @@ function Workspace({
             <Action icon="refresh" label="Refresh" click={refresh}>
               Refresh
             </Action>
-            <Action icon="find" label="Find" click={find}>
+            <Action icon="find" label="Find" click={find} disabled={target.live && target.bare}>
               Find
             </Action>
           </div>
@@ -594,9 +691,12 @@ function Workspace({
             {target.host}
             <span>/</span>
             <strong>{target.name}</strong>
-            <span className="branch-chip">
+            <span
+              className="branch-chip"
+              title={head && head.kind !== 'unborn' ? head.oid : branch}
+            >
               <Icon name="branch" />
-              {target.branch}
+              <span className="truncate">{branch}</span>
             </span>
             <Icon name="down" />
           </Button>
@@ -656,7 +756,9 @@ function Workspace({
                   {targets[index].name}
                   {targets[index].tabSuffix ? ' · ' + targets[index].tabSuffix : ''}
                 </button>
-                {(index === active && working.data ? dirty > 0 : targets[index].dirty) && (
+                {(index === active && working.data
+                  ? dirty > 0
+                  : !targets[index].live && targets[index].dirty) && (
                   <button
                     className="dirty"
                     aria-label="Open Local Changes"
@@ -672,7 +774,7 @@ function Workspace({
             ))}
           </div>
           <Action icon="plus" label="Open repository" click={() => show('Open')} />
-          {narrow && (
+          {narrow && !target.live && (
             <Button
               onClick={() => view(state.view === 'All Commits' ? 'Local Changes' : 'All Commits')}
               disabled={target.bare}
@@ -723,7 +825,17 @@ function Workspace({
                 <ReadState result={working} label="local changes" />
               )
             ) : state.view === 'Local Changes' ? (
-              <Review key={active} {...props} files={files} history={() => view('All Commits')} />
+              <Review
+                key={active}
+                {...props}
+                files={files}
+                snapshot={status?.snapshot}
+                history={() => view('All Commits')}
+              />
+            ) : target.live ? (
+              <div className="empty">
+                Bare repository · Local changes and commit history are unavailable
+              </div>
             ) : (
               <>
                 {!state.expanded && (
@@ -780,6 +892,7 @@ function Workspace({
                       working={files}
                       key={active}
                       {...props}
+                      target={target}
                       select={select}
                     />
                   </>
@@ -882,8 +995,9 @@ function Workspace({
           {panel === 'Repository' && (
             <>
               <p>
-                {label} · {target.branch}
+                {label} · {branch}
               </p>
+              {head && head.kind !== 'unborn' && <p>{head.oid}</p>}
               <p>{target.path}</p>
               <Button onClick={() => navigator.clipboard.writeText(target.path)}>
                 Copy host path
