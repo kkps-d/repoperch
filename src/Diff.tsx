@@ -93,12 +93,13 @@ export function Diff(
   return <Patch {...props} />
 }
 
-type RemoteProps = Pick<Props, 'split' | 'setSplit' | 'preview' | 'setPreview'> & {
+type RemoteProps = Pick<Props, 'split' | 'setSplit' | 'preview' | 'setPreview' | 'diffScroll'> & {
   target: LiveCheckout
   file: ApiChange
   side: string
   snapshot: string
   refreshComparison?: () => void
+  revision?: string
 }
 
 export function RemoteDiff({
@@ -107,6 +108,7 @@ export function RemoteDiff({
   side,
   snapshot,
   refreshComparison,
+  revision,
   ...props
 }: RemoteProps) {
   const [context, setContext] = useState(3)
@@ -181,6 +183,7 @@ export function RemoteDiff({
     return (
       <Patch
         {...props}
+        scrollKey={JSON.stringify([revision, side, file.pathId, pair])}
         file={{
           path,
           status: '',
@@ -275,7 +278,9 @@ function Patch({
   preview,
   setPreview,
   remote,
-}: Parameters<typeof Diff>[0] & { remote?: RemotePatch }) {
+  diffScroll,
+  scrollKey,
+}: Parameters<typeof Diff>[0] & { remote?: RemotePatch; diffScroll?: Props['diffScroll']; scrollKey?: string }) {
   const [wrap, setWrap] = useState<boolean>(),
     [whole, setWhole] = useState(false),
     [localIgnore, setLocalIgnore] = useState(false),
@@ -300,6 +305,14 @@ function Patch({
       remote ? fromHunks(remote.data, whole) : compare(file.before, file.after, ignore, context),
     [file.before, file.after, ignore, context, remote?.data, whole],
   )
+  useLayoutEffect(() => {
+    const saved = scrollKey && diffScroll?.get(scrollKey)
+    const el = pane.current
+    if (saved && el) {
+      el.scrollTop = saved.top
+      el.scrollLeft = saved.left
+    }
+  }, [scrollKey, diffScroll, preview])
   useLayoutEffect(() => {
     const el = pane.current
     if (!el) return
@@ -570,6 +583,11 @@ function Patch({
         }
         onScroll={(e) => {
           const el = e.currentTarget
+          if (diffScroll && scrollKey) {
+            diffScroll.delete(scrollKey)
+            diffScroll.set(scrollKey, { top: el.scrollTop, left: el.scrollLeft })
+            if (diffScroll.size > 24) diffScroll.delete(diffScroll.keys().next().value!)
+          }
           anchor.current = null
           if (el.scrollHeight <= el.clientHeight + 1) return
           if (remote && el.scrollTop > 0) {

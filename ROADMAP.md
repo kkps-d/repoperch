@@ -1,6 +1,6 @@
 # Forkette roadmap
 
-**Current milestone → 2D implemented. Next → Phase 3 authenticated LAN review.**
+**Current milestone → 3A–3E implemented. Next → 3F platform and LAN verification.**
 
 Forkette lets one person review work by coding agents across headless computers from a browser on their LAN. The first release is read-only. A typical review starts with an agent's checkout, follows edits as they arrive, then traces a changed line back through Git history.
 
@@ -18,7 +18,7 @@ Forkette lets one person review work by coding agents across headless computers 
 
 **Handoff.** The 2A/2B foundation is committed as `a5e3c9b` and 2C/2D as `31e8f47`. The 2C/2D implementation passed type checking, production build, 47 Vitest tests and 21 Playwright tests in Chrome. Tests use disposable repositories, including linked worktrees, a three-parent merge, a bare SHA-256 repository and a graph spanning multiple pages. See [verification commands](README.md#verify).
 
-Live mode serves trusted local checkouts on loopback. It has no authentication or OS isolation. Keep it off the LAN until Phase 3 is verified. History is capped at 250,000 reachable commits. Deep selections load details by OID while the graph pages toward the row. Search, file history, blame and revision trees remain demo-only under `?demo=1`. See [current limitations](README.md#boundaries).
+The original local mode serves trusted checkouts on loopback. It has no authentication or OS isolation. Keep it off the LAN until Phase 3 is verified. History is capped at 250,000 reachable commits. Deep selections load details by OID while the graph pages toward the row. Search, file history, blame and revision trees remain demo-only under `?demo=1`. See [current limitations](README.md#boundaries).
 
 ## 2C · Real history and graph checklist
 
@@ -37,11 +37,13 @@ See [history traversal](SPEC/history.md), [read contracts](SPEC/read-api.md) and
 - [x] Reconcile on focus, reconnect and timer. Test replay, missed edits, delayed responses, host checks and stream cleanup.
 - [x] Offer new refs separately and preserve the selected commit when the user accepts the update.
 
-## Next · Phase 3 and later
+## Phase 3 · Authenticated review
 
-**Phase 3 is designed, implementation pending.** Use [one gateway and outbound agents](SPEC/lan.md) on the same LAN. Connect by IP over HTTPS without local DNS. One owner signs in with a username and password. The gateway can browse agent-readable directories and register repositories at runtime. Keep Git read-only.
+**3A–3E implemented and exercised on loopback.** The [Docker gateway and native agents](DEPLOYMENT.md) use a single owner, HTTPS by IP, outbound mutual TLS and SQLite. The original local server stays separate. Hosts supports pairing, folder browsing and registration. Local Changes, diffs, history and refresh use real Git. Cross-host clone comparisons are proposed for 3G.
 
-**Start with 3A.** Extract the current Git service behind a typed agent interface. Run it in-process through the gateway on loopback first. Prove two agents can both expose an `app` checkout, survive a restart and route reads and events independently. Preserve the existing local startup and demo workflows.
+**3F in progress.** The production build, 50 Vitest tests and 23 Chrome tests passed. A disposable Compose run paired two packaged Linux x64 agents, opened the workspace in Chrome and verified real status, diff, history, forget, revoke and logout. Windows x64 packaging and CLI startup passed with an invalidated signature warning. No published artifacts or installed services.
+
+**Next check.** Use two physical machines with DNS disabled and a disposable, read-only checkout. Verify the CA, sign in by IP, test service restarts and reconnection, then run the remaining [release checks](SPEC/lan.md#3f--release-checks) including OS isolation, upgrades and performance. Directory permission probes alone cannot guarantee read-only access throughout a checkout.
 
 | Phase | Deliverable | Exit check |
 | --- | --- | --- |

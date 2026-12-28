@@ -32,7 +32,7 @@ export function ReadState({
   )
 }
 
-export function EmptyInventory({ refresh }: { refresh: () => void }) {
+export function EmptyInventory({ refresh, browse }: { refresh: () => void; browse?: () => void }) {
   return (
     <div
       role="status"
@@ -42,6 +42,7 @@ export function EmptyInventory({ refresh }: { refresh: () => void }) {
       <Button variant="secondary" onClick={refresh}>
         Refresh
       </Button>
+      {browse && <Button variant="default" onClick={browse}>Browse folders</Button>}
     </div>
   )
 }

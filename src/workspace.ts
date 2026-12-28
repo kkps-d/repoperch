@@ -27,7 +27,11 @@ export function page(target: AnyCheckout): Page {
 }
 
 const index = z.int().nonnegative()
+const scroll = z.object({ top: z.number().nonnegative(), left: z.number().nonnegative() })
 const pageSchema = z.object({
+  initialized: z.boolean().optional(),
+  historyScroll: scroll.optional(),
+  diffScroll: z.record(z.string(), scroll).optional(),
   view: z.enum(['Local Changes', 'All Commits']),
   selected: z.array(index),
   tab: z.enum(inspectorTabs),
@@ -108,6 +112,10 @@ export function restore(
         return {
           ...initial.pages[i],
           side: value.side,
+          initialized: value.initialized ?? true,
+          historyScroll: value.historyScroll,
+          diffScroll: value.diffScroll,
+          filter: value.filter,
           file: value.file,
           historyOid: value.historyOid,
           historyPath: value.historyPath,

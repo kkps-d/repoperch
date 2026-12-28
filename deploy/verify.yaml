@@ -1,0 +1,17 @@
+# Used only by scripts/verify-compose.mjs, with an isolated Compose project.
+services:
+  gateway:
+    restart: "no"
+  first: &fixture
+    build:
+      context: .
+      target: agent-test
+    image: forkette-test-agent:local
+    network_mode: service:gateway
+    read_only: true
+    cap_drop: [ALL]
+    tmpfs:
+      - /tmp:mode=1777
+  second:
+    <<: *fixture
+    build: !reset null

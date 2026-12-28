@@ -92,7 +92,7 @@ const flags = [
   'status.submoduleSummary=false',
 ]
 
-export async function gitReader(path?: string) {
+export async function gitReader(path?: string, exactSafeDirectory = false) {
   const git = await executable(path)
   const bin = dirname(git)
   const env = {
@@ -153,7 +153,8 @@ export async function gitReader(path?: string) {
       const remaining = 10000 - (Date.now() - started)
       if (remaining <= 0) throw timeout()
       return await new Promise<Buffer>((accept, reject) => {
-        const child = spawn(git, [...flags, ...args], {
+        const trust = exactSafeDirectory && cwd !== bin ? ['-c', 'safe.directory=' + cwd] : []
+        const child = spawn(git, [...flags, ...trust, ...args], {
           cwd,
           env,
           shell: false,
@@ -199,7 +200,15 @@ export async function gitReader(path?: string) {
       else workers--
     }
   }
-  await run(bin, ['--version'])
+  try {
+    await run(bin, ['--version'])
+  } catch {
+    throw new ReadError(
+      503,
+      'HOST_OFFLINE',
+      'Git must support --no-lazy-fetch and the required read-only flags. Check the Git installation.',
+    )
+  }
   return Object.assign(run, {
     configKeys: (file: string) =>
       run(bin, ['config', '--no-includes', '--file', file, '--name-only', '--null', '--list']),
@@ -212,6 +221,18 @@ export type Repository = {
   root: string
   gitDir: string
   common: string
+  identity: string
+}
+export type ReadGuard = (paths: readonly string[]) => Promise<void> | void
+
+export function samePath(a: string, b: string) {
+  return process.platform === 'win32' ? a.toLowerCase() === b.toLowerCase() : a === b
+}
+
+export async function directoryIdentity(path: string) {
+  const info = await stat(path)
+  if (!info?.isDirectory()) throw missing()
+  return `${info.dev}:${info.ino}:${info.birthtimeNs}`
 }
 
 async function metadata(path: string) {
@@ -221,12 +242,13 @@ async function metadata(path: string) {
 }
 
 async function canonicalDirectory(path: string) {
-  if (!(await stat(path))?.isDirectory() || (await realpath(path)) !== path) throw unsupported()
+  if (!(await stat(path))?.isDirectory() || !samePath(await realpath(path), path))
+    throw unsupported()
   return path
 }
 
 // Only standard Git worktree links are accepted. Verify the backlink before reading shared objects.
-async function directories(root: string) {
+async function directories(root: string, scope?: ReadGuard) {
   const marker = join(root, '.git')
   const entry = await stat(marker)
   if (!entry || entry.isDirectory()) {
@@ -235,10 +257,12 @@ async function directories(root: string) {
   }
   const link = await metadata(marker)
   if (!link.startsWith('gitdir: ')) throw unsupported()
-  const gitDir = await canonicalDirectory(resolve(root, link.slice(8)))
-  const common = await canonicalDirectory(
-    resolve(gitDir, await metadata(join(gitDir, 'commondir'))),
-  )
+  const linked = resolve(root, link.slice(8))
+  await scope?.([linked])
+  const gitDir = await canonicalDirectory(linked)
+  const shared = resolve(gitDir, await metadata(join(gitDir, 'commondir')))
+  await scope?.([shared])
+  const common = await canonicalDirectory(shared)
   if (
     dirname(gitDir) !== join(common, 'worktrees') ||
     resolve(gitDir, await metadata(join(gitDir, 'gitdir'))) !== marker
@@ -279,25 +303,48 @@ async function checkConfig(git: Git, gitDir: string, common: string) {
   if (await stat(join(common, 'objects', 'info', 'alternates'))) throw unsupported()
 }
 
-export async function discover(git: Git, registered: string): Promise<Repository> {
+export async function discover(
+  git: Git,
+  registered: string,
+  options: {
+    hostId?: string
+    guard?: ReadGuard
+    scope?: ReadGuard
+    signal?: AbortSignal
+  } = {},
+): Promise<Repository> {
+  options.signal?.throwIfAborted()
+  await options.scope?.([registered])
   let root = await realpath(registered)
-  while (
-    !(await stat(join(root, '.git'))) &&
-    !((await stat(join(root, 'HEAD'))) && (await stat(join(root, 'objects'))))
-  ) {
+  while (true) {
+    await options.scope?.([root])
+    if (
+      (await stat(join(root, '.git'))) ||
+      ((await stat(join(root, 'HEAD'))) && (await stat(join(root, 'objects'))))
+    )
+      break
     if (dirname(root) === root) throw missing()
     root = dirname(root)
   }
-  const { gitDir, common } = await directories(root)
+  const { gitDir, common } = await directories(root, options.scope)
+  await options.scope?.([gitDir, common, join(common, 'objects')])
+  if (options.guard && (root.endsWith('/*') || root.endsWith('\\*'))) throw unsupported()
+  await options.guard?.([...new Set([root, gitDir, common, join(common, 'objects')])])
+  const identity = (await Promise.all([root, gitDir, common].map(directoryIdentity))).join('/')
   await checkConfig(git, gitDir, common)
-  const details = await git(root, [
-    'rev-parse',
-    '--is-bare-repository',
-    '--absolute-git-dir',
-    '--path-format=absolute',
-    '--git-common-dir',
-    '--show-object-format',
-  ])
+  const details = await git(
+    root,
+    [
+      'rev-parse',
+      '--is-bare-repository',
+      '--absolute-git-dir',
+      '--path-format=absolute',
+      '--git-common-dir',
+      '--show-object-format',
+    ],
+    undefined,
+    options.signal,
+  )
   const [bare, directory, shared, objectFormat] = details.toString().trimEnd().split('\n')
   if (
     resolve(directory) !== gitDir ||
@@ -306,10 +353,14 @@ export async function discover(git: Git, registered: string): Promise<Repository
   )
     throw unsupported()
   if (bare === 'false') {
-    const top = await git(root, ['rev-parse', '--show-toplevel'])
+    const top = await git(root, ['rev-parse', '--show-toplevel'], undefined, options.signal)
     if (resolve(top.toString().replace(/\n$/, '')) !== root) throw unsupported()
   } else if (bare !== 'true' || gitDir !== root) throw unsupported()
-  const target = { host: 'local', repo: hash(common), worktree: hash(gitDir) }
+  const target = {
+    host: options.hostId ?? 'local',
+    repo: hash(common),
+    worktree: hash(gitDir),
+  }
   const checkout: Checkout = {
     target,
     name: basename(root),
@@ -317,5 +368,5 @@ export async function discover(git: Git, registered: string): Promise<Repository
     bare: bare === 'true',
     objectFormat,
   }
-  return { checkout, root, gitDir, common }
+  return { checkout, root, gitDir, common, identity }
 }

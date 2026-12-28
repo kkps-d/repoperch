@@ -8,8 +8,9 @@ import { App } from './App'
 import { MenuProvider } from './Menu'
 import type { AnyCheckout, Provider } from './data/model'
 import { createClient } from './data/queries'
+import { Session, type Account } from './Session'
 
-export function mount(provider: Provider<AnyCheckout>) {
+export function mount(provider: Provider<AnyCheckout>, detectSession = false) {
   const client = createClient()
   const root = createRootRoute()
   const workspace = createRoute({
@@ -22,29 +23,36 @@ export function mount(provider: Provider<AnyCheckout>) {
     component: function WorkspaceRoute() {
       const search = workspace.useSearch()
       const navigate = workspace.useNavigate()
-      return (
-        <App
-          provider={provider}
-          route={search.host ? search : undefined}
-          navigate={({ host, repo, worktree }, replace) => {
-            const demo = provider.namespace === 'mock' ? { demo: 1 } : {}
-            void navigate({
-              to: '/',
-              search: { host, repo, worktree, ...demo },
-              replace,
-            })
-          }}
-        />
+      const render = (account?: Account) => (
+        <MenuProvider key={account?.userId ?? provider.namespace}>
+          <App
+            provider={provider}
+            account={account}
+            route={search.host ? search : undefined}
+            navigate={(target, replace) => {
+              const demo = provider.namespace === 'mock' ? { demo: 1 } : {}
+              void navigate({
+                to: '/',
+                search: {
+                  host: target?.host ?? '',
+                  repo: target?.repo ?? '',
+                  worktree: target?.worktree ?? '',
+                  ...demo,
+                },
+                replace,
+              })
+            }}
+          />
+        </MenuProvider>
       )
+      return detectSession ? <Session>{render}</Session> : render()
     },
   })
   const router = createRouter({ routeTree: root.addChildren([workspace]) })
   createRoot(document.getElementById('root')!).render(
     <QueryClientProvider client={client}>
       <TooltipProvider delayDuration={450}>
-        <MenuProvider>
-          <RouterProvider router={router} />
-        </MenuProvider>
+        <RouterProvider router={router} />
         <Toaster />
       </TooltipProvider>
     </QueryClientProvider>,

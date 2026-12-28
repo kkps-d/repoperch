@@ -1,7 +1,16 @@
 import Fastify, { type FastifyReply, type FastifyRequest } from 'fastify'
+import { AsyncLocalStorage } from 'node:async_hooks'
 import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
-import { oidSchema, sideSchema, targetSchema, type Host, type Target } from '@forkette/contracts'
+import {
+  eventId,
+  oidSchema,
+  sideSchema,
+  targetSchema,
+  type Host,
+  type Target,
+  type ReadResource,
+} from '@forkette/contracts'
 import {
   discover,
   gitReader,
@@ -10,6 +19,7 @@ import {
   ReadError,
   stale,
   unavailable,
+  type ReadGuard,
   type Repository,
 } from './git.ts'
 import { scan, type Snapshot } from './status.ts'
@@ -17,7 +27,14 @@ import { preview } from './diff.ts'
 import { historyReader } from './history.ts'
 import { createRepositoryEvents } from './events.ts'
 
-type Options = { repositories: string[]; gitPath?: string; origins?: string[] }
+type Options = {
+  repositories: string[]
+  gitPath?: string
+  origins?: string[]
+  hostId?: string
+  scope?: ReadGuard
+  guard?: ReadGuard
+}
 const prefix = '/api/v1'
 const targetPath = prefix + '/hosts/:host/repositories/:repo/worktrees/:worktree'
 const empty = z.strictObject({})
@@ -55,19 +72,28 @@ function envelope<T>(data: T, target?: Target, generation?: string) {
   return { data, observedAt: new Date().toISOString(), target, generation }
 }
 
-export async function createServer(options: Options) {
+export async function createGitService(options: Options) {
+  const hostId = options.hostId ?? 'local'
+  const requestSignal = new AsyncLocalStorage<AbortSignal>()
   const server = Fastify({
     exposeHeadRoutes: false,
     logger: false,
     requestIdHeader: false,
   })
-  const git = await gitReader(options.gitPath)
+  const git = await gitReader(options.gitPath, Boolean(options.guard))
   const history = historyReader(git)
   const events = createRepositoryEvents()
   server.addHook('preClose', async () => events.close())
   const repositories = new Map<string, Repository>()
+  const inspect = (path: string, signal?: AbortSignal) =>
+    discover(git, path, {
+      hostId,
+      scope: options.scope,
+      guard: options.guard,
+      signal,
+    })
   for (const registered of options.repositories) {
-    const repository = await discover(git, registered)
+    const repository = await inspect(registered)
     repositories.set(repository.checkout.target.worktree, repository)
   }
   const cursors = new Map<
@@ -101,44 +127,75 @@ export async function createServer(options: Options) {
   }
 
   const previous = new Map<string, Snapshot>()
-  const scans = new Map<string, Promise<Snapshot>>()
+  const scans = new Map<
+    string,
+    {
+      controller: AbortController
+      task: Promise<Snapshot>
+      consumers: number
+    }
+  >()
   const expired = new Map<string, string>()
-  async function current(repo: Repository) {
+  async function current(repo: Repository, signal = requestSignal.getStore()) {
     const key = repo.checkout.target.worktree
-    const pending = scans.get(key)
-    if (pending) return pending
-    const task = authorized(repo)
-      .then((checked) => scan(git, checked))
-      .then((snapshot) => {
-        const prior = previous.get(key)
-        if (prior && prior.status.snapshot !== snapshot.status.snapshot) {
-          for (const handle of prior.pairs.keys()) expired.set(handle, key)
-          while (expired.size > 50000) expired.delete(expired.keys().next().value!)
-        }
-        previous.set(key, snapshot)
-        return snapshot
+    const checked = await authorized(repo, signal)
+    signal?.throwIfAborted()
+    let pending = scans.get(key)
+    if (!pending || pending.controller.signal.aborted) {
+      const controller = new AbortController()
+      const task = scan(git, checked, controller.signal)
+        .then((snapshot) => {
+          if (controller.signal.aborted || registered(repo.checkout.target) !== repo)
+            throw missing()
+          const prior = previous.get(key)
+          if (prior && prior.status.snapshot !== snapshot.status.snapshot) {
+            for (const handle of prior.pairs.keys()) expired.set(handle, key)
+            while (expired.size > 50000) expired.delete(expired.keys().next().value!)
+          }
+          previous.set(key, snapshot)
+          return snapshot
+        })
+        .finally(() => {
+          if (scans.get(key)?.controller === controller) scans.delete(key)
+        })
+      pending = { controller, task, consumers: 0 }
+      scans.set(key, pending)
+    }
+    const used = pending
+    used.consumers++
+    let cancel: () => void = () => {}
+    try {
+      return await new Promise<Snapshot>((resolve, reject) => {
+        cancel = () => reject(signal?.reason)
+        signal?.addEventListener('abort', cancel, { once: true })
+        void used.task.then(resolve, reject)
       })
-      .finally(() => scans.delete(key))
-    scans.set(key, task)
-    return task
+    } finally {
+      signal?.removeEventListener('abort', cancel)
+      if (--used.consumers === 0 && signal?.aborted) used.controller.abort()
+    }
   }
 
-  function registered(request: FastifyRequest) {
-    const target = targetSchema.parse(request.params)
+  function registered(target: Target) {
     const repo = repositories.get(target.worktree)
-    if (!repo || target.host !== 'local' || target.repo !== repo.checkout.target.repo)
+    if (!repo || target.host !== hostId || target.repo !== repo.checkout.target.repo)
       throw missing()
     return repo
   }
-  async function authorized(repo: Repository) {
-    const fresh = await discover(git, repo.root)
+  const registeredRequest = (request: FastifyRequest) =>
+    registered(targetSchema.parse(request.params))
+  async function authorized(repo: Repository, signal = requestSignal.getStore()) {
+    if (registered(repo.checkout.target) !== repo) throw missing()
+    const fresh = await inspect(repo.root, signal)
     if (
       fresh.root !== repo.root ||
       fresh.gitDir !== repo.gitDir ||
       fresh.common !== repo.common ||
-      fresh.checkout.bare !== repo.checkout.bare
+      fresh.checkout.bare !== repo.checkout.bare ||
+      fresh.identity !== repo.identity
     )
       throw missing()
+    if (registered(repo.checkout.target) !== repo) throw missing()
     return repo
   }
   async function whileConnected<T>(reply: FastifyReply, read: (signal: AbortSignal) => Promise<T>) {
@@ -147,7 +204,9 @@ export async function createServer(options: Options) {
     reply.raw.once('close', cancel)
     if (reply.raw.destroyed) cancel()
     try {
-      return await read(controller.signal)
+      const injected = requestSignal.getStore()
+      const signal = injected ? AbortSignal.any([controller.signal, injected]) : controller.signal
+      return await read(signal)
     } finally {
       reply.raw.off('close', cancel)
     }
@@ -196,7 +255,7 @@ export async function createServer(options: Options) {
   server.get(prefix + '/hosts', async (request) => {
     empty.parse(request.query)
     const host: Host = {
-      id: 'local',
+      id: hostId,
       name: 'Local',
       online: true,
       lastContact: new Date().toISOString(),
@@ -205,27 +264,28 @@ export async function createServer(options: Options) {
     return envelope([host])
   })
   server.get(prefix + '/hosts/:host/repositories', async (request) => {
-    if ((request.params as { host: string }).host !== 'local') throw missing()
+    if ((request.params as { host: string }).host !== hostId) throw missing()
     const query = z.strictObject(paging).parse(request.query)
     return envelope(
       page(
         [...repositories.values()].map((repo) => repo.checkout),
         query,
-        'local',
+        hostId,
       ),
     )
   })
-  server.get(targetPath + '/status', async (request) => {
+  server.get(targetPath + '/status', async (request, reply) => {
     empty.parse(request.query)
-    const repo = registered(request)
-    const { status } = await current(repo)
+    const repo = registeredRequest(request)
+    const { status } = await whileConnected(reply, (signal) => current(repo, signal))
     return envelope(status, repo.checkout.target, status.snapshot)
   })
   server.get(targetPath + '/changes', async (request) => {
     const query = changesQuery.parse(request.query)
     // A changes cursor enumerates a frozen status result, even while an agent
     // edits files. Only status and diff need to touch the checkout again.
-    const repo = registered(request)
+    const repo = registeredRequest(request)
+    if (options.guard) await authorized(repo)
     const snapshot = previous.get(repo.checkout.target.worktree)
     if (!snapshot || query.snapshot !== snapshot.status.snapshot) throw stale()
     const filter = (query.filter ?? '').toLowerCase()
@@ -244,7 +304,7 @@ export async function createServer(options: Options) {
   })
   server.get(targetPath + '/history', async (request, reply) => {
     const query = historyQuery.parse(request.query)
-    const repo = await authorized(registered(request))
+    const repo = await authorized(registeredRequest(request))
     const { data, generation } = await whileConnected(reply, (signal) =>
       history.page(repo, query, signal),
     )
@@ -253,7 +313,7 @@ export async function createServer(options: Options) {
   server.get(targetPath + '/commits/:oid', async (request, reply) => {
     const { oid } = commitParams.parse(request.params)
     const { generation } = commitQuery.parse(request.query)
-    const repo = await authorized(registered(request))
+    const repo = await authorized(registeredRequest(request))
     const { data, traversal } = await whileConnected(reply, (signal) =>
       history.detail(repo, oid, generation, signal),
     )
@@ -262,7 +322,7 @@ export async function createServer(options: Options) {
   server.get(targetPath + '/commits/:oid/changes', async (request, reply) => {
     const { oid } = commitParams.parse(request.params)
     const query = commitChangesQuery.parse(request.query)
-    const repo = await authorized(registered(request))
+    const repo = await authorized(registeredRequest(request))
     const target = repo.checkout.target.worktree
     const prior = query.cursor ? cursors.get(query.cursor)?.history : undefined
     if (
@@ -286,12 +346,40 @@ export async function createServer(options: Options) {
   })
   server.get(targetPath + '/events', async (request, reply) => {
     empty.parse(request.query)
-    const repo = await authorized(registered(request))
-    events.subscribe(repo, request, reply, () => authorized(repo))
+    const repo = await authorized(registeredRequest(request))
+    if (reply.raw.destroyed) return
+    const lastId = request.headers['last-event-id']
+    reply.hijack()
+    const response = reply.raw
+    response.writeHead(200, {
+      'Content-Type': 'text/event-stream; charset=utf-8',
+      'Cache-Control': 'private, no-store, no-transform',
+      'X-Content-Type-Options': 'nosniff',
+      'X-Accel-Buffering': 'no',
+    })
+    const send = (frame: string) => {
+      if (!response.destroyed && !response.write(frame)) response.destroy()
+    }
+    const stop = events.subscribe(
+      repo,
+      () => authorized(repo),
+      {
+        send: (frame) =>
+          send(
+            frame.event === 'watch'
+              ? `event: watch\ndata: ${frame.data.mode}\n\n`
+              : `id: ${eventId(frame.data)}\nevent: invalidation\ndata: ${JSON.stringify(frame.data)}\n\n`,
+          ),
+        end: () => response.destroy(),
+        heartbeat: () => send(': heartbeat\n\n'),
+      },
+      typeof lastId === 'string' ? lastId : undefined,
+    )
+    response.once('close', stop)
   })
   server.get(targetPath + '/diff', async (request, reply) => {
     const query = diffQuery.parse(request.query)
-    const repo = registered(request)
+    const repo = registeredRequest(request)
     const target = repo.checkout.target
     const historical = history.comparison(repo, query.comparisonId)
     if (historical) {
@@ -310,10 +398,76 @@ export async function createServer(options: Options) {
     if (!pair) throw stale()
     return whileConnected(reply, async (signal) => {
       const data = await preview(git, repo, pair, query, signal)
-      const verified = await current(repo)
+      const verified = await current(repo, signal)
       if (verified.status.snapshot !== snapshot.status.snapshot) throw stale()
       return envelope(data, repo.checkout.target, snapshot.status.snapshot)
     })
   })
-  return server
+  async function subscribe(
+    target: Target,
+    client: Parameters<typeof events.subscribe>[2],
+    lastId: string | undefined,
+    signal: AbortSignal,
+  ) {
+    const repo = await authorized(registered(target), signal)
+    signal.throwIfAborted()
+    return events.subscribe(repo, () => authorized(repo), client, lastId)
+  }
+
+  return {
+    server,
+    inspect,
+    worktrees(repo: Repository, signal?: AbortSignal) {
+      return git(repo.root, ['worktree', 'list', '--porcelain', '-z'], 1024 * 1024, signal)
+    },
+    registerCheckout(repo: Repository) {
+      const key = repo.checkout.target.worktree
+      if (repo.checkout.target.host !== hostId) throw missing()
+      const prior = repositories.get(key)
+      if (prior?.identity === repo.identity) return
+      if (prior) forget(prior.checkout.target)
+      repositories.set(key, repo)
+    },
+    forget,
+    subscribe,
+    async read(
+      input: {
+        target: Target
+        resource: ReadResource
+        oid?: string
+        query: string
+      },
+      signal: AbortSignal,
+    ) {
+      const { target, resource, query } = input
+      const fields = targetSchema.parse(target)
+      const path = `${prefix}/hosts/${encodeURIComponent(fields.host)}/repositories/${encodeURIComponent(fields.repo)}/worktrees/${encodeURIComponent(fields.worktree)}`
+      const commit = resource === 'commit' || resource === 'commitChanges'
+      const leaf = commit
+        ? 'commits/' + oidSchema.parse(input.oid) + (resource === 'commitChanges' ? '/changes' : '')
+        : resource
+      const response = await requestSignal.run(signal, () =>
+        server.inject({
+          url: path + '/' + leaf + query,
+          headers: { host: '127.0.0.1', 'x-forkette': '1' },
+        }),
+      )
+      return { status: response.statusCode, body: response.json() as unknown }
+    },
+  }
+
+  function forget(target: Target) {
+    const repo = registered(target)
+    const key = repo.checkout.target.worktree
+    repositories.delete(key)
+    scans.get(key)?.controller.abort()
+    events.forget(key)
+    previous.delete(key)
+    history.forget(key)
+    for (const [handle, value] of expired) if (value === key) expired.delete(handle)
+  }
+}
+
+export async function createServer(options: Options) {
+  return (await createGitService(options)).server
 }

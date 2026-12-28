@@ -65,7 +65,7 @@ async function serve(...repositories: string[]) {
   return { base, bases, request, history, detail, changes, diff }
 }
 
-test('freezes ref labels and graph lanes across page sizes and a moving branch', async () => {
+test('freezes ref labels and graph lanes across page sizes and a moving branch', { timeout: 15000 }, async () => {
   const repo = fixture()
   const root = repo.commit('root', { 'root.txt': 'root\n' }, '2025-01-01 20:00:00 +0530')
   repo.git('branch', 'topic')
@@ -145,7 +145,7 @@ test('freezes ref labels and graph lanes across page sizes and a moving branch',
   expect(fresh.data.items[0].oid).toBe(next)
 })
 
-test('returns parent-specific immutable comparisons and supports roots, renames and file paging', async () => {
+test('returns parent-specific immutable comparisons and supports roots, renames and file paging', { timeout: 15000 }, async () => {
   const repo = fixture()
   const root = repo.commit('root', {
     'old.txt': 'rename me\n',

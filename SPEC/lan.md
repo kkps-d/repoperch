@@ -2,7 +2,7 @@
 
 [Roadmap](../ROADMAP.md) · [Workspace](workspace.md) · [Git worker rules](git-reads.md)
 
-This is the target design. The current build remains loopback-only. The deployment assumes one owner, a trusted gateway and several headless machines on the same LAN. No directory service, public internet, local DNS or port forwarding is required.
+The [deployment guide](../DEPLOYMENT.md) covers the current implementation. 3A–3E have been exercised on loopback. The 3F checks below remain release criteria. The deployment assumes one owner, a trusted gateway and several headless machines on the same LAN. No directory service, public internet, local DNS or port forwarding is required.
 
 ## 3A · Process boundaries
 
@@ -12,13 +12,13 @@ Install agents directly on Windows, Linux and macOS, including the gateway machi
 
 | Mode | Responsibility |
 | --- | --- |
-| `forkette start` | Serve the UI and gateway with an in-process local agent. Keep the local development workflow. |
-| `forkette gateway` | Serve the built UI, sessions, host registry, discovery, routing and browser event streams. |
-| `forkette agent` | Connect outbound to the gateway. Browse local directories, discover checkouts and execute typed Git reads. |
+| `pnpm start` | Serve the UI and unauthenticated loopback API directly. Keep the local development workflow. |
+| `pnpm gateway start` | Serve the built UI, sessions, host registry, discovery, routing and browser event streams. |
+| `pnpm agent run` | Connect outbound to the gateway. Browse local directories, discover checkouts and execute typed Git reads. |
 
 Use the same TypeScript and Zod interface for local and remote agents. Extract inventory, discovery, status, changes, diff, history, commit and subscriptions from the loopback server. Replace the hardcoded host ID `local` with a persisted agent ID before combining inventories. Resolve identity from the authenticated connection. Reject requests and replies naming another host.
 
-Proposed additions to the existing stack are SQLite with Drizzle migrations, Fastify cookie and WebSocket support, Node TLS, a maintained Argon2id implementation and optional YAML configuration validated with Zod. Keep identities, settings, sessions, pairings, registrations and workspace preferences outside repositories. Store agent private keys locally with restricted access. Keep Git content transient.
+Use Node SQLite with direct SQL, Fastify, ws, Node TLS and Argon2id. Configure the gateway through environment variables and Compose. Keep identities, settings, sessions, pairings, registrations and workspace preferences outside repositories. Store agent private keys locally with restricted access. Keep Git content transient.
 
 ## 3B · IP address and owner login
 
@@ -33,7 +33,7 @@ Use a stable user ID from day one. Scope sessions, saved workspace, host grants 
 
 ## 3C · Pairing
 
-**Hosts → Add host** shows the gateway IP, trusted issuer fingerprint and a short-lived, single-use pairing code. On the node run `forkette agent pair --gateway https://192.168.1.50:4317`. Prompt for the fingerprint and code outside shell history. Verify the server certificate against the pinned issuer and IP before sending the code. Consume the code atomically and bind a locally generated key to a new host ID. Log enrollment without secrets.
+**Hosts → Add host** shows the gateway IP, trusted issuer fingerprint and a short-lived, single-use pairing code. On the node run `forkette-agent pair --gateway https://192.168.1.50:4317`. Prompt for the fingerprint and code outside shell history. Verify the server certificate against the pinned issuer and IP before sending the code. Consume the code atomically and bind a locally generated key to a new host ID. Log enrollment without secrets.
 
 Use a separate agent listener with mutual TLS for persistent outbound WebSockets. Browsers connect only to the UI listener. Agents need no inbound LAN port. Renew certificates before expiry, reject unknown or revoked devices, replace obsolete connections and reconnect with backoff. Revocation closes the channel, stops outstanding reads, removes subscriptions and purges that host's cached content. A compromised gateway can see the readable inventory and Git content of every paired host. Treat gateway access as administrative access.
 
@@ -57,5 +57,7 @@ Keep authenticated Git GET routes stable. Separate account, pairing and inventor
 Use the existing **Hosts** header control for connected and offline nodes, last contact, repository counts, pairing, browsing, renaming and revocation. **Hosts → machine → Browse folders → Add and open** starts review in a new tab. Quick Launch searches registered checkouts across hosts and offers Browse folders. Include host and distinguishing path when names collide. Preserve each tab's branch, selected commit, file and scroll position. Keep disconnected results visibly stale until refreshed.
 
 ## 3F · Release checks
+
+The Compose smoke test uses two read-only Linux fixtures sharing a loopback network. It exercises the packaged CLI and production UI. The Windows binary has passed a startup check. CI targets Linux x64/arm64, Windows x64 and macOS Intel/Apple silicon. Verify installation, restart, upgrade, rollback and removal on each target before advertising support. Test with the actual service identity. Check nested writable files, helper execution and outbound Git traffic independently of the agent directory probes.
 
 Test on two machines with DNS disabled. Verify first login by IP, untrusted certificate rejection, password reset during an active stream, pairing replay rejection, certificate renewal, host revocation and restart persistence. Exercise an agent address change, two identical clone names, permission denial, a replaced folder, linked worktrees, offline recovery and forgetting a dirty checkout. Confirm no changes to Git or working files. Complete the [P0 checks](acceptance.md#p0) before normal LAN deployment.

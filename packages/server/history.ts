@@ -595,5 +595,16 @@ export function historyReader(git: Git) {
     return { generation: entry.traversal.generation, pair: entry.pair }
   }
 
-  return { page, detail, changes, issue, comparison }
+  return {
+    page,
+    detail,
+    changes,
+    issue,
+    comparison,
+    forget(target: string) {
+      for (const traversal of traversals.values()) {
+        if (traversal.target === target) discard(traversal)
+      }
+    },
+  }
 }

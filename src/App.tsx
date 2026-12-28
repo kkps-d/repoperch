@@ -1,5 +1,10 @@
 import { GitFork, FolderGit2 } from 'lucide-react'
-import type { InvalidationArea, Target } from '@forkette/contracts'
+import type {
+  Checkout as RegisteredCheckout,
+  Host,
+  InvalidationArea,
+  Target,
+} from '@forkette/contracts'
 import { useMenu, copy } from './Menu'
 import {
   useEffect,
@@ -27,7 +32,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Action, Divider, Filter, Icon } from './controls'
 import { Graph } from './Graph'
 import { History, type HistoryPosition } from './History'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { skipToken, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   identity,
   type AnyCheckout,
@@ -48,6 +53,9 @@ import { initialWorkspace, page, searchModes, serialize, type Page } from './wor
 import { ReadState, EmptyInventory } from './ReadState'
 import { FileTools } from './Timeline'
 import { Inspector, Review } from './Review'
+import { checkout, readHosts } from './data/live'
+import { HostsDialog } from './Hosts'
+import { workspaceKey, type Account } from './Session'
 import './style.css'
 
 const panelControls = 'input, button:not(.header button):not(:disabled)'
@@ -65,27 +73,180 @@ function dialogKey(event: ReactKeyboardEvent<HTMLElement>) {
 type View = Page['view']
 type Navigation = {
   route?: Target
-  navigate: (target: Target, replace?: boolean) => void
+  navigate: (target?: Target, replace?: boolean) => void
 }
 
-export function App({ provider, ...navigation }: Navigation & { provider: Provider<AnyCheckout> }) {
-  const result = useQuery({
-    queryKey: ['inventory', provider.namespace],
-    queryFn: ({ signal }) => provider.inventory(signal),
+const inventoryNotice = 'forkette.inventory-notice'
+
+export function App({
+  provider,
+  account,
+  ...navigation
+}: Navigation & { provider: Provider<AnyCheckout>; account?: Account }) {
+  const namespace = account ? 'lan.' + account.userId : provider.namespace
+  const inventory = ['inventory', namespace]
+  const client = useQueryClient()
+  const [hostsOpen, setHostsOpen] = useState(false)
+  const [launchOpen, setLaunchOpen] = useState(false)
+  const hosts = useQuery({
+    queryKey: ['hosts', namespace],
+    queryFn: account ? ({ signal }) => readHosts(signal) : skipToken,
+    refetchInterval: account ? 8000 : false,
+    refetchIntervalInBackground: true,
+    refetchOnWindowFocus: 'always',
   })
-  if (!result.data) return <ReadState result={result} label="repositories" />
-  if (!result.data.length && !result.isError)
-    return <EmptyInventory refresh={() => void result.refetch()} />
-  if (!result.data.length) return <ReadState result={result} label="repositories" />
+  const result = useQuery({
+    queryKey: inventory,
+    queryFn: ({ signal }) => provider.inventory(signal),
+    refetchInterval: account ? 8000 : false,
+    refetchIntervalInBackground: true,
+    refetchOnWindowFocus: account ? 'always' : false,
+  })
+  const previous = useRef<AnyCheckout[]>([])
+
+  function purge(items: AnyCheckout[]) {
+    for (const item of items) {
+      void client.cancelQueries({ queryKey: ['checkout', identity(item)] })
+      client.removeQueries({ queryKey: ['checkout', identity(item)] })
+    }
+  }
+
+  useEffect(() => {
+    if (!result.data) return
+    const visible = new Set(result.data.map(identity))
+    purge(previous.current.filter((item) => !visible.has(identity(item))))
+    if (account && !result.data.length && previous.current.length) {
+      try {
+        localStorage.removeItem(workspaceKey(namespace))
+      } catch {
+        // Ignore unavailable storage.
+      }
+    }
+    previous.current = result.data
+  }, [result.data])
+
+  useEffect(() => {
+    if (!account) return
+    const reconcile = (event: StorageEvent) => {
+      if (event.key === inventoryNotice) {
+        void result.refetch()
+        void hosts.refetch()
+      }
+    }
+    window.addEventListener('storage', reconcile)
+    return () => window.removeEventListener('storage', reconcile)
+  }, [account?.userId])
+
+  function publishInventory() {
+    void result.refetch()
+    void hosts.refetch()
+    try {
+      localStorage.setItem(inventoryNotice, crypto.randomUUID())
+    } catch {
+      // Other tabs continue polling.
+    }
+  }
+
+  async function add(item: RegisteredCheckout) {
+    await client.cancelQueries({ queryKey: inventory })
+    client.setQueryData<AnyCheckout[]>(inventory, (current = []) =>
+      current.some((entry) => identity(entry) === identity(item.target))
+        ? current
+        : [...current, checkout(item)],
+    )
+    navigation.navigate(item.target)
+    publishInventory()
+  }
+
+  async function remove(target: Target | string) {
+    const matches = (item: AnyCheckout) =>
+      typeof target === 'string' ? item.host === target : identity(item) === identity(target)
+    await client.cancelQueries({ queryKey: inventory })
+    if (typeof target === 'string') {
+      await client.cancelQueries({ queryKey: ['hosts', namespace] })
+      client.setQueryData<Host[]>(['hosts', namespace], (current) =>
+        current?.filter((host) => host.id !== target),
+      )
+    }
+    const cached = client.getQueryData<AnyCheckout[]>(inventory)
+    purge(cached?.filter(matches) ?? [])
+    client.setQueryData<AnyCheckout[]>(inventory, (current) =>
+      current?.filter((item) => !matches(item)),
+    )
+    publishInventory()
+  }
+
+  const openHosts = account
+    ? () => {
+        setLaunchOpen(false)
+        setHostsOpen(true)
+      }
+    : undefined
+  const empty = !result.data?.length
   return (
     <>
-      {result.isError && <ReadState result={result} label="repositories" />}
-      <Workspace
-        {...navigation}
-        provider={provider}
-        targets={result.data}
-        key={JSON.stringify(result.data.map((t) => [identity(t), t.generation]))}
-      />
+      {empty && account && (
+        <header>
+          <div className="toolbar">
+            <div className="brand">
+              <GitFork aria-hidden size={20} strokeWidth={2.2} />
+              Forkette
+            </div>
+            <div className="tools">
+              <Action icon="open" label="Open" click={() => setLaunchOpen(true)}>
+                Open
+              </Action>
+              <Action icon="host" label="Hosts" click={openHosts!}>
+                Hosts <Icon name="down" />
+              </Action>
+            </div>
+          </div>
+        </header>
+      )}
+      {(!result.data || result.isError) && <ReadState result={result} label="repositories" />}
+      {result.data &&
+        (empty ? (
+          !result.isError && (
+            <>
+              {navigation.route && account && (
+                <p className="banner" role="status">
+                  This checkout is no longer registered.
+                </p>
+              )}
+              <EmptyInventory refresh={() => void result.refetch()} browse={openHosts} />
+            </>
+          )
+        ) : (
+          <Workspace
+            {...navigation}
+            provider={provider}
+            targets={result.data}
+            {...{ namespace, account, openHosts }}
+            hosts={hosts.data}
+          />
+        ))}
+      {launchOpen && account && (
+        <Dialog open onOpenChange={setLaunchOpen}>
+          <DialogContent className="popup Open" aria-describedby={undefined}>
+            <div className="header">
+              <DialogTitle className="lan-title">Quick Launch</DialogTitle>
+            </div>
+            <p>No repositories available</p>
+            <Button onClick={openHosts}>Browse folders</Button>
+          </DialogContent>
+        </Dialog>
+      )}
+      {hostsOpen && account && (
+        <HostsDialog
+          {...{ account, hosts, add, remove }}
+          checkouts={result.data ?? []}
+          close={() => setHostsOpen(false)}
+          open={(item) => {
+            navigation.navigate(item)
+            setHostsOpen(false)
+          }}
+        />
+      )}
     </>
   )
 }
@@ -106,28 +267,91 @@ function Workspace({
   targets,
   route,
   navigate,
-}: Navigation & { provider: Provider<AnyCheckout>; targets: AnyCheckout[] }) {
-  const workspaceKey = 'forkette.' + provider.namespace + '.workspace.v2'
-  const [saved] = useState(() => initialWorkspace(targets, provider.defaults ?? [0], workspaceKey))
+  namespace,
+  account,
+  hosts,
+  openHosts,
+}: Navigation & {
+  provider: Provider<AnyCheckout>
+  targets: AnyCheckout[]
+  namespace: string
+  account?: Account
+  hosts?: Host[]
+  openHosts?: () => void
+}) {
+  const storageKey = workspaceKey(namespace)
+  const [saved] = useState(() =>
+    initialWorkspace(targets, provider.defaults ?? (account ? [] : [0]), storageKey),
+  )
+  const ids = useMemo(() => targets.map(identity), [targets])
   const client = useQueryClient()
-  const [tabs, setTabs] = useState(saved.tabs)
-  const requested = route ? targets.findIndex((t) => identity(t) === identity(route)) : -1
-  const active = requested >= 0 ? requested : saved.active
+  const [tabIds, setTabIds] = useState(() => saved.tabs.map((index) => ids[index]))
+  const tabs = tabIds.map((id) => ids.indexOf(id)).filter((index) => index >= 0)
+  const setTabs = (next: number[]) => setTabIds(next.map((index) => ids[index]))
+  const requested = route ? ids.indexOf(identity(route)) : -1
+  const [activeId, setActiveId] = useState(ids[saved.active])
+  const active =
+    requested >= 0
+      ? requested
+      : Math.max(0, tabs.includes(ids.indexOf(activeId)) ? ids.indexOf(activeId) : (tabs[0] ?? 0))
   const target = targets[active]
+  const checkoutKey = ids[active]
+  const unavailable = !!route && requested < 0
+  const visible = !unavailable && (requested >= 0 || tabs.length > 0)
+  const hostFor = (id: string) => hosts?.find((host) => host.id === id)
+  const hostName = (id: string) => hostFor(id)?.name ?? id
+  const hostOffline = (id: string) => hostFor(id)?.online === false
   const setActive = (i: number) => navigate(targets[i])
   useEffect(() => {
-    if (requested < 0) {
-      if (route) setPanel('Open')
+    if (requested >= 0) {
+      setActiveId(checkoutKey)
+      setTabIds((current) => (current.includes(checkoutKey) ? current : [...current, checkoutKey]))
+      setPanel((current) => (current === 'Open' ? '' : current))
+    } else if (unavailable && !account) {
+      setPanel((current) => current || 'Open')
+    } else if (!unavailable && tabs.length) {
       navigate(target, true)
-    } else if (route !== undefined)
-      setTabs((current) => (current.includes(active) ? current : [...current, active]))
-  }, [requested, active])
-  const [pages, setPages] = useState(saved.pages)
-  const [historyPositions] = useState<HistoryPosition[]>(() =>
-    targets.map(() => ({ top: 0, left: 0, trail: [], renewal: 0 })),
+    }
+  }, [requested, checkoutKey, unavailable, tabs.length])
+  const [pagesById, setPagesById] = useState(() =>
+    Object.fromEntries(
+      saved.pages.map((state, index) => [
+        ids[index],
+        { state, generation: targets[index].generation },
+      ]),
+    ),
+  )
+  const positions = useRef(new Map<string, HistoryPosition>())
+  const diffPositions = useRef(
+    new Map<string, NonNullable<Parameters<typeof Review>[0]['diffScroll']>>(),
+  )
+  const positionKey = JSON.stringify([checkoutKey, target.generation])
+  useEffect(() => {
+    const known = new Set(ids)
+    setTabIds((old) => (old.every((id) => known.has(id)) ? old : old.filter((id) => known.has(id))))
+    setPagesById((old) =>
+      Object.keys(old).every((id) => known.has(id))
+        ? old
+        : Object.fromEntries(Object.entries(old).filter(([id]) => known.has(id))),
+    )
+    const present = new Set(
+      targets.map((item) => JSON.stringify([identity(item), item.generation])),
+    )
+    for (const id of positions.current.keys()) if (!present.has(id)) positions.current.delete(id)
+    for (const id of diffPositions.current.keys())
+      if (!present.has(id)) diffPositions.current.delete(id)
+  }, [ids, targets])
+  const pages = useMemo(
+    () =>
+      targets.map((item, index) =>
+        pagesById[ids[index]]?.generation === item.generation
+          ? pagesById[ids[index]].state
+          : page(item),
+      ),
+    [targets, ids, pagesById],
   )
   const [manualHistoryRefresh, setManualHistoryRefresh] = useState<{ key: string; time: number }>()
-  const [panel, setPanel] = useState(saved.tabs.length || requested >= 0 ? '' : 'Open')
+  const [panel, setPanel] = useState(account || saved.tabs.length || requested >= 0 ? '' : 'Open')
   const [drawer, setDrawer] = useState(false)
   const [hidden, setHidden] = useState(saved.hidden)
   const demo = import.meta.env.DEV ? provider.scenarios : undefined
@@ -177,17 +401,38 @@ function Workspace({
   const menu = useMenu()
   const tabBar = useRef<HTMLDivElement>(null)
   const state = pages[active]
+  const historyPosition = positions.current.get(positionKey) ?? {
+    top: state.historyScroll?.top ?? 0,
+    left: state.historyScroll?.left ?? 0,
+    trail: [],
+    renewal: 0,
+  }
+  positions.current.set(positionKey, historyPosition)
+  const diffScroll =
+    diffPositions.current.get(positionKey) ?? new Map(Object.entries(state.diffScroll ?? {}))
+  diffPositions.current.set(positionKey, diffScroll)
   const pins = state.pins
   const setPins = (pins: string[]) => update({ pins })
   useEffect(() => {
     const persist = () => {
       try {
         localStorage.setItem(
-          workspaceKey,
+          storageKey,
           serialize(targets, {
             tabs,
             active,
-            pages,
+            pages: pages.map((value, index) => {
+              const key = JSON.stringify([ids[index], targets[index].generation])
+              const history = positions.current.get(key)
+              const diff = diffPositions.current.get(key)
+              return {
+                ...value,
+                historyScroll: history
+                  ? { top: history.top, left: history.left }
+                  : value.historyScroll,
+                diffScroll: diff ? Object.fromEntries(diff) : value.diffScroll,
+              }
+            }),
             width,
             height,
             split,
@@ -204,7 +449,7 @@ function Workspace({
       window.clearTimeout(timer)
       window.removeEventListener('pagehide', persist)
     }
-  }, [tabs, active, pages, width, height, split, hidden])
+  }, [tabIds, active, pages, width, height, split, hidden, targets])
   const panelContent = useRef<HTMLDivElement>(null)
   const panelOpener = useRef<HTMLElement | null>(null)
   useLayoutEffect(() => {
@@ -215,11 +460,13 @@ function Workspace({
   const graphHeight = Math.max(180, Math.min(body - 200, Math.round(body * height)))
   const navWidth = Math.min(size.width - 720, width)
   const demoWorking = useQuery(workingQuery(target))
-  const snapshot = useQuery(snapshotQuery(target))
-  const checkoutKey = identity(target)
+  const snapshot = useQuery({
+    ...snapshotQuery(target),
+    enabled: visible && target.live && !target.bare && !hostOffline(target.host),
+  })
   const subscription = useMemo(
-    () => (target.live ? target : undefined),
-    [checkoutKey, target.generation],
+    () => (visible && target.live ? target : undefined),
+    [checkoutKey, target.generation, visible],
   )
   const events = useCheckoutEvents(subscription, (areas, checkout, signal) =>
     reconcile(checkout, areas, signal),
@@ -252,14 +499,35 @@ function Workspace({
         .flat()
         .map((file) => file.path),
     ).size
-  const label = target.host + ' / ' + target.name
+  const label = hostName(target.host) + ' / ' + target.name
   const selected = state.selected[0]
-  const disconnected = target.host === demo?.host && offline
-  function update(patch: Partial<Page>) {
-    setPages((current) =>
-      current.map((value, index) => (index === active ? { ...value, ...patch } : value)),
-    )
+  const disconnected = hostOffline(target.host) || (target.host === demo?.host && offline)
+  function updateAt(index: number, patch: Partial<Page>) {
+    const id = ids[index]
+    const item = targets[index]
+    setPagesById((current) => ({
+      ...current,
+      [id]: {
+        generation: item.generation,
+        state: {
+          ...(current[id]?.generation === item.generation ? current[id].state : page(item)),
+          ...patch,
+        },
+      },
+    }))
   }
+  function update(patch: Partial<Page>) {
+    updateAt(active, patch)
+  }
+  useEffect(() => {
+    if (!account || !visible || !status || state.initialized) return
+    update({
+      initialized: true,
+      ...(dirty === 0 && head?.kind !== 'unborn' && state.view === 'Local Changes'
+        ? { view: 'All Commits' }
+        : {}),
+    })
+  }, [account?.userId, visible, status, state.initialized, checkoutKey])
   function open(index: number) {
     if (!tabs.includes(index)) setTabs([...tabs, index])
     setActive(index)
@@ -269,9 +537,7 @@ function Workspace({
   }
   function openChanges(index: number) {
     open(index)
-    setPages((current) =>
-      current.map((value, i) => (i === index ? { ...value, view: 'Local Changes' } : value)),
-    )
+    updateAt(index, { view: 'Local Changes', initialized: true })
   }
   function close(index: number) {
     const next = tabs.filter((tab) => tab !== index)
@@ -281,6 +547,7 @@ function Workspace({
       else {
         setQuery('')
         setPanel('Open')
+        navigate(undefined, true)
       }
     }
   }
@@ -297,7 +564,7 @@ function Workspace({
   }
   function view(name: View) {
     if (state.view !== name) setPreview(false)
-    update({ view: name })
+    update({ view: name, initialized: true })
     setDrawer(false)
   }
   function show(name: string) {
@@ -355,12 +622,12 @@ function Workspace({
   }
   async function refresh() {
     setPanel('')
-    if (disconnected) toast.warning(target.host + ' is offline')
+    if (disconnected) toast.warning(hostName(target.host) + ' is offline')
     else {
       if (live) demo?.advance()
       try {
         if (target.live) {
-          const inventory = ['inventory', provider.namespace]
+          const inventory = ['inventory', namespace]
           await client.invalidateQueries({ queryKey: inventory }, { throwOnError: true })
           const updated = client.getQueryData<AnyCheckout[]>(inventory)
           if (!updated?.some((item) => identity(item) === identity(target))) return
@@ -412,8 +679,10 @@ function Workspace({
     tabBar.current
       ?.querySelector('.active')
       ?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
-    document.title = target.name + ' · ' + target.host + ' — Forkette'
-  }, [active, tabs])
+    document.title = visible
+      ? target.name + ' · ' + hostName(target.host) + ' — Forkette'
+      : 'Forkette'
+  }, [checkoutKey, tabIds, hosts, visible])
   useEffect(() => {
     const keys = (event: KeyboardEvent) => {
       if (
@@ -435,20 +704,30 @@ function Workspace({
     window.addEventListener('keydown', keys)
     return () => window.removeEventListener('keydown', keys)
   })
-  const commands = [
-    { name: 'Refresh', run: refresh },
-    ...(target.live && state.view === 'All Commits' ? [] : [{ name: 'Find', run: find }]),
-    { name: 'All Commits', run: () => view('All Commits') },
-    ...(target.bare ? [] : [{ name: 'Local Changes', run: () => view('Local Changes') }]),
-    { name: 'Reset layout', run: reset },
-  ]
+  const commands = !visible
+    ? []
+    : [
+        { name: 'Refresh', run: refresh },
+        ...(target.live && state.view === 'All Commits' ? [] : [{ name: 'Find', run: find }]),
+        { name: 'All Commits', run: () => view('All Commits') },
+        ...(target.bare ? [] : [{ name: 'Local Changes', run: () => view('Local Changes') }]),
+        { name: 'Reset layout', run: reset },
+      ]
   const matchingCommands = commands.filter((command) =>
     command.name.toLowerCase().includes(query.toLowerCase()),
   )
   const results = targets
     .map((item, index) => ({ ...item, index }))
     .filter((item) =>
-      (item.host + ' ' + item.name + ' ' + (item.live ? '' : item.branch) + ' ' + item.path)
+      (
+        hostName(item.host) +
+        ' ' +
+        item.name +
+        ' ' +
+        (item.live ? '' : item.branch) +
+        ' ' +
+        item.path
+      )
         .toLowerCase()
         .includes(query.toLowerCase()),
     )
@@ -747,17 +1026,19 @@ function Workspace({
             Live demo · {observed || 'Waiting'}
           </Button>
         ) : (
-          <span>{target.host}</span>
+          <span>{hostName(target.host)}</span>
         )}
       </footer>
     </aside>
   )
-  const props = { state, update, target, split, setSplit, preview, setPreview }
+  const props = { state, update, target, split, setSplit, preview, setPreview, diffScroll }
   return (
     <>
       <header>
         <div className="toolbar">
-          {narrow && <Action icon="menu" label="Navigator" click={() => setDrawer(true)} />}
+          {narrow && visible && (
+            <Action icon="menu" label="Navigator" click={() => setDrawer(true)} />
+          )}
           <div className="brand">
             <GitFork aria-hidden size={20} strokeWidth={2.2} />
             Forkette
@@ -766,49 +1047,51 @@ function Workspace({
             <Action icon="open" label="Open" click={() => show('Open')}>
               Open <kbd>Ctrl K</kbd>
             </Action>
-            <Action icon="refresh" label="Refresh" click={refresh}>
+            <Action icon="refresh" label="Refresh" click={refresh} disabled={!visible}>
               Refresh
             </Action>
             <Action
               icon="find"
               label="Find"
               click={find}
-              disabled={target.live && state.view === 'All Commits'}
+              disabled={!visible || (target.live && state.view === 'All Commits')}
             >
               Find
             </Action>
           </div>
-          <Button className="context" onClick={() => show('Repository')} title={target.path}>
-            <Icon name="host" />
-            {target.host}
-            <span>/</span>
-            <strong>{target.name}</strong>
-            <span
-              className="branch-chip"
-              title={head && head.kind !== 'unborn' ? head.oid : branch}
-            >
-              <Icon name="branch" />
-              <span className="truncate">{branch}</span>
-            </span>
-            <Icon name="down" />
-          </Button>
+          {visible && (
+            <Button className="context" onClick={() => show('Repository')} title={target.path}>
+              <Icon name="host" />
+              {hostName(target.host)}
+              <span>/</span>
+              <strong>{target.name}</strong>
+              <span
+                className="branch-chip"
+                title={head && head.kind !== 'unborn' ? head.oid : branch}
+              >
+                <Icon name="branch" />
+                <span className="truncate">{branch}</span>
+              </span>
+              <Icon name="down" />
+            </Button>
+          )}
           <div className="tools">
-            <Action icon="view" label="View" click={() => show('View')}>
+            <Action icon="view" label="View" click={() => show('View')} disabled={!visible}>
               View
               <Icon name="down" />
             </Action>
-            <Action icon="host" label="Hosts" click={() => show('Hosts')}>
+            <Action icon="host" label="Hosts" click={openHosts ?? (() => show('Hosts'))}>
               Hosts
               <Icon name="down" />
             </Action>
           </div>
-          <Action icon="more" label="More" click={() => show('More')} />
+          <Action icon="more" label="More" click={() => show('More')} disabled={!visible} />
         </div>
         <div className="tab-strip">
           <div className="tab-bar" ref={tabBar}>
             {tabs.map((index) => (
               <div
-                key={index}
+                key={ids[index]}
                 className={'repo-tab ' + (index === active ? 'active' : '')}
                 title={targets[index].path}
                 onContextMenu={(event) =>
@@ -822,6 +1105,7 @@ function Workspace({
                           setTabs([])
                           setQuery('')
                           setPanel('Open')
+                          navigate(undefined, true)
                         },
                       ],
                       tabs.length > 1 && [
@@ -843,12 +1127,14 @@ function Workspace({
               >
                 <button onClick={() => open(index)}>
                   <FolderGit2 size={15} aria-hidden />
-                  {targets[index].host}
+                  {hostName(targets[index].host)}
                   <span>/</span>
                   {targets[index].name}
                   {targets[index].tabSuffix ? ' · ' + targets[index].tabSuffix : ''}
                 </button>
-                {index !== active && targets[index].live && !targets[index].bare ? (
+                {hostOffline(targets[index].host) ? (
+                  <span className="dot offline" aria-label="Offline" title="Offline" />
+                ) : index !== active && targets[index].live && !targets[index].bare ? (
                   <BackgroundChanges target={targets[index]} open={() => openChanges(index)} />
                 ) : (
                   (index === active && working.data
@@ -863,14 +1149,14 @@ function Workspace({
                 )}
                 <Action
                   icon="close"
-                  label={'Close ' + targets[index].host + ' / ' + targets[index].name}
+                  label={'Close ' + hostName(targets[index].host) + ' / ' + targets[index].name}
                   click={() => close(index)}
                 />
               </div>
             ))}
           </div>
           <Action icon="plus" label="Open repository" click={() => show('Open')} />
-          {narrow && !target.bare && (
+          {narrow && visible && !target.bare && (
             <Button
               onClick={() => view(state.view === 'All Commits' ? 'Local Changes' : 'All Commits')}
             >
@@ -879,151 +1165,162 @@ function Workspace({
           )}
         </div>
       </header>
-      <div className="body">
-        {narrow ? (
-          <Sheet open={drawer} onOpenChange={setDrawer}>
-            <SheetContent aria-describedby={undefined}>
-              <SheetTitle className="sr-only">Navigator</SheetTitle>
-              {nav}
-            </SheetContent>
-          </Sheet>
-        ) : (
-          !hidden && (
-            <>
-              {nav}
-              <Divider
-                axis="x"
-                size={navWidth}
-                min={200}
-                max={Math.min(400, size.width - 720)}
-                update={setWidth}
-                reset={() => setWidth(264)}
-              />
-            </>
-          )
-        )}
-        <main>
-          <FileTools key={active} target={target} state={state} update={update}>
-            {disconnected && (
-              <div className="banner">{target.host} offline · Showing cached results</div>
-            )}
-            {target.live && events.state === 'stale' && (
-              <div className="banner" role="status">
-                Connection lost · Showing cached results
-                {events.lastContact &&
-                  ' · Last contact ' + new Date(events.lastContact).toLocaleTimeString()}
-              </div>
-            )}
-            {target.live && events.state === 'unavailable' && (
-              <div className="banner" role="status">
-                Checkout updates unavailable
-              </div>
-            )}
-            {target.live && events.state === 'polling' && (
-              <div className="banner" role="status">
-                Polling for repository updates
-              </div>
-            )}
-            {(state.view === 'Local Changes' || state.compareLocal) && working.isError && (
-              <ReadState result={working} label="local changes" />
-            )}
-            {(state.view === 'Local Changes' || state.compareLocal) &&
-            !working.data &&
-            !target.bare ? (
-              working.isError ? null : (
-                <ReadState result={working} label="local changes" />
-              )
-            ) : state.view === 'Local Changes' ? (
-              <Review
-                key={active}
-                {...props}
-                files={files}
-                snapshot={status?.snapshot}
-                history={() => view('All Commits')}
-              />
-            ) : target.live ? (
-              <History
-                {...props}
-                target={target}
-                position={historyPositions[active]}
-                manualRefresh={
-                  manualHistoryRefresh?.key === checkoutKey ? manualHistoryRefresh.time : 0
-                }
-                height={graphHeight}
-                maxHeight={body - 200}
-                resize={(value) => setHeight(value / body)}
-                reset={() => setHeight(0.52)}
-              />
-            ) : (
+      {!visible && (
+        <div className="lan-workspace-empty" role="status">
+          {unavailable
+            ? 'This checkout is no longer registered.'
+            : 'Choose a checkout to start reviewing.'}
+        </div>
+      )}
+      {visible && (
+        <div className="body">
+          {narrow ? (
+            <Sheet open={drawer} onOpenChange={setDrawer}>
+              <SheetContent aria-describedby={undefined}>
+                <SheetTitle className="sr-only">Navigator</SheetTitle>
+                {nav}
+              </SheetContent>
+            </Sheet>
+          ) : (
+            !hidden && (
               <>
-                {!state.expanded && (
-                  <div
-                    className="graph-area"
-                    style={{
-                      height: state.collapsed ? 'auto' : graphHeight,
-                      flex: state.collapsed || !state.selected.length ? 1 : undefined,
-                    }}
-                  >
-                    <Graph
-                      refContext={refContext}
-                      key={active}
-                      target={target}
-                      selected={state.selected}
-                      select={select}
-                      scope={state.scope}
-                      clearScope={() => update({ scope: null })}
-                      compareLocal={
-                        target.bare
-                          ? undefined
-                          : (index) =>
-                              update({
-                                selected: [index],
-                                compareLocal: true,
-                                tab: 'Changes',
-                                collapsed: false,
-                              })
-                      }
-                      inspect={(tab) => update({ tab, compareLocal: false, collapsed: false })}
-                      preview={() => update({ expanded: true, collapsed: false })}
-                      reveal={(name) => {
-                        update({ filter: name, mode: 'Refs' })
-                        setHidden(false)
-                        setDrawer(true)
-                      }}
-                    />
-                  </div>
-                )}
-                {state.selected.length > 0 && (
-                  <>
-                    {!state.expanded && !state.collapsed && (
-                      <Divider
-                        axis="y"
-                        size={graphHeight}
-                        min={180}
-                        max={body - 200}
-                        update={(value) => setHeight(value / body)}
-                        reset={() => setHeight(0.52)}
-                      />
-                    )}
-                    <Inspector
-                      version={working.dataUpdatedAt}
-                      working={files}
-                      key={active}
-                      {...props}
-                      target={target}
-                      select={select}
-                    />
-                  </>
-                )}
+                {nav}
+                <Divider
+                  axis="x"
+                  size={navWidth}
+                  min={200}
+                  max={Math.min(400, size.width - 720)}
+                  update={setWidth}
+                  reset={() => setWidth(264)}
+                />
               </>
-            )}
-          </FileTools>
-        </main>
-      </div>
+            )
+          )}
+          <main>
+            <FileTools key={checkoutKey} target={target} state={state} update={update}>
+              {disconnected && (
+                <div className="banner" role="status">
+                  {hostName(target.host)} offline · Showing cached results
+                </div>
+              )}
+              {target.live && !disconnected && events.state === 'stale' && (
+                <div className="banner" role="status">
+                  Connection lost · Showing cached results
+                  {events.lastContact &&
+                    ' · Last contact ' + new Date(events.lastContact).toLocaleTimeString()}
+                </div>
+              )}
+              {target.live && !disconnected && events.state === 'unavailable' && (
+                <div className="banner" role="status">
+                  Checkout updates unavailable
+                </div>
+              )}
+              {target.live && !disconnected && events.state === 'polling' && (
+                <div className="banner" role="status">
+                  Polling for repository updates
+                </div>
+              )}
+              {(state.view === 'Local Changes' || state.compareLocal) && working.isError && (
+                <ReadState result={working} label="local changes" />
+              )}
+              {(state.view === 'Local Changes' || state.compareLocal) &&
+              !working.data &&
+              !target.bare ? (
+                working.isError ? null : (
+                  <ReadState result={working} label="local changes" />
+                )
+              ) : state.view === 'Local Changes' ? (
+                <Review
+                  key={checkoutKey}
+                  {...props}
+                  files={files}
+                  snapshot={status?.snapshot}
+                  history={() => view('All Commits')}
+                />
+              ) : target.live ? (
+                <History
+                  {...props}
+                  target={target}
+                  position={historyPosition}
+                  manualRefresh={
+                    manualHistoryRefresh?.key === checkoutKey ? manualHistoryRefresh.time : 0
+                  }
+                  height={graphHeight}
+                  maxHeight={body - 200}
+                  resize={(value) => setHeight(value / body)}
+                  reset={() => setHeight(0.52)}
+                />
+              ) : (
+                <>
+                  {!state.expanded && (
+                    <div
+                      className="graph-area"
+                      style={{
+                        height: state.collapsed ? 'auto' : graphHeight,
+                        flex: state.collapsed || !state.selected.length ? 1 : undefined,
+                      }}
+                    >
+                      <Graph
+                        refContext={refContext}
+                        key={checkoutKey}
+                        target={target}
+                        selected={state.selected}
+                        select={select}
+                        scope={state.scope}
+                        clearScope={() => update({ scope: null })}
+                        compareLocal={
+                          target.bare
+                            ? undefined
+                            : (index) =>
+                                update({
+                                  selected: [index],
+                                  compareLocal: true,
+                                  tab: 'Changes',
+                                  collapsed: false,
+                                })
+                        }
+                        inspect={(tab) => update({ tab, compareLocal: false, collapsed: false })}
+                        preview={() => update({ expanded: true, collapsed: false })}
+                        reveal={(name) => {
+                          update({ filter: name, mode: 'Refs' })
+                          setHidden(false)
+                          setDrawer(true)
+                        }}
+                      />
+                    </div>
+                  )}
+                  {state.selected.length > 0 && (
+                    <>
+                      {!state.expanded && !state.collapsed && (
+                        <Divider
+                          axis="y"
+                          size={graphHeight}
+                          min={180}
+                          max={body - 200}
+                          update={(value) => setHeight(value / body)}
+                          reset={() => setHeight(0.52)}
+                        />
+                      )}
+                      <Inspector
+                        version={working.dataUpdatedAt}
+                        working={files}
+                        key={checkoutKey}
+                        {...props}
+                        target={target}
+                        select={select}
+                      />
+                    </>
+                  )}
+                </>
+              )}
+            </FileTools>
+          </main>
+        </div>
+      )}
       <Dialog
         open={!!panel}
         onOpenChange={(open) => {
-          if (!open && tabs.length) setPanel('')
+          if (!open && (tabs.length || account)) setPanel('')
         }}
       >
         <DialogContent
@@ -1049,17 +1346,17 @@ function Workspace({
             if (opener?.isConnected && document.activeElement === document.body) opener.focus()
           }}
           onEscapeKeyDown={(event) => {
-            if (!tabs.length) event.preventDefault()
+            if (!tabs.length && !account) event.preventDefault()
           }}
           onInteractOutside={(event) => {
-            if (!tabs.length) event.preventDefault()
+            if (!tabs.length && !account) event.preventDefault()
           }}
         >
           <div className="header">
             <DialogTitle asChild>
               <strong>{panel === 'Open' ? 'Quick Launch' : panel}</strong>
             </DialogTitle>
-            {tabs.length > 0 && (
+            {(tabs.length > 0 || account) && (
               <DialogClose asChild>
                 <Button title="Close" aria-label="Close">
                   <Icon name="close" />
@@ -1077,18 +1374,32 @@ function Workspace({
               <CommandList>
                 <CommandEmpty>No repositories or commands found</CommandEmpty>
                 {results.length > 0 && (
-                  <CommandGroup heading="Recent repositories">
+                  <CommandGroup heading={account ? 'Registered checkouts' : 'Recent repositories'}>
                     {results.map((item) => (
                       <CommandItem
-                        key={item.index}
+                        key={ids[item.index]}
                         value={'checkout-' + item.index}
                         onSelect={() => open(item.index)}
                       >
                         <Icon name="host" />
-                        {item.host} / {item.name}
+                        {hostName(item.host)} / {item.name}
+                        {hostOffline(item.host) && ' · Offline'}
                         <span>{item.path}</span>
                       </CommandItem>
                     ))}
+                  </CommandGroup>
+                )}
+                {openHosts && (
+                  <CommandGroup heading="Hosts">
+                    <CommandItem
+                      value="browse-folders"
+                      onSelect={() => {
+                        setPanel('')
+                        openHosts()
+                      }}
+                    >
+                      <Icon name="folder" /> Browse folders
+                    </CommandItem>
                   </CommandGroup>
                 )}
                 {matchingCommands.length > 0 && (
@@ -1154,7 +1465,16 @@ function Workspace({
                       {command.name}
                     </Button>
                   ))}
-                  <Button onClick={() => show('Hosts')}>Hosts</Button>
+                  <Button
+                    onClick={() => {
+                      if (openHosts) {
+                        setPanel('')
+                        openHosts()
+                      } else show('Hosts')
+                    }}
+                  >
+                    Hosts
+                  </Button>
                 </>
               )}
               <Button
@@ -1220,7 +1540,7 @@ function Workspace({
                   setSimulate(false)
                   demo.reset()
                   setOffline(false)
-                  setPages(targets.map(page))
+                  setPagesById({})
                   void client.invalidateQueries({
                     queryKey: workingQuery(targets[demo.target]).queryKey,
                   })

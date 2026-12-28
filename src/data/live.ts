@@ -3,10 +3,8 @@ import {
   checkoutSchema,
   commitDetailSchema,
   diffSchema,
-  envelopeSchema,
   hostSchema,
   historyPageSchema,
-  issueSchema,
   pageSchema,
   statusSchema,
   type Checkout,
@@ -14,8 +12,9 @@ import {
 } from '@forkette/contracts'
 import { z } from 'zod'
 import { identity, type Change, type LiveCheckout, type Provider } from './model'
+import { request } from './api'
 
-const api = '/api/v1'
+export { ApiError } from './api'
 const sides = {
   Unstaged: 'unstaged',
   Staged: 'staged',
@@ -37,15 +36,6 @@ const fileChange = (remote: z.output<typeof changeSchema>): Change => ({
   remote,
 })
 
-export class ApiError extends Error {
-  constructor(
-    readonly code: string,
-    message: string,
-  ) {
-    super(message)
-  }
-}
-
 async function read<T extends z.ZodType>(
   url: string,
   schema: T,
@@ -53,18 +43,7 @@ async function read<T extends z.ZodType>(
   target?: Target,
   generation?: string,
 ) {
-  const response = await fetch(api + url, {
-    signal,
-    cache: 'no-store',
-    headers: { 'X-Forkette': '1' },
-  })
-  const json = await response.json()
-  if (!response.ok) {
-    const issue = issueSchema.safeParse(json.error)
-    if (issue.success) throw new ApiError(issue.data.code, issue.data.message)
-    throw new Error('Request failed')
-  }
-  const result = envelopeSchema(schema).parse(json)
+  const result = await request(url, schema, { signal })
   if (target && (!result.target || identity(result.target) !== identity(target))) {
     throw new Error('Unexpected checkout')
   }
@@ -96,7 +75,7 @@ async function pages<T extends z.ZodType>(
   return items
 }
 
-function checkout(item: Checkout): LiveCheckout {
+export function checkout(item: Checkout): LiveCheckout {
   const { target } = item
   const url =
     '/hosts/' +
@@ -194,11 +173,15 @@ function checkout(item: Checkout): LiveCheckout {
   }
 }
 
+export async function readHosts(signal: AbortSignal) {
+  return (await read('/hosts', z.array(hostSchema), signal)).data
+}
+
 export function liveProvider(): Provider<LiveCheckout> {
   return {
     namespace: 'live',
     async inventory(signal) {
-      const { data: hosts } = await read('/hosts', z.array(hostSchema), signal)
+      const hosts = await readHosts(signal)
       const repositories = await Promise.all(
         hosts.map(async (host) => {
           const items = await pages(

@@ -5,6 +5,8 @@
 @import './theme.css';
 @source "./components";
 @source "./ReadState.tsx";
+@source "./Session.tsx";
+@source "./Hosts.tsx";
 @source inline("sr-only");
 
 :root {
@@ -983,7 +985,7 @@ aside select {
   padding: 8px;
   color: var(--muted-foreground);
 }
-.popup button:not(.header button),
+.popup:not(.lan-popup) button:not(.header button),
 .result {
   width: 100%;
   justify-content: flex-start;
@@ -991,11 +993,195 @@ aside select {
   text-align: left;
   white-space: normal;
 }
-.popup button span,
+.popup:not(.lan-popup) button span,
 .result code {
   margin-left: auto;
   color: var(--muted-foreground);
   font-size: 12px;
+}
+.session-shell,
+.lan-workspace-empty {
+  display: grid;
+  flex: 1;
+  place-items: center;
+  min-height: 0;
+  color: var(--muted-foreground);
+  padding: 20px;
+}
+.session-card {
+  display: grid;
+  gap: 16px;
+  width: min(100%, 360px);
+  padding: 24px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-panel);
+  background: var(--card);
+  color: var(--foreground);
+}
+.session-card h1 {
+  margin: 0;
+  font-size: 23px;
+  letter-spacing: -0.04em;
+}
+.session-card label {
+  display: grid;
+  gap: 6px;
+  font-weight: 500;
+}
+.session-card input,
+.lan-inline-form input {
+  padding: 0 8px;
+  border: 1px solid var(--input);
+}
+.popup.lan-popup {
+  width: min(620px, 95vw);
+  padding: 0;
+}
+.lan-heading {
+  z-index: 1;
+  position: sticky;
+  top: 0;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 12px 16px;
+  background: var(--popover);
+  border-bottom: 1px solid var(--border);
+}
+.lan-title {
+  flex: 1;
+  overflow-wrap: anywhere;
+  margin: 0;
+  font-size: 16px;
+}
+.lan-panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  padding: 16px;
+}
+.lan-panel p {
+  padding: 0;
+  overflow-wrap: anywhere;
+}
+.lan-panel h3 {
+  margin: 6px 0 0;
+  font-size: 13px;
+}
+.lan-actions,
+.lan-account,
+.lan-inline-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.lan-account {
+  justify-content: space-between;
+  border-top: 1px solid var(--border);
+  padding-top: 12px;
+}
+.lan-inline-form input {
+  max-width: 220px;
+}
+.lan-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 8px;
+}
+.lan-muted,
+.lan-account > span,
+.lan-list-button small {
+  color: var(--muted-foreground);
+}
+.lan-confirm {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.lan-details {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+}
+.lan-details dt {
+  margin-top: 6px;
+  color: var(--muted-foreground);
+}
+.lan-details dd {
+  margin: 0;
+  padding: 8px;
+  background: var(--background);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+.lan-rows {
+  display: grid;
+  width: 100%;
+  max-height: 42vh;
+  overflow: auto;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.lan-rows li + li {
+  border-top: 1px solid var(--border);
+}
+.lan-row-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-right: 4px;
+}
+.popup.lan-popup button {
+  width: auto;
+  min-height: 30px;
+  white-space: normal;
+}
+.popup.lan-popup .lan-list-button,
+.lan-list-button {
+  display: flex;
+  justify-content: flex-start;
+  text-align: left;
+  width: 100%;
+  min-height: 38px;
+  gap: 8px;
+  align-items: center;
+  padding: 6px 8px;
+  overflow-wrap: anywhere;
+}
+.lan-list-button div,
+.lan-list-button > span:not(.lan-status),
+.lan-row-actions > .lan-list-button {
+  flex: 1;
+  min-width: 0;
+}
+.lan-list-button svg,
+.lan-account svg {
+  flex: none;
+}
+.lan-list-button small {
+  display: block;
+}
+.popup.lan-popup .lan-list-button span {
+  margin-left: 0;
+  color: inherit;
+  font-size: inherit;
+}
+.lan-checkbox {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.lan-error,
+.lan-panel .lan-error {
+  color: var(--destructive);
 }
 .drawer {
   height: 100%;

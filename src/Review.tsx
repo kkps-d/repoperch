@@ -40,6 +40,7 @@ export type Props = {
   setSplit: Dispatch<SetStateAction<boolean>>
   preview: boolean
   setPreview: Dispatch<SetStateAction<boolean>>
+  diffScroll?: Map<string, { top: number; left: number }>
 }
 const endpoints: Record<string, string> = {
   Staged: 'HEAD → Index',
@@ -812,6 +813,7 @@ export function LiveInspector({
                           target={target}
                           file={file.remote}
                           side={basis}
+                          revision={oid}
                           snapshot={generation}
                           refreshComparison={restart}
                         />

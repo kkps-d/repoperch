@@ -1,13 +1,18 @@
 import { randomUUID } from 'node:crypto'
 import { lstatSync, watch, type FSWatcher } from 'node:fs'
 import { basename, dirname, join } from 'node:path'
-import type { ServerResponse } from 'node:http'
-import type { FastifyReply, FastifyRequest } from 'fastify'
 import { eventId, type Invalidation, type InvalidationArea } from '@forkette/contracts'
 import { ReadError, type Repository } from './git.ts'
 
 type Change = (areas?: InvalidationArea[]) => void
-type Subscriber = { response: ServerResponse }
+export type WatchFrame =
+  | { event: 'watch'; data: { mode: 'live' | 'polling' } }
+  | { event: 'invalidation'; data: Invalidation }
+type Subscriber = {
+  send: (frame: WatchFrame) => void
+  end: () => void
+  heartbeat?: () => void
+}
 
 const sharedMetadata = /^(?:refs|packed-refs|reftable|config|shallow|info)(?:[\\/]|$)/
 const operationMetadata =
@@ -124,14 +129,6 @@ function localWatches(repo: Repository, notify: Change) {
   return local
 }
 
-function send(response: ServerResponse, frame: string) {
-  if (!response.destroyed && !response.write(frame)) response.destroy()
-}
-
-function frame(event: Invalidation) {
-  return `id: ${eventId(event)}\nevent: invalidation\ndata: ${JSON.stringify(event)}\n\n`
-}
-
 function targetEvents(
   repo: Repository,
   authorize: () => Promise<unknown>,
@@ -162,7 +159,7 @@ function targetEvents(
     pending.clear()
     retained.push(event)
     if (retained.length > 256) retained.shift()
-    for (const { response } of clients) send(response, frame(event))
+    for (const client of clients) client.send({ event: 'invalidation', data: event })
     if (event.areas.includes('resync')) void verify()
   }
 
@@ -176,14 +173,14 @@ function targetEvents(
     timer.unref()
   }
 
-  function mode() {
-    return `event: watch\ndata: ${polling ? 'polling' : 'live'}\n\n`
+  function mode(): WatchFrame {
+    return { event: 'watch', data: { mode: polling ? 'polling' : 'live' } }
   }
 
   function updatePolling(next: boolean) {
     if (polling === next) return
     polling = next
-    for (const { response } of clients) send(response, mode())
+    for (const client of clients) client.send(mode())
   }
 
   const local = localWatches(repo, schedule)
@@ -201,7 +198,7 @@ function targetEvents(
     }
   }
   const heartbeat = setInterval(() => {
-    for (const { response } of clients) send(response, ': heartbeat\n\n')
+    for (const client of clients) client.heartbeat?.()
     void verify()
   }, 15_000)
   heartbeat.unref()
@@ -213,34 +210,34 @@ function targetEvents(
     clearInterval(heartbeat)
     local.close()
     group.targets.delete(schedule)
-    for (const { response } of clients) response.destroy()
+    for (const client of clients) client.end()
     clients.clear()
     remove()
   }
 
-  function subscribe(response: ServerResponse, lastId: string | undefined) {
-    const client = { response }
+  function subscribe(client: Subscriber, lastId?: string) {
     clients.add(client)
-    response.once('close', () => {
-      if (clients.delete(client) && !clients.size) close()
-    })
-    send(response, mode())
+    client.send(mode())
     const checkpoint = eventId({ epoch, sequence: 0 })
     const lastIndex = retained.findIndex((event) => eventId(event) === lastId)
     if (lastIndex >= 0) {
-      for (const event of retained.slice(lastIndex + 1)) send(response, frame(event))
+      for (const event of retained.slice(lastIndex + 1))
+        client.send({ event: 'invalidation', data: event })
     } else if (lastId === checkpoint && sequence === retained.length) {
-      for (const event of retained) send(response, frame(event))
+      for (const event of retained) client.send({ event: 'invalidation', data: event })
     } else {
-      send(
-        response,
-        frame({
+      client.send({
+        event: 'invalidation',
+        data: {
           target: repo.checkout.target,
           epoch,
           sequence,
           areas: ['resync'],
-        }),
-      )
+        },
+      })
+    }
+    return () => {
+      if (clients.delete(client) && !clients.size) close()
     }
   }
 
@@ -253,11 +250,10 @@ export function createRepositoryEvents() {
   return {
     subscribe(
       repo: Repository,
-      request: FastifyRequest,
-      reply: FastifyReply,
       authorize: () => Promise<unknown>,
+      client: Subscriber,
+      lastId?: string,
     ) {
-      if (reply.raw.destroyed) return
       const key = repo.checkout.target.worktree
       let monitor = monitors.get(key)
       if (!monitor) {
@@ -272,15 +268,10 @@ export function createRepositoryEvents() {
         })
         monitors.set(key, monitor)
       }
-      const lastId = request.headers['last-event-id']
-      reply.hijack()
-      reply.raw.writeHead(200, {
-        'Content-Type': 'text/event-stream; charset=utf-8',
-        'Cache-Control': 'private, no-store, no-transform',
-        'X-Content-Type-Options': 'nosniff',
-        'X-Accel-Buffering': 'no',
-      })
-      monitor.subscribe(reply.raw, typeof lastId === 'string' ? lastId : undefined)
+      return monitor.subscribe(client, lastId)
+    },
+    forget(worktree: string) {
+      monitors.get(worktree)?.close()
     },
     close() {
       for (const monitor of monitors.values()) monitor.close()

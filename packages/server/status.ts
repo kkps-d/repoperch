@@ -135,37 +135,42 @@ function parseHeader(headers: Map<string, string>) {
 
 // A branch can advance without changing the symbolic HEAD file. Check the
 // resolved object as well as both files around the entire porcelain scan.
-async function checkpoint(git: Git, repo: Repository) {
+async function checkpoint(git: Git, repo: Repository, signal?: AbortSignal) {
   const [head, index, oid] = await Promise.all([
     stat(join(repo.gitDir, 'HEAD')),
     stat(join(repo.gitDir, 'index')),
-    git(repo.root, ['rev-parse', '--revs-only', 'HEAD']),
+    git(repo.root, ['rev-parse', '--revs-only', 'HEAD'], undefined, signal),
   ])
   return hash(head ? fileVersion(head) : '', index ? fileVersion(index) : '', oid)
 }
 
-export async function scan(git: Git, repo: Repository): Promise<Snapshot> {
+export async function scan(git: Git, repo: Repository, signal?: AbortSignal): Promise<Snapshot> {
   if (repo.checkout.bare) throw unsupported()
   for (let attempt = 0; attempt < 3; attempt++) {
-    const before = await checkpoint(git, repo)
-    const result = await scanOnce(git, repo)
-    if (before === (await checkpoint(git, repo))) return result
+    const before = await checkpoint(git, repo, signal)
+    const result = await scanOnce(git, repo, signal)
+    if (before === (await checkpoint(git, repo, signal))) return result
   }
   throw new ReadError(409, 'BUSY', 'Git is updating the checkout.', true)
 }
 
-async function scanOnce(git: Git, repo: Repository): Promise<Snapshot> {
+async function scanOnce(git: Git, repo: Repository, signal?: AbortSignal): Promise<Snapshot> {
   const { root, gitDir, checkout } = repo
   const state = await operation(gitDir)
-  const output = await git(root, [
-    'status',
-    '--porcelain=v2',
-    '--branch',
-    '-z',
-    '--untracked-files=all',
-    '--ignore-submodules=all',
-    '--renames',
-  ])
+  const output = await git(
+    root,
+    [
+      'status',
+      '--porcelain=v2',
+      '--branch',
+      '-z',
+      '--untracked-files=all',
+      '--ignore-submodules=all',
+      '--renames',
+    ],
+    undefined,
+    signal,
+  )
   if (!isUtf8(output)) throw unsupported()
   const records = output.toString().split('\0')
   if (records.pop() !== '' || records.length > 50000) throw unsupported()
@@ -179,6 +184,7 @@ async function scanOnce(git: Git, repo: Repository): Promise<Snapshot> {
   const pending: { change: Change; pairs: Pair[] }[] = []
   const distinct = new Set<string>()
   for (let index = 0; index < records.length; index++) {
+    signal?.throwIfAborted()
     const record = records[index]
     if (record.startsWith('# ')) {
       const separator = record.indexOf(' ', 2)

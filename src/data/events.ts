@@ -6,6 +6,7 @@ import {
   type InvalidationArea,
 } from '@forkette/contracts'
 import { identity, type LiveCheckout } from './model'
+import { checkSession } from './api'
 
 type State = 'connecting' | 'live' | 'polling' | 'stale' | 'unavailable'
 type Observation = { state: State; lastContact: number | null }
@@ -162,6 +163,7 @@ export function useCheckoutEvents(
           cache: 'no-store',
           signal: stream.signal,
         })
+        checkSession(response)
         if ([401, 403, 404].includes(response.status)) {
           unavailable = true
           publish('unavailable')

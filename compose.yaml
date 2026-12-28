@@ -1,0 +1,21 @@
+services:
+  gateway:
+    build: .
+    image: ${FORKETTE_IMAGE:-forkette-gateway:local}
+    restart: unless-stopped
+    init: true
+    ports:
+      - "${FORKETTE_IP:-127.0.0.1}:4317:4317"
+      - "${FORKETTE_IP:-127.0.0.1}:4318:4318"
+    environment:
+      FORKETTE_PUBLIC_URL: https://${FORKETTE_IP:-127.0.0.1}:4317
+      FORKETTE_AGENT_PORT: "4318"
+    volumes:
+      - data:/data
+    read_only: true
+    tmpfs:
+      - /tmp:mode=1777,nosuid,nodev,noexec
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+volumes:
+  data:

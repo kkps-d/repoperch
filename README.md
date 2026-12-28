@@ -2,7 +2,7 @@
 
 [Visual roadmap](roadmap.html) · [Detailed progress](ROADMAP.md) · [Specification](SPEC/README.md)
 
-A browser-based Git review workspace. Inspect Local Changes and commit history in trusted repositories on the computer running Forkette. The service listens on IPv4 loopback only. It has no sign-in or LAN access yet.
+A browser-based Git review workspace. Inspect Local Changes and history on this computer or try the [authenticated Docker gateway and native agents](DEPLOYMENT.md). The gateway defaults to loopback while platform and LAN verification is in progress. The local commands below run a separate, unauthenticated loopback service.
 
 ## Run locally
 
@@ -39,9 +39,9 @@ For simulated search, blame, file history and scenario controls, open [demo mode
 
 ## Boundaries
 
-- The live application supports local inspection only. Remote operations and Git writes are outside this milestone. The graph uses locally available objects, including remote-tracking refs. It never downloads missing objects.
+- Each host reads its own local objects. Git network operations and Git writes are outside this milestone. The graph uses locally available objects, including remote-tracking refs. It never downloads missing objects.
 - History currently supports up to 250,000 reachable commits. The server freezes their order and returns graph pages of 100 rows. Idle traversals expire after five minutes. Refresh history if a comparison has expired.
-- Use only trusted checkouts. The API has no write routes and disables optional Git writes, but the process inherits your OS permissions. This is a local development setup, without OS-enforced read-only mounts or a worker sandbox. Do not forward the port or expose it to the network. Use the built app when Vite's development file server is unnecessary.
+- In local mode, use only trusted checkouts. The API has no write routes and disables optional Git writes, but the process inherits your OS permissions. This is a local development setup, without OS-enforced read-only mounts or a worker sandbox. Do not forward the port or expose it to the network. Use the built app when Vite's development file server is unnecessary.
 - Register standard repositories and linked worktrees. The service rejects local config includes, clean/process filters, alternate object stores and non-UTF-8 filenames. It skips submodule changes. System and user Git settings are disabled, so ignored paths and line endings may differ from your terminal.
 - Binary files are identified without displaying their contents. The default preview limit is 2 MiB per side and 10,000 lines. **Load Diff** raises these limits to 8 MiB and 40,000 lines. Large or slow comparisons can remain unavailable.
 

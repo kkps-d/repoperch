@@ -4,3 +4,7 @@ dist/
 *.tsbuildinfo
 /test-results/
 /playwright-report/
+/release/
+/.forkette/
+/forkette-data/
+/.env
