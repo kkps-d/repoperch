@@ -1,0 +1,21 @@
+# Commit inspector
+
+[UI specification](README.md)
+
+The lower History pane has Commit, Changes and File Tree tabs plus an expand-to-workspace action and collapse toggle. Collapse hides the body and keeps the tab strip. Selecting a tab restores the previous height. Expanded mode temporarily fills the main area. Escape restores the split and the previous focus. Preserve the inspector tab while moving through single revisions.
+
+## Single revision
+
+| Tab | Contents | Interaction |
+| --- | --- | --- |
+| Commit | Author, committer if different, timestamps and offsets, refs, full ID, ordered parents, subject, body and paths | Copy ID, activate a parent, expand a file inline or expand all visible paths with bounded lazy loading |
+| Changes | Revision strip with chosen parent, searchable path tree on the left, diff on the right | Default to first parent. Choose another parent to recompute the tree and diff. Preserve a surviving path. |
+| File Tree | Entire selected snapshot with directory tree and read-only content | Load directories on demand. Keep the selected path when stepping through history. Show a missing-path state if absent. |
+
+Select a root commit against the empty tree. A merge offers numbered parent IDs and subjects. The parent link navigates, while the comparison selector changes the baseline in place. A deleted file can open its parent version. The file menu offers History and Blame when available. History lists revisions touching the selected path. Blame aligns line text with the responsible revision and links to it. Back restores the previously read line.
+
+## Two revisions
+
+Show Changes with stacked **From** and **To** headers containing author, short ID, date and subject. Disable Commit and File Tree with a single-selection explanation. Default to ancestor → descendant where known. For unrelated tips place the earlier commit timestamp first, breaking ties by full ID. Compute the endpoint tree comparison. Swap reverses the two IDs, file status, path direction and line signs as one update. Preserve the path when possible.
+
+Returning to a single selection keeps Changes active, restores its parent baseline and removes Swap. Clear any pair-specific filter when switching target. A failed comparison retains both headers with Retry and the error reason. A late diff can populate only the matching ordered pair, parent and path.

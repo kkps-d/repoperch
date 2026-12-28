@@ -4,6 +4,10 @@ Forkette lets you review Git checkouts on several headless computers from one br
 
 **First release — read-only review.** Find an agent's checkout, watch edits arrive, inspect the index alongside the working tree and trace changes through history. Git operations that modify a checkout, contact a remote or run project tools belong to later releases. Workspace preferences live outside repositories.
 
+## Frontend first
+
+Start with the [UI specification](ui/README.md) and [mock walkthroughs](ui/mock-data.md). The prototype includes selected P1 screens to test navigation before connecting the Git service.
+
 ## Implementation order
 
 | Priority | Deliverable | Definition of done |

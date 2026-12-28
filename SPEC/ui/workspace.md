@@ -1,0 +1,20 @@
+# Repository workspace
+
+[UI specification](README.md)
+
+The screen labels **Local Changes** and **All Commits** map to the Review and History routes in the [workspace contract](../workspace.md). Keep the two routes mounted logically so switching views preserves each selection.
+
+## Toolbar and tabs
+
+- Open and the tab strip's plus button invoke the same picker. Refresh rereads the active target. Find opens the relevant search input. The central context shows host, repository and branch, with the full worktree path on expansion. Hosts lists reachability and observation time. View contains pane visibility, Reset layout and diff preferences.
+- A tab represents one host, repository and worktree tuple. Show host, repository, optional distinguishing worktree segment, dirty indicator and close button. Expose the full path and change counts in its accessible name. Keep the current tab visible during overflow. Offer overflow search and previous/next scroll buttons.
+- Click activates. Middle-click or Close removes only the workspace tab. Select the most recently active surviving tab, otherwise the picker. Drag to reorder with Move left/right alternatives. A close action never deletes a checkout. Keep recently closed targets available until sign-out.
+- A dirty indicator opens Local Changes. An ordinary activation restores the last view. Deep links override stored view state. A new dirty or unborn target opens Local Changes. A new clean or bare target opens All Commits. A detached revision shows its abbreviated ID and the word Detached.
+
+## Quick Launch
+
+Focus the search field. With an empty query show Recent repositories and Commands. Rank exact name, name prefix, then fuzzy matches across host and path. Show matching segments and a stable secondary sort by recent use. Separate group headings from selectable results. Up and Down skip headings. Enter activates a result, Escape restores focus. Opening an already active tuple focuses its tab. Unavailable results display their reason and allow retry.
+
+## State ownership
+
+Persist layout, tab order and last active target per user and workspace. Persist graph anchor, inspector tab, selected OID, tree expansion, file side, path, scrolling and filters per target. Keep transient dialogs and in-flight requests in memory. Do not persist repository payloads in browser storage. Recheck permissions before restoring selections. Ignore late requests after closing a tab. If a host disappears keep its cached view visibly stale and other tabs interactive.
