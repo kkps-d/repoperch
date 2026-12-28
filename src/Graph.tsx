@@ -6,23 +6,32 @@ import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Action, Icon } from './controls'
 import type { Checkout, GraphRow, Ref } from './data/model'
 
+const rowHeight = 32
+
 function Lanes({ row, head }: { row: GraphRow; head: boolean }) {
   const x = (lane: number) => 10 + lane * 14
   const center = x(row.column)
   return (
-    <svg className="lanes" width="78" height="26" aria-hidden="true" fill="none" strokeWidth="2">
-      {row.connected && <path d={`M${center} 0V13`} stroke={row.node.color} />}
+    <svg
+      className="lanes"
+      width="78"
+      height={rowHeight}
+      aria-hidden="true"
+      fill="none"
+      strokeWidth="2"
+    >
+      {row.connected && <path d={`M${center} 0V16`} stroke={row.node.color} />}
       {row.edges.map(({ from, to, top, color }, index) => (
         <path
           key={index}
           stroke={color}
-          d={`M${x(from)} ${top ? 0 : 13}C${x(from)} 17 ${x(to)} 14 ${x(to)} 26`}
+          d={`M${x(from)} ${top ? 0 : 16}C${x(from)} 21 ${x(to)} 17 ${x(to)} 32`}
         />
       ))}
-      {head && <circle cx={center} cy="13" r="8" stroke={row.node.color} strokeWidth="1" />}
+      {head && <circle cx={center} cy="16" r="8" stroke={row.node.color} strokeWidth="1" />}
       <circle
         cx={center}
-        cy="13"
+        cy="16"
         r={row.edges.filter((edge) => !edge.top).length > 1 ? 5 : 3}
         stroke={row.node.color}
         fill={
@@ -72,7 +81,7 @@ export function Graph({
     const element = list.current
     if (!element) return
     const observer = new ResizeObserver(() => {
-      setVisibleCount(Math.ceil(element.clientHeight / 26))
+      setVisibleCount(Math.ceil(element.clientHeight / rowHeight))
     })
     observer.observe(element)
     return () => observer.disconnect()
@@ -81,11 +90,11 @@ export function Graph({
     const element = list.current
     if (!element || active === undefined || position(active) < 0) return
     if (selected.length === 1) anchor.current = active
-    const offset = position(active) * 26
+    const offset = position(active) * rowHeight
     if (offset < element.scrollTop) element.scrollTop = offset
-    else if (offset + 26 > element.scrollTop + element.clientHeight)
-      element.scrollTop = offset + 26 - element.clientHeight
-    setScrollRow(Math.floor(element.scrollTop / 26))
+    else if (offset + rowHeight > element.scrollTop + element.clientHeight)
+      element.scrollTop = offset + rowHeight - element.clientHeight
+    setScrollRow(Math.floor(element.scrollTop / rowHeight))
   }, [active, rows, selected.length])
   function choose(index: number, shift: boolean, toggle: boolean) {
     if (shift && position(anchor.current) >= 0) {
@@ -143,7 +152,10 @@ export function Graph({
     )
   }
   return (
-    <section className="graph">
+    <section
+      className="graph"
+      style={{ '--commit-height': rowHeight + 'px' } as React.CSSProperties}
+    >
       {scope !== null && (
         <Button className="scope" onClick={clearScope}>
           Scope · {labels.find((ref) => ref.tip === scope)?.name} <Icon name="close" />
@@ -181,7 +193,7 @@ export function Graph({
         onContextMenu={(event) => {
           if (active !== undefined && event.target === event.currentTarget) context(event, active)
         }}
-        onScroll={(event) => setScrollRow(Math.floor(event.currentTarget.scrollTop / 26))}
+        onScroll={(event) => setScrollRow(Math.floor(event.currentTarget.scrollTop / rowHeight))}
         onKeyDown={(event) => {
           if (!count || event.target !== event.currentTarget) return
           if (
@@ -217,7 +229,7 @@ export function Graph({
         }}
       >
         {!count && <p className="empty">No commits yet</p>}
-        <div style={{ height: count * 26, paddingTop: start * 26 }}>
+        <div style={{ height: count * rowHeight, paddingTop: start * rowHeight }}>
           {Array.from({ length: end - start }, (_, i) => {
             const offset = start + i
             const index = indexAt(offset)

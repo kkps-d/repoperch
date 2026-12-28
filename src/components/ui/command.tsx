@@ -21,7 +21,7 @@ export function CommandInput({ className, ...props }: ComponentProps<typeof Prim
       <Search aria-hidden size={15} />
       <Primitive.Input
         data-slot="command-input"
-        className={cn('h-8 w-full bg-transparent focus-visible:outline-none', className)}
+        className={cn('h-10 w-full bg-transparent focus-visible:outline-none', className)}
         {...props}
       />
     </div>
@@ -49,7 +49,7 @@ export function CommandItem(props: ComponentProps<typeof Primitive.Item>) {
   return (
     <Primitive.Item
       data-slot="command-item"
-      className="flex min-h-[30px] cursor-pointer items-center gap-2 rounded-md px-2 select-none data-[selected=true]:bg-selection data-[selected=true]:text-foreground [&_span]:ml-auto [&_span]:text-xs [&_span]:text-muted-foreground"
+      className="flex min-h-9 cursor-pointer items-center gap-2 rounded-md px-2 select-none data-[selected=true]:bg-selection data-[selected=true]:text-foreground [&_span]:ml-auto [&_span]:text-xs [&_span]:text-muted-foreground"
       {...props}
     />
   )

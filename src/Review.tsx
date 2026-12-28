@@ -119,7 +119,7 @@ function WindowedRows({
   const list = useVirtualizer({
     count: entries.length,
     getScrollElement: () => content.current?.parentElement ?? null,
-    estimateSize: () => 24,
+    estimateSize: () => 30,
     overscan: 12,
   })
   const position = entries.findIndex((e) => 'file' in e && e.file === selected)
@@ -236,7 +236,7 @@ function Files({
     if (!element) return
     const measure = () => {
       setSpace(element.clientWidth)
-      const filterHeight = element.querySelector('.file-filter')?.clientHeight ?? 44
+      const filterHeight = element.querySelector('.file-filter')?.clientHeight ?? 54
       setListHeight(Math.max(1, element.clientHeight - filterHeight))
     }
     measure()

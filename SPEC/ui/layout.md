@@ -39,12 +39,12 @@ In Local Changes replace the entire graph and inspector region with this arrange
 
 ## Sizing contract
 
-Fill the viewport with a 44 px toolbar, 32 px tab strip and remaining body. Use independent pane scroll containers. The document never scrolls horizontally. At 1440 × 900 the body is 824 px high. A 264 px sidebar leaves 1176 px for history. Allocate 428 px to the graph and 396 px to the inspector including its strip. Divider strokes overlay pane boundaries.
+Fill the viewport with a 56 px toolbar, 44 px tab strip and remaining body. Use independent pane scroll containers. The document never scrolls horizontally. At 1440 × 900 the body is 800 px high. A 264 px sidebar leaves 1176 px for history. Allocate 416 px to the graph and 384 px to the inspector including its strip. Divider strokes overlay pane boundaries.
 
 | Pane | Initial | Constraints |
 | --- | --- | --- |
 | Navigator | 264 px | 200–400 px. Preserve 720 px for the main view where possible. |
-| Graph | 52% of body height | Minimum 180 px, expanded inspector minimum 200 px. Collapsed inspector retains a 32 px strip. |
+| Graph | 52% of body height | Minimum 180 px, expanded inspector minimum 200 px. Collapsed inspector retains a 52 px strip on desktop. |
 | Review files | 30% of main width | 240–420 px, leave 440 px for the diff. |
 | Inspector files | 25% of main width | 200–360 px, leave 400 px for content. |
 | Unstaged | Half the file area below the filter | Minimum 96 px per list. Empty sections can fold to their header. |

@@ -2,24 +2,23 @@
 
 [UI specification](README.md)
 
-Use graphite surfaces, mint focus accents and compact text. The horizontal tab strip and thin separators establish hierarchy. Reserve elevation for menus and previews. Use Lucide icons, one consistent stroke weight and a restrained corner radius of 4 px for controls.
+Use a neutral dark shadcn workspace. Keep the Fork pane arrangement and keyboard workflows. Use an off-white primary, subtle borders, an 8 px default radius and a restrained violet highlight for the current branch and hunk. Selected rows have neutral fills. Use segmented tabs for switching views, ghost buttons for actions and Lucide icons. Use color to distinguish Git states and graph lanes.
 
 | Role | Initial value | Usage |
 | --- | --- | --- |
-| Canvas / panel / raised | #15191F / #1C222B / #262F3B | Graph and code / navigation and inspector / overlays |
-| Primary / secondary text | #EFF3F8 / #B0BDCD | Subjects and labels / metadata |
-| Separator / hover | #35404C / #28313C | Pane boundaries / pointer feedback |
-| Active / inactive selection | #174D49 / #343D4A | Selected row in focused or background pane |
-| Accent / focus | #78E3C1 / #A2F6DA | Current tab underline / 2 px inset keyboard ring |
-| Added / removed | #8DE0AE on #19382F / #FFB4AF on #43272E | Signs and line washes |
-| Modified / conflict | #FFD084 / #FFABDC | M and ! markers |
-| Graph lanes | #70B7FF, #FFA86A, #B99CFF, #68D8B3, #F29AC4, #D4D879 | Topology only |
+| Canvas / card / popover | #0C0C0E / #131315 / #1B1B1E | Graph and code / inspector and files / overlays |
+| Primary / muted text | #F4F4F5 / #A1A1AA | Subjects and labels / metadata |
+| Separator / hover | #2A2A2E / #252529 | Pane boundaries / pointer feedback |
+| Active / inactive selection | #303035 / #26262A | Focused and background panes |
+| Highlight / ring | #C4B5FD / #A1A1AA | Branch and hunk / keyboard focus |
+| Added / removed | #80E7AF on #10251E / #FDA4AF on #30181F | Signs and line washes |
+| Modified / conflict | #FCD079 / #F0ABFC | M and ! markers |
 
-Use the OS UI sans at 13 px with an 18 px line height. Use a system monospace at 13/20 px for code and 12/16 px for IDs. Allow browser zoom and font fallback for mixed scripts. Use tabular numbers for times, counts and gutters. Standard list rows are 26 px, tree rows 24 px, headers 32 px. Use a 4 px spacing scale, 8 px row insets and 16 px icons with at least 24 px interactive targets. On coarse pointers use 40 px rows and 44 px toolbar targets.
+Bundle Geist and Geist Mono locally. Use 14/20 px UI text, 13 px tree labels, 13/22 px code and 12/18 px IDs. Preserve font fallback, browser zoom and tabular numbers. Use 32 px commit rows and 30 px file rows, including their virtualized counterparts. The toolbar and checkout strip occupy 100 px together. Keep the resizable split and compact navigator on narrow screens.
 
 ## shadcn/ui integration
 
-Shared components live in `src/components/ui`. Keep the compact desktop sizing when adopting a new component. The app uses the New York style with a custom dark palette. Use `src/theme.css` as the source of truth for semantic colors, radii and spacing. The Tailwind theme exposes the same values to utility classes. Use background and foreground for the workspace, card and sidebar for panes, popover for menus, primary for mint accents, accent for hover and ring for keyboard focus. Keep selection, file status, diff washes, syntax and graph lane colors independent. Changing the destructive action color should not change a Git deletion marker.
+Shared components live in `src/components/ui`. Keep the compact desktop sizing when adopting a new component. The app uses the New York style with a custom dark palette. Use `src/theme.css` as the source of truth for semantic colors, radii and spacing. The Tailwind theme exposes the same values to utility classes. Use background and foreground for the workspace, card and sidebar for panes, popover for menus, primary for high-emphasis controls, accent for hover and ring for keyboard focus. Keep selection, file status, diff washes, syntax and graph lane colors independent. Changing the destructive action color should not change a Git deletion marker.
 
 | Interaction | Shared components |
 | --- | --- |

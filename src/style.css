@@ -1,3 +1,5 @@
+@import '@fontsource-variable/geist';
+@import '@fontsource-variable/geist-mono';
 @import 'tailwindcss/theme.css' layer(theme);
 @import 'tailwindcss/utilities.css' source(none);
 @import './theme.css';
@@ -6,10 +8,10 @@
 @source inline("sr-only");
 
 :root {
-  font:
-    13px/18px 'Segoe UI',
-    system-ui,
-    sans-serif;
+  font: 14px/20px var(--font-ui);
+  letter-spacing: -0.012em;
+  font-synthesis: none;
+  -webkit-font-smoothing: antialiased;
   font-variant-numeric: tabular-nums;
   color-scheme: dark;
   color: var(--foreground);
@@ -69,10 +71,8 @@ svg {
 }
 code,
 .code {
-  font:
-    12px/16px Consolas,
-    'Liberation Mono',
-    monospace;
+  font: 12px/18px var(--font-code);
+  letter-spacing: normal;
 }
 .truncate {
   min-width: 0;
@@ -122,53 +122,94 @@ footer {
   border-bottom: 1px solid var(--border);
 }
 header {
-  background: var(--card);
   z-index: 2;
+  background: var(--background);
 }
 .toolbar {
-  height: 44px;
-  gap: 6px;
-  padding: 0 10px;
+  height: 56px;
+  gap: 8px;
+  padding: 0 16px;
   border-bottom: 1px solid var(--border);
 }
 .toolbar button {
-  min-height: 30px;
+  min-height: 34px;
+  gap: 8px;
+  padding: 0 11px;
+  color: var(--secondary-foreground);
+}
+.toolbar button svg {
+  color: var(--secondary-foreground);
 }
 .brand {
-  background: var(--primary);
-  border-radius: var(--radius-panel);
-  width: 26px;
-  height: 26px;
-  display: grid;
-  place-items: center;
-  margin-right: 8px;
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  font-size: 17px;
+  font-weight: 650;
+  letter-spacing: -0.04em;
 }
 .brand svg {
-  width: 21px;
-  height: 21px;
   color: var(--primary-foreground);
-  stroke-width: 2;
+  background: var(--primary);
+  border-radius: 9px;
+  width: 31px;
+  height: 31px;
+  padding: 5px;
+}
+.brand::after,
+.toolbar > .tools:last-of-type::after {
+  content: '';
+  height: 21px;
+  width: 1px;
+  background: var(--border);
+  margin: 0 8px;
 }
 .tools {
-  gap: 4px;
+  gap: 3px;
 }
-.context {
-  margin: auto;
-  gap: 8px;
+kbd {
+  font: 11px/17px var(--font-ui);
   color: var(--muted-foreground);
+  border: 1px solid var(--input);
+  border-radius: 4px;
+  padding: 0 4px;
+  margin-left: 4px;
+}
+.toolbar .context {
+  margin: auto;
+  background: var(--card);
+  border: 1px solid var(--input);
+  box-shadow: 0 1px 3px #0003;
+  color: var(--muted-foreground);
+  font-size: 13px;
+  font-weight: 450;
+  padding: 0 10px;
+}
+.toolbar .context:hover {
+  background: var(--accent);
 }
 .context strong {
-  color: var(--foreground);
-}
-.context svg:nth-of-type(2) {
-  margin-left: 6px;
   color: var(--primary);
+  font-weight: 550;
 }
-.toolbar > .tools:last-of-type {
-  margin-left: 0;
+.branch-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--highlight);
+  border-left: 1px solid var(--input);
+  padding-left: 10px;
+  margin-left: 3px;
+  font-weight: 500;
+}
+.toolbar .branch-chip svg {
+  color: inherit;
+  width: 14px;
 }
 .tab-strip {
-  height: 32px;
+  height: 44px;
+  gap: 6px;
+  padding: 0 12px;
   background: var(--tab-strip);
   border-bottom: 1px solid var(--border);
 }
@@ -177,29 +218,43 @@ header {
   overflow: auto;
   scrollbar-width: none;
   height: 100%;
+  gap: 4px;
 }
 .repo-tab {
-  height: 100%;
+  height: 32px;
   flex: none;
-  padding: 0 5px 0 8px;
-  border-right: 1px solid var(--border);
+  padding: 0 4px 0 7px;
   color: var(--muted-foreground);
+  font-size: 13px;
+  font-weight: 500;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+}
+.repo-tab:hover {
+  background: var(--muted);
 }
 .repo-tab.active {
-  background: var(--card);
+  background: var(--secondary);
   color: var(--foreground);
-  box-shadow: inset 0 2px var(--primary);
+  border-color: var(--input);
+  box-shadow: 0 1px 3px #0002;
 }
 .repo-tab span,
-.context span {
-  opacity: 0.6;
+.context > span:first-of-type {
+  opacity: 0.55;
 }
 .repo-tab button {
-  padding: 0 5px;
+  padding: 0 4px;
+}
+.repo-tab button:first-child:hover {
+  background: transparent;
 }
 .repo-tab .dirty {
-  width: 20px;
+  width: 18px;
   padding: 0;
+}
+.repo-tab button:last-child svg {
+  width: 14px;
 }
 .dirty::before,
 .dot {
@@ -208,7 +263,19 @@ header {
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: var(--primary);
+  background: var(--status-modified);
+}
+.dot {
+  background: var(--status-added);
+  box-shadow: 0 0 0 4px var(--diff-add-bg);
+}
+@media (min-width: 1000px) and (max-width: 1150px) {
+  .toolbar button {
+    padding-inline: 6px;
+  }
+  .tools kbd {
+    display: none;
+  }
 }
 .body,
 .files {
@@ -248,14 +315,16 @@ main,
   flex: 1;
 }
 .routes {
-  padding: 8px;
-  border-bottom: 1px solid var(--border);
+  padding: 12px;
+  display: grid;
+  gap: 4px;
 }
 .routes button {
   width: 100%;
-  height: 32px;
+  height: 36px;
+  padding: 0 10px;
   justify-content: flex-start;
-  gap: 9px;
+  gap: 10px;
   font-weight: 500;
 }
 .chosen,
@@ -268,40 +337,64 @@ main,
 .chosen:hover:not(:disabled) {
   background: var(--selection);
 }
+.routes .chosen {
+  background: var(--sidebar-accent);
+  color: var(--sidebar-accent-foreground);
+}
 .routes .chosen svg,
-.tree-row[aria-current] svg,
 .active svg,
 .chosen:focus svg {
   color: var(--primary);
 }
 .count {
   margin-left: auto;
-  font-weight: 500;
-  font-size: 12px;
+  font: 500 12px/20px var(--font-ui);
   background: var(--secondary);
-  border-radius: 10px;
+  border-radius: 6px;
   min-width: 21px;
   padding: 0 6px;
-  text-align: center;
   color: var(--muted-foreground);
 }
 .chosen .count {
   color: var(--primary);
   background: var(--selection-badge);
 }
-.tabs {
-  padding: 0 6px;
-  gap: 2px;
-}
-.tabs button {
-  height: 100%;
-  color: var(--muted-foreground);
-  border-radius: 0;
+.inspector .tabs {
+  height: 52px;
   padding: 0 12px;
 }
-.tabs :is(.active, [data-state='active']) {
+[data-slot='tabs-list'],
+.inspector .tabs [data-slot='tabs-list'],
+.view-switch,
+[data-slot='toggle-group'] {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 34px;
+  padding: 3px;
+  background: var(--muted);
+  border: 0;
+  border-radius: var(--radius-panel);
+}
+.tabs button,
+[data-slot='toggle-group'] button {
+  height: 100%;
+  color: var(--muted-foreground);
+  border-radius: 6px;
+  padding: 0 12px;
+  font-size: 13px;
+}
+.tabs :is(.active, [data-state='active']),
+.view-switch button[aria-pressed='true'],
+[data-slot='toggle-group'] button[data-state='on'] {
   color: var(--primary);
-  box-shadow: inset 0 -2px var(--primary);
+  background: var(--input);
+  box-shadow:
+    inset 0 0 0 1px #ffffff0e,
+    0 1px 3px #0003;
+}
+aside .tabs {
+  margin: 0 12px 2px;
 }
 aside .tabs button {
   flex: 1;
@@ -309,14 +402,16 @@ aside .tabs button {
 .filter {
   display: flex;
   align-items: center;
-  gap: 6px;
-  background: var(--background);
-  border: 1px solid var(--border);
-  margin: 8px;
-  height: 28px;
-  padding: 0 7px;
+  gap: 8px;
+  background: var(--control);
+  border: 1px solid var(--input);
+  margin: 12px;
+  height: 34px;
+  flex: none;
+  padding: 0 10px;
   border-radius: var(--radius);
   min-width: 0;
+  font-size: 13px;
 }
 .filter input {
   border: 0;
@@ -328,13 +423,14 @@ aside .tabs button {
   outline: 0;
 }
 .filter:focus-within {
-  border-color: var(--primary);
+  border-color: var(--ring);
+  box-shadow: 0 0 0 3px #ffffff12;
 }
 input::placeholder {
   color: var(--muted-foreground);
 }
 .tree {
-  padding-bottom: 10px;
+  padding: 0 12px 12px;
 }
 .tree-row,
 .file-row,
@@ -346,27 +442,42 @@ input::placeholder {
   text-align: left;
 }
 .tree-row {
-  height: 24px;
-  padding: 0 9px;
-  gap: 7px;
+  height: 30px;
+  font-size: 13px;
+  padding: 0 8px;
+  gap: 9px;
+  border-radius: 6px;
+  color: var(--secondary-foreground);
+}
+.group + .group {
+  margin-top: 6px;
 }
 .group-title {
   color: var(--muted-foreground);
-  font-weight: 600;
+  font-size: 12px;
+  font-weight: 550;
+  justify-content: space-between;
+  height: 30px;
+}
+.group-title svg {
+  width: 14px;
 }
 .group > .children {
-  padding-left: 14px;
+  margin-left: 10px;
+  border-left: 1px solid var(--border);
+  padding-left: 7px;
 }
-.tree-row[aria-current] {
-  color: var(--primary);
+.tree-row[aria-current],
+.tree-row[aria-current] svg {
+  color: var(--highlight);
 }
 .tree-row[aria-current] svg:last-child {
   margin-left: auto;
 }
 footer {
   border-top: 1px solid var(--border);
-  padding: 7px 12px;
-  gap: 7px;
+  padding: 12px 19px;
+  gap: 10px;
   font-size: 12px;
   color: var(--muted-foreground);
 }
@@ -420,19 +531,21 @@ footer span:last-child {
   padding: 0 8px;
 }
 .columns.header {
+  height: 40px;
   background: var(--card);
   color: var(--muted-foreground);
   font-size: 12px;
   font-weight: 500;
 }
 .columns.header > span {
-  border-left: 1px solid var(--border);
+  color: var(--muted-foreground);
 }
 .columns.header button {
   padding: 0;
 }
 .commit-row {
-  height: 26px;
+  height: var(--commit-height);
+  font-size: 13px;
   cursor: pointer;
 }
 .commit-row:hover:not([aria-selected='true']) {
@@ -457,10 +570,10 @@ footer span:last-child {
   gap: 4px;
   font-size: 12px;
   font-weight: 500;
-  padding: 0 5px;
-  min-height: 18px;
-  height: 18px;
-  border-radius: 3px;
+  padding: 0 7px;
+  min-height: 20px;
+  height: 20px;
+  border-radius: 6px;
   color: var(--ref-foreground);
   background: var(--ref);
   flex: none;
@@ -473,7 +586,7 @@ footer span:last-child {
 }
 .label.current {
   background: var(--ref-head);
-  color: var(--primary);
+  color: var(--highlight);
 }
 .label.Tags {
   background: var(--warning);
@@ -497,13 +610,14 @@ footer span:last-child {
   padding: 0 5px;
 }
 .commit-detail {
-  padding: 14px 16px;
+  padding: 16px 20px;
 }
 .metadata {
   display: grid;
   grid-template-columns: 62px max-content 1fr;
   align-items: center;
-  gap: 3px 8px;
+  gap: 6px 12px;
+  font-size: 13px;
 }
 .metadata span:not(.label) {
   color: var(--muted-foreground);
@@ -526,8 +640,23 @@ h2 {
   color: var(--muted-foreground);
 }
 .section-title {
-  font-weight: 600;
-  background: var(--muted);
+  font-size: 13px;
+  height: 38px;
+  font-weight: 550;
+  background: transparent;
+  padding: 0 12px;
+  border: 0;
+}
+.file-group .scroll {
+  padding: 0 8px 8px;
+}
+.file-group > .section-title {
+  border-radius: 0;
+}
+.section-title svg {
+  width: 14px;
+}
+.section-title {
   justify-content: flex-start;
 }
 .section-title button {
@@ -539,7 +668,8 @@ h2 {
   flex: 1;
 }
 .file-filter {
-  padding: 8px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--border);
   gap: 3px;
 }
 .file-filter .filter {
@@ -557,31 +687,27 @@ h2 {
 }
 .status {
   flex: none;
-  width: 15px;
-  height: 15px;
-  border-radius: 3px;
-  font:
-    700 13px/15px 'Segoe UI',
-    sans-serif;
-  background: var(--status-default);
-  color: var(--status-foreground);
-  text-align: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 5px;
+  font: 600 12px/18px var(--font-code);
+  color: var(--status-default);
+  background: color-mix(in srgb, currentColor 13%, transparent);
 }
 .status-Added,
 .status-Untracked {
-  background: var(--status-added);
-  font-size: 16px;
+  color: var(--status-added);
+  font-size: 15px;
 }
 .status-Deleted {
-  background: var(--status-deleted);
-  font-size: 16px;
+  color: var(--status-deleted);
+  font-size: 15px;
 }
 .status-Modified {
-  background: var(--status-modified);
-  font-size: 11px;
+  color: var(--status-modified);
 }
 .status-Conflict {
-  background: var(--status-conflict);
+  color: var(--status-conflict);
 }
 .added {
   color: var(--diff-added);
@@ -600,27 +726,46 @@ h2 {
 }
 .diff-head {
   background: var(--card);
-  height: 36px;
+  height: 55px;
+  padding: 0 16px;
+  gap: 10px;
+}
+.diff-head strong {
+  font-weight: 550;
+  font-size: 14px;
+}
+.diff-head .actions {
+  gap: 6px;
+}
+.view-switch {
+  height: 30px;
+}
+.view-switch button {
+  min-width: 29px;
+  border-radius: 5px;
 }
 .diff-info {
-  height: 30px;
   color: var(--muted-foreground);
   font-size: 12px;
-}
-.diff-info button:first-of-type {
-  margin-left: auto;
+  padding: 6px 12px;
 }
 .diff-info button {
-  padding: 0 6px;
+  padding: 0 7px;
+}
+.diff-info :is(.added, .removed) {
+  background: color-mix(in srgb, currentColor 11%, transparent);
+  font: 550 12px/22px var(--font-code);
+  padding: 0 7px;
+  border-radius: 6px;
+}
+.diff-info .removed {
+  margin-right: 6px;
 }
 .caption {
   white-space: nowrap;
 }
 .code {
-  font:
-    13px/20px Consolas,
-    'Liberation Mono',
-    monospace;
+  font: 13px/22px var(--font-code);
   tab-size: 4;
 }
 .code code {
@@ -631,7 +776,7 @@ h2 {
 }
 .line {
   display: flex;
-  min-height: 20px;
+  min-height: 22px;
   align-items: start;
 }
 .line > span:not(.gutter) {
@@ -650,6 +795,7 @@ h2 {
   min-height: 20px;
   border-radius: 0;
   user-select: none;
+  line-height: 22px;
 }
 .hunk {
   position: sticky;
@@ -657,7 +803,8 @@ h2 {
   background: var(--diff-hunk);
   color: var(--diff-hunk-foreground);
   padding-left: 16px;
-  line-height: 24px;
+  font-size: 12px;
+  line-height: 28px;
 }
 .add {
   background: var(--diff-add-bg);
@@ -700,6 +847,8 @@ h2 {
 .revisions > div {
   color: var(--muted-foreground);
   font-size: 12px;
+  height: 38px;
+  padding-inline: 14px;
 }
 .revisions strong {
   color: var(--foreground);
@@ -728,17 +877,11 @@ aside select {
   background: var(--warning);
   color: var(--warning-foreground);
 }
-.notice {
-  position: fixed;
-  bottom: 20px;
-  right: 20px;
-  z-index: 6;
-  border-radius: var(--radius);
-}
 .overlay {
   position: fixed;
   inset: 0;
   background: var(--overlay);
+  backdrop-filter: blur(3px);
   z-index: 5;
   display: grid;
   place-items: center;
@@ -774,13 +917,13 @@ aside select {
 .popup,
 .preview {
   background: var(--popover);
-  border: 1px solid var(--border);
+  border: 1px solid var(--input);
   border-radius: var(--radius-panel);
   box-shadow: 0 10px 35px #0007;
   overflow: auto;
   max-height: 90dvh;
   width: min(420px, 95vw);
-  padding: 6px;
+  padding: 10px;
 }
 .preview {
   width: 94vw;
@@ -788,7 +931,11 @@ aside select {
   background: var(--background);
   padding: 0;
 }
+.popup.Open {
+  width: min(510px, 95vw);
+}
 .popup .header {
+  height: 42px;
   justify-content: space-between;
 }
 .popup p {
@@ -799,7 +946,7 @@ aside select {
 .result {
   width: 100%;
   justify-content: flex-start;
-  min-height: 30px;
+  min-height: 36px;
   text-align: left;
   white-space: normal;
 }
@@ -849,7 +996,8 @@ aside select {
   .toolbar {
     padding: 0 4px;
   }
-  .context {
+  .toolbar .context {
+    padding-inline: 6px;
     gap: 5px;
   }
   .tab-bar {
@@ -891,9 +1039,29 @@ aside select {
   }
 }
 @media (max-width: 480px) {
-  .context svg:first-child,
-  .context svg:last-child {
+  .tab-strip > button:last-child {
+    font-size: 12px;
+    padding-inline: 4px;
+  }
+  .repo-tab {
+    padding-left: 2px;
+  }
+  .context > svg:first-child,
+  .context > svg:last-child {
     display: none;
+  }
+  .inspector .tabs {
+    padding-inline: 5px;
+    gap: 2px;
+    height: 46px;
+  }
+  .tabs button {
+    padding: 0 6px;
+    font-size: 12px;
+  }
+  .tab-strip {
+    padding-inline: 6px;
+    gap: 2px;
   }
   .columns {
     grid-template-columns: 54px minmax(0, 1fr) 66px;
@@ -941,8 +1109,10 @@ aside select {
 }
 .file-list .file-row,
 .file-list .folder {
-  height: 24px;
-  gap: 5px;
+  height: 30px;
+  gap: 7px;
+  font-size: 13px;
+  border-radius: 6px;
   padding-right: 6px;
 }
 .folder svg {
@@ -987,7 +1157,7 @@ aside select {
 
 .diff-info {
   height: auto;
-  min-height: 30px;
+  min-height: 38px;
   gap: 4px;
   flex-wrap: wrap;
 }
@@ -996,8 +1166,8 @@ aside select {
 }
 .diff-info select {
   background: var(--popover);
-  border-radius: 3px;
-  padding: 2px;
+  border-radius: 6px;
+  padding: 3px 5px;
 }
 .diff-info select + button {
   margin-left: auto;
@@ -1014,7 +1184,7 @@ aside select {
   user-select: none;
 }
 .hunk.current-hunk {
-  box-shadow: inset 2px 0 var(--primary);
+  box-shadow: inset 2px 0 var(--highlight);
 }
 .hunk {
   z-index: 1;
@@ -1038,7 +1208,7 @@ aside select {
   background: var(--card);
   color: var(--foreground);
   border: 1px solid var(--border);
-  border-radius: 7px;
+  border-radius: var(--radius-panel);
   box-shadow: 0 12px 50px #0008;
 }
 .history-overlay {
@@ -1179,8 +1349,4 @@ aside select {
   margin: 8px;
   color: var(--muted-foreground);
   font-size: 12px;
-}
-
-.inspector .tabs [data-slot='tabs-list'] {
-  height: 100%;
 }

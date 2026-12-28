@@ -1,3 +1,4 @@
+import { GitFork, FolderGit2 } from 'lucide-react'
 import type { Target } from '@forkette/contracts'
 import { useMenu, copy } from './Menu'
 import {
@@ -158,7 +159,7 @@ function Workspace({
     if (panel) panelContent.current?.querySelector<HTMLElement>(panelControls)?.focus()
   }, [panel])
   const narrow = size.width < 1000
-  const body = size.height - 76
+  const body = size.height - 100
   const graphHeight = Math.max(180, Math.min(body - 200, Math.round(body * height)))
   const navWidth = Math.min(size.width - 720, width)
   const working = useQuery(workingQuery(target))
@@ -393,8 +394,8 @@ function Workspace({
           aria-expanded={expanded}
           onClick={() => toggle(name)}
         >
-          <Icon name={expanded ? 'down' : 'right'} />
           {name}
+          <Icon name={expanded ? 'down' : 'right'} />
         </button>
         {expanded && <div className="children">{content}</div>}
       </div>
@@ -573,12 +574,13 @@ function Workspace({
       <header>
         <div className="toolbar">
           {narrow && <Action icon="menu" label="Navigator" click={() => setDrawer(true)} />}
-          <div className="brand" aria-label="Forkette">
-            <Icon name="branch" />
+          <div className="brand">
+            <GitFork aria-hidden size={20} strokeWidth={2.2} />
+            Forkette
           </div>
           <div className="tools">
             <Action icon="open" label="Open" click={() => show('Open')}>
-              Open
+              Open <kbd>Ctrl K</kbd>
             </Action>
             <Action icon="refresh" label="Refresh" click={refresh}>
               Refresh
@@ -592,8 +594,10 @@ function Workspace({
             {target.host}
             <span>/</span>
             <strong>{target.name}</strong>
-            <Icon name="branch" />
-            {target.branch}
+            <span className="branch-chip">
+              <Icon name="branch" />
+              {target.branch}
+            </span>
             <Icon name="down" />
           </Button>
           <div className="tools">
@@ -646,6 +650,7 @@ function Workspace({
                 }}
               >
                 <button onClick={() => open(index)}>
+                  <FolderGit2 size={15} aria-hidden />
                   {targets[index].host}
                   <span>/</span>
                   {targets[index].name}

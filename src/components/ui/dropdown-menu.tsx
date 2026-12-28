@@ -19,7 +19,7 @@ export function DropdownMenuContent({
         collisionPadding={5}
         sideOffset={sideOffset}
         className={cn(
-          'z-[100] max-h-[var(--radix-dropdown-menu-content-available-height)] min-w-[min(198px,96vw)] overflow-y-auto rounded-lg border border-solid border-border bg-popover p-1 text-popover-foreground shadow-lg outline-none',
+          'z-[100] max-h-[var(--radix-dropdown-menu-content-available-height)] min-w-[min(216px,96vw)] overflow-y-auto rounded-lg border border-solid border-border bg-popover p-1 text-popover-foreground shadow-xl outline-none',
           className,
         )}
         {...props}
@@ -28,7 +28,7 @@ export function DropdownMenuContent({
   )
 }
 const item =
-  'relative flex min-h-[26px] cursor-default items-center gap-2 rounded-md px-2 outline-none select-none focus-visible:outline-none data-[highlighted]:bg-accent data-[highlighted]:text-accent-foreground data-[disabled]:opacity-50'
+  'relative flex min-h-8 cursor-default items-center gap-2 rounded-md px-2 outline-none select-none focus-visible:outline-none data-[highlighted]:bg-accent data-[highlighted]:text-accent-foreground data-[disabled]:opacity-50'
 export function DropdownMenuItem({ className, ...props }: ComponentProps<typeof Menu.Item>) {
   return <Menu.Item data-slot="dropdown-menu-item" className={cn(item, className)} {...props} />
 }

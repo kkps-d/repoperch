@@ -12,6 +12,8 @@
     "test:e2e": "playwright test"
   },
   "dependencies": {
+    "@fontsource-variable/geist": "^6.0.1",
+    "@fontsource-variable/geist-mono": "^6.0.1",
     "@forkette/contracts": "workspace:*",
     "@tanstack/react-query": "^5.108.11",
     "@tanstack/react-router": "^1.172.1",

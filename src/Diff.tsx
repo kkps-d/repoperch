@@ -274,21 +274,23 @@ function Patch({
               setFind(!find)
             }}
           />
-          <Action
-            icon="list"
-            label="Unified"
-            active={!columns}
-            click={() => (preview ? setPreviewSplit(false) : setSplit(false))}
-          />
-          <Action
-            icon="split"
-            label="Split"
-            active={columns}
-            disabled={preview && !wide}
-            click={() =>
-              wide ? (preview ? setPreviewSplit(true) : setSplit(true)) : setPreview(true)
-            }
-          />
+          <div className="view-switch">
+            <Action
+              icon="list"
+              label="Unified"
+              active={!columns}
+              click={() => (preview ? setPreviewSplit(false) : setSplit(false))}
+            />
+            <Action
+              icon="split"
+              label="Split"
+              active={columns}
+              disabled={preview && !wide}
+              click={() =>
+                wide ? (preview ? setPreviewSplit(true) : setSplit(true)) : setPreview(true)
+              }
+            />
+          </div>
           <Action
             icon="expand"
             label={preview ? 'Close preview' : 'Open preview'}
