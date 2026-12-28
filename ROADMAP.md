@@ -4,29 +4,29 @@
 
 Forkette lets one person review work by coding agents across headless computers from a browser on their LAN. The first release is read-only. A typical review starts with an agent's checkout, follows edits as they arrive, then traces a changed line back through Git history.
 
-[Run locally](README.md) · [Requirements](SPEC/README.md) · [Release checks](SPEC/acceptance.md)
+[Visual roadmap](roadmap.html) · [Run locally](README.md) · [Requirements](SPEC/README.md) · [Release checks](SPEC/acceptance.md)
 
 ## Where to resume
 
 | Phase | State | What works |
 | --- | --- | --- |
-| 1 · Frontend and workflow | Complete through `9f8b813` | Fork-style workspace, tabs, panes, keyboard navigation, context menus, file icons and diff review. The demo exercises history, search, blame and simulated edits. |
+| 1 · Frontend and workflow | Complete through `1481939` | Fork-style workspace, tabs, panes, keyboard navigation, context menus, file icons and diff review. The demo exercises history, search, blame and simulated edits. |
 | 2A · Backend foundation | Implemented | Loopback Fastify service, shared Zod contracts, native Git runner, registered repositories and explicitly registered linked worktrees. |
 | 2B · Local Changes | Implemented | Live staged, unstaged, untracked and conflicted paths, including partial staging. Snapshot-based comparisons, unified, split and Whole file views, manual refresh and stale comparison recovery. |
 | 2C · History and graph | Implemented | Real paged history, branch and tag decorations, parent navigation, commit details, root and merge comparisons and historical diffs. |
 | 2D · Automatic refresh | Implemented | Active checkout SSE, coalesced filesystem events, linked-worktree invalidation, reconnect, polling fallback and separate prompts for new history. |
 
-**Handoff.** The 2A/2B foundation is committed as `f890ebe`. The 2C/2D implementation passed type checking, production build, 47 Vitest tests and 21 Playwright tests in Chrome. Tests use disposable repositories, including linked worktrees, a three-parent merge, a bare SHA-256 repository and a graph spanning multiple pages. See [verification commands](README.md#verify).
+**Handoff.** The 2A/2B foundation is committed as `a5e3c9b` and 2C/2D as `31e8f47`. The 2C/2D implementation passed type checking, production build, 47 Vitest tests and 21 Playwright tests in Chrome. Tests use disposable repositories, including linked worktrees, a three-parent merge, a bare SHA-256 repository and a graph spanning multiple pages. See [verification commands](README.md#verify).
 
 Live mode serves trusted local checkouts on loopback. It has no authentication or OS isolation. Keep it off the LAN until Phase 3 is verified. History is capped at 250,000 reachable commits. Deep selections load details by OID while the graph pages toward the row. Search, file history, blame and revision trees remain demo-only under `?demo=1`. See [current limitations](README.md#boundaries).
 
 ## 2C · Real history and graph checklist
 
-Start with [history traversal](SPEC/history.md), [read contracts](SPEC/read-api.md) and [Git execution](SPEC/git-reads.md). Work through these steps in order.
+See [history traversal](SPEC/history.md), [read contracts](SPEC/read-api.md) and [Git execution](SPEC/git-reads.md).
 
 - [x] Add typed, paged history reads across `packages/contracts`, `packages/server` and `src/data/live.ts`. Adapt `src/data/model.ts` and `src/data/queries.ts` so the live UI can load pages without a complete in-memory demo index.
 - [x] Resolve HEAD, local branches, remote-tracking refs and tags from local objects. Freeze roots per traversal, preserve full object IDs and ordered parents, and return the first 100 rows in topological order. Cover unborn and detached HEAD.
-- [x] Connect `src/Timeline.tsx` to paged rows. Preserve graph lanes, colors and joins across pages. Keep selection anchored by object ID and offer new history separately when refs move.
+- [x] Connect `src/History.tsx` to paged rows. Preserve graph lanes, colors and joins across pages. Keep selection anchored by object ID and offer new history separately when refs move.
 - [x] Show commit details, parent links and changed files. Compare roots against the empty tree. Let the reviewer select a merge parent and load the corresponding historical diff in the existing viewer.
 - [x] Verify with disposable Git repositories and Playwright. Compare one-row and 100-row pages, advance a ref mid-scroll, inspect root and multi-parent commits, and switch checkouts during a slow read. Retest live Local Changes and demo mode.
 
@@ -39,12 +39,19 @@ Start with [history traversal](SPEC/history.md), [read contracts](SPEC/read-api.
 
 ## Next · Phase 3 and later
 
-Start by deciding how browsers reach headless hosts and where identity and permissions are checked. Document the trust boundary in [workspace](SPEC/workspace.md) and [Git reads](SPEC/git-reads.md). Build and test authenticated, revocable checkout access under a restricted service identity before enabling a LAN listener.
+**Phase 3 is designed, implementation pending.** Use [one gateway and outbound agents](SPEC/lan.md) on the same LAN. Connect by IP over HTTPS without local DNS. One owner signs in with a username and password. The gateway can browse agent-readable directories and register repositories at runtime. Keep Git read-only.
+
+**Start with 3A.** Extract the current Git service behind a typed agent interface. Run it in-process through the gateway on loopback first. Prove two agents can both expose an `app` checkout, survive a restart and route reads and events independently. Preserve the existing local startup and demo workflows.
 
 | Phase | Deliverable | Exit check |
 | --- | --- | --- |
-| 3 · [Multi-host LAN review](SPEC/workspace.md) | Authenticate users, authorize checkout access, isolate read workers, protect transport and scope caches to each user and host. Decide between direct services and a gateway before deployment. | Two hosts with identically named repositories remain distinct. Disconnect, reconnect and revoke access without leaking data or disrupting the other host. |
-| 3 · [P0 release checks](SPEC/acceptance.md#p0) | Close remaining compatibility, failure handling, read isolation and performance gaps. | Pass every P0 row, including read side-effect checks and the 100,000-commit and 1,000-change workloads. Record the test environment and measurements. |
+| 3A · Foundation | Docker Compose gateway, native agent interface, SQLite and stable IDs | Two hosts route independently across restarts. |
+| 3B · Owner access | IP-based HTTPS, local setup, username/password and sessions | Sign in from a second device with DNS disabled. Reset the password and invalidate sessions. |
+| 3C · Pairing | Versioned outbound WebSocket with mutual TLS, renewal and revocation | Pair using the gateway IP. Reconnect after an agent address change. A revoked agent cannot reconnect. |
+| 3D · Discovery and routing | Browse host folders, add and forget checkouts dynamically, route Git reads and SSE | Register a linked worktree without editing config or restarting. Forget it without touching disk. |
+| 3E · Workspace | Header Hosts control, Quick Launch and cross-host tabs | One offline host leaves the other usable. Reconnect preserves selection. |
+| 3F · [P0 release checks](SPEC/acceptance.md#p0) | Standalone native agents, service installation, CI releases, isolation and performance | Test signed-in LAN access and P0 scenarios. Verify packages and upgrades on target platforms. |
+| Proposed 3G · [Compare clones](SPEC/clone-comparison.md) | Suggest associations from remotes, confirm groups and compare named branches | Distinguish equal, ahead, behind, diverged and insufficient history. Report working changes separately. |
 | 4 · [Extended reads](SPEC/history.md#reference-and-file-navigation) | P1 ref, stash and worktree browsing, search, comparisons, revision trees, file history and blame. | Each live capability passes its acceptance checks and is exposed only on supporting hosts. |
 | Later · P2 | Image comparisons, statistics and reflog browsing. | Prioritize independently based on actual review workflows. |
 

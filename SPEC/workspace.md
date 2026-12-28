@@ -4,7 +4,7 @@
 
 ## Deployment and identity
 
-Run a Node.js service on each computer under the OS account that owns the checkouts. The service invokes the host's Git installation. Use TypeScript for the service, browser and shared request and event types. One browser workspace can address several services. A same-origin gateway can provide a single LAN address and route requests to registered hosts. A single-host installation can serve the UI directly.
+Run one [same-origin gateway](lan.md) and a Node.js agent on each computer. The gateway can also run its own agent. Agents invoke the host's Git installation through restricted read workers. Use TypeScript for the service, browser and shared request and event types. An optional [clone group](clone-comparison.md) associates repositories for comparison while preserving their independent identities.
 
 | Entity | Identity and scope |
 | --- | --- |
@@ -14,7 +14,7 @@ Run a Node.js service on each computer under the OS account that owns the checko
 | Workspace | User-owned collection of tabs and groups. A tab targets one worktree. Store its selection, layout, filters and scroll position under the user and worktree IDs. |
 | Operation | Unique request ID, actor, target IDs, expected state, action, progress and outcome. Keep an operation addressable after tab closure or reconnect. |
 
-Use the host's Git discovery commands to resolve the checkout root, Git directory and common directory. Support a linked worktree whose `.git` is a file. Expose repository discovery only inside configured roots. A bare repository can support history and refs with worktree actions disabled. An empty repository opens to Local Changes with an unborn branch and an empty history.
+Use the host's Git discovery commands to resolve the checkout root, Git directory and common directory. Support a linked worktree whose `.git` is a file. The owner can browse local volumes readable by the agent and register repositories on demand. A bare repository can support history and refs with worktree actions disabled. An empty repository opens to Local Changes with an unborn branch and an empty history.
 
 [Git worktree semantics](https://git-scm.com/docs/git-worktree) · [Git status and branch state](https://git-scm.com/docs/git-status)
 
@@ -29,7 +29,7 @@ Use the host's Git discovery commands to resolve the checkout root, Git director
 
 ## Opening a checkout
 
-1. Load the host list. Resolve inventories independently so an unavailable host cannot delay another. A host administrator configures allowed roots. Display registered checkouts, branch or detached ID, worktree path and last observation time. A new tab can select an existing checkout or rescan the permitted inventory.
+1. Load the host list. Resolve inventories independently so an unavailable host cannot delay another. The header **Hosts** control opens each host's inventory and folder browser. Display registered checkouts, branch or detached ID, worktree path and last observation time. A new tab can select an existing checkout or add one from a paired host.
 2. Quick Launch matches host, repository name and path. Arrow keys select, Enter opens or focuses the matching tab, Escape restores focus. Show the host and distinguishing path on every duplicate result.
 3. Open dirty and unborn checkouts in Review, clean and bare repositories in History. Explicit deep links take precedence, followed by remembered state. Show a missing checkout message if a prior ID no longer resolves. Never substitute a same-named repository.
 4. Store tab order, pinned tabs, pane widths, filters, selected side and path, comparison mode, commit ID and scroll anchor by user and target. Closing a tab stops its live subscription when the last viewer leaves. Reopening restores valid selections.

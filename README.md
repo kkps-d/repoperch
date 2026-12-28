@@ -1,6 +1,6 @@
 # Forkette
 
-[Roadmap and current progress](ROADMAP.md) · [Specification](SPEC/README.md)
+[Visual roadmap](roadmap.html) · [Detailed progress](ROADMAP.md) · [Specification](SPEC/README.md)
 
 A browser-based Git review workspace. Inspect Local Changes and commit history in trusted repositories on the computer running Forkette. The service listens on IPv4 loopback only. It has no sign-in or LAN access yet.
 
