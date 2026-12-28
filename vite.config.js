@@ -33,6 +33,7 @@ export default defineConfig({
       output: {
         manualChunks: {
           'file-icons': ['./src/FileIcon.tsx'],
+          'ui-primitives': ['radix-ui', 'cmdk', 'sonner'],
           'react-runtime': ['react', 'react-dom/client'],
         },
       },

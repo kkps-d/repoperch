@@ -11,7 +11,7 @@
 | Git integration | Native Git CLI through `child_process.spawn` | Service only, planned |
 | Frontend | React, Vite, TanStack Router | Checkout links, browser history and workspace |
 | Data fetching | TanStack Query | Cached and cancellable provider reads |
-| Styling | Tailwind CSS, shadcn/ui | Compact button and read states. Existing Fork-style layout retains its CSS. Tailwind preflight is omitted to preserve desktop sizing. |
+| Styling | Tailwind CSS, shadcn/ui | Shared components, Radix UI interactions, Lucide icons and [semantic tokens](ui/design-system.md). Tailwind preflight is omitted to preserve desktop sizing. |
 | Virtualization | TanStack Virtual | Large file lists. The graph uses a fixed-height window. |
 | Live updates | Server-Sent Events | Planned invalidations. Development scenarios currently simulate changes. |
 | Validation | Zod | Shared target, checkout route and saved workspace |

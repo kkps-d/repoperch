@@ -1,3 +1,5 @@
+import { Button } from '@/components/ui/button'
+import { Badge } from '@/components/ui/badge'
 import type { Page } from './workspace'
 import { useMenu, copy } from './Menu'
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
@@ -23,7 +25,9 @@ function Lanes({ row, head }: { row: GraphRow; head: boolean }) {
         cy="13"
         r={row.edges.filter((edge) => !edge.top).length > 1 ? 5 : 3}
         stroke={row.node.color}
-        fill={row.edges.filter((edge) => !edge.top).length > 1 ? '#15191f' : row.node.color}
+        fill={
+          row.edges.filter((edge) => !edge.top).length > 1 ? 'var(--background)' : row.node.color
+        }
       />
     </svg>
   )
@@ -141,9 +145,9 @@ export function Graph({
   return (
     <section className="graph">
       {scope !== null && (
-        <button className="scope" onClick={clearScope}>
+        <Button className="scope" onClick={clearScope}>
           Scope · {labels.find((ref) => ref.tip === scope)?.name} <Icon name="close" />
-        </button>
+        </Button>
       )}
       <div className="columns header">
         <Action
@@ -240,28 +244,29 @@ export function Graph({
                   {labels
                     .filter((ref) => ref.tip === index && ref.group !== 'Stashes')
                     .map((ref) => (
-                      <button
-                        key={ref.name}
-                        onContextMenu={(event) => refContext(event, ref)}
-                        className={
-                          'label ' + ref.group + (ref.name === target.branch ? ' current' : '')
-                        }
-                        onClick={(event) => {
-                          event.stopPropagation()
-                          reveal(ref.name)
-                        }}
-                      >
-                        <Icon
-                          name={
-                            ref.group === 'Tags'
-                              ? 'tag'
-                              : ref.group === 'Remotes'
-                                ? 'remote'
-                                : 'branch'
+                      <Badge asChild key={ref.name}>
+                        <button
+                          onContextMenu={(event) => refContext(event, ref)}
+                          className={
+                            'label ' + ref.group + (ref.name === target.branch ? ' current' : '')
                           }
-                        />
-                        {ref.name}
-                      </button>
+                          onClick={(event) => {
+                            event.stopPropagation()
+                            reveal(ref.name)
+                          }}
+                        >
+                          <Icon
+                            name={
+                              ref.group === 'Tags'
+                                ? 'tag'
+                                : ref.group === 'Remotes'
+                                  ? 'remote'
+                                  : 'branch'
+                            }
+                          />
+                          {ref.name}
+                        </button>
+                      </Badge>
                     ))}
                   <span className="truncate">{commit.subject}</span>
                   {commit.body && <Icon name="more" />}

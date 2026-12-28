@@ -1,3 +1,7 @@
+import { Button } from '@/components/ui/button'
+import { Toggle } from '@/components/ui/toggle'
+import { NativeSelect } from '@/components/ui/native-select'
+import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
 import { Fragment, useMemo, useLayoutEffect, useRef, useState } from 'react'
 import { FileIcon } from './FileIcon'
 import { Action, Filter } from './controls'
@@ -12,11 +16,11 @@ export function sourceLine(path: string, text: string) {
   if (!path.endsWith('.ts')) return text
   return text.split(tokens).map((token, index) => {
     if (index % 2 === 0) return token
-    let color = '#cdb3ff'
-    if (token.startsWith('//')) color = '#a4b8b3'
-    else if (/^['"]/.test(token)) color = '#a6ddb0'
-    else if (/^\d/.test(token)) color = '#ffd084'
-    else if (/^(string|number|Options|Partial)$/.test(token)) color = '#85ceff'
+    let color = 'var(--syntax-keyword)'
+    if (token.startsWith('//')) color = 'var(--syntax-comment)'
+    else if (/^['"]/.test(token)) color = 'var(--syntax-string)'
+    else if (/^\d/.test(token)) color = 'var(--warning-foreground)'
+    else if (/^(string|number|Options|Partial)$/.test(token)) color = 'var(--syntax-type)'
     return (
       <span key={index} style={{ color }}>
         {token}
@@ -31,35 +35,38 @@ export function lines(text?: string) {
   return result
 }
 function Preview({ children, close }: { children: React.ReactNode; close: () => void }) {
-  const dialog = useRef<HTMLDialogElement>(null)
-  useLayoutEffect(() => {
-    const el = dialog.current!
-    el.showModal()
-    el.focus()
-    return () => el.close()
-  }, [])
+  const dialog = useRef<HTMLDivElement>(null)
   return (
-    <dialog
-      ref={dialog}
-      className="file-preview"
-      aria-label="File preview"
-      onCancel={(e) => {
-        e.preventDefault()
-        close()
-      }}
-      onKeyDown={(e) => {
-        if (e.key === 'Escape' || (e.key === ' ' && e.target === e.currentTarget)) {
-          e.preventDefault()
-          e.stopPropagation()
-          close()
-        }
-      }}
-      onClick={(e) => {
-        if (e.target === e.currentTarget) close()
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open) close()
       }}
     >
-      {children}
-    </dialog>
+      <DialogContent
+        ref={dialog}
+        className="file-preview"
+        overlayClassName="overlay file-preview-overlay"
+        aria-describedby={undefined}
+        onOpenAutoFocus={(event) => {
+          event.preventDefault()
+          dialog.current?.focus()
+        }}
+        onEscapeKeyDown={(event) => {
+          if (document.activeElement instanceof HTMLInputElement) event.preventDefault()
+        }}
+        onKeyDown={(event) => {
+          if (event.key === ' ' && event.target === event.currentTarget) {
+            event.preventDefault()
+            event.stopPropagation()
+            close()
+          }
+        }}
+      >
+        <DialogTitle className="sr-only">File preview</DialogTitle>
+        {children}
+      </DialogContent>
+    </Dialog>
   )
 }
 export function Diff(
@@ -73,12 +80,19 @@ export function Diff(
   if (!loaded && (file.before?.length ?? 0) + (file.after?.length ?? 0) > 80000)
     return (
       <div className="empty">
-        Changes are too large to display<button onClick={() => setLoaded(true)}>Load Diff</button>
+        Changes are too large to display<Button onClick={() => setLoaded(true)}>Load Diff</Button>
       </div>
     )
   return <Patch {...props} />
 }
-function Patch({ file, caption, split, setSplit, preview, setPreview }: Parameters<typeof Diff>[0]) {
+function Patch({
+  file,
+  caption,
+  split,
+  setSplit,
+  preview,
+  setPreview,
+}: Parameters<typeof Diff>[0]) {
   const [wrap, setWrap] = useState<boolean>(),
     [whole, setWhole] = useState(false),
     [ignore, setIgnore] = useState(false),
@@ -271,7 +285,9 @@ function Patch({ file, caption, split, setSplit, preview, setPreview }: Paramete
             label="Split"
             active={columns}
             disabled={preview && !wide}
-            click={() => (wide ? (preview ? setPreviewSplit(true) : setSplit(true)) : setPreview(true))}
+            click={() =>
+              wide ? (preview ? setPreviewSplit(true) : setSplit(true)) : setPreview(true)
+            }
           />
           <Action
             icon="expand"
@@ -283,7 +299,12 @@ function Patch({ file, caption, split, setSplit, preview, setPreview }: Paramete
       <div className="diff-info">
         <span className="added">+{added}</span>
         <span className="removed">−{removed}</span>
-        <Action icon="up" label="Previous change" disabled={!active} click={() => jump(active - 1)} />
+        <Action
+          icon="up"
+          label="Previous change"
+          disabled={!active}
+          click={() => jump(active - 1)}
+        />
         <span>
           {hunks.length ? active + 1 : 0} / {hunks.length}
         </span>
@@ -293,7 +314,7 @@ function Patch({ file, caption, split, setSplit, preview, setPreview }: Paramete
           disabled={active + 1 >= hunks.length}
           click={() => jump(active + 1)}
         />
-        <select
+        <NativeSelect
           title="Context lines"
           aria-label="Context lines"
           value={context}
@@ -307,31 +328,31 @@ function Patch({ file, caption, split, setSplit, preview, setPreview }: Paramete
               ±{n}
             </option>
           ))}
-        </select>
-        <button
+        </NativeSelect>
+        <Toggle
           title="Ignore whitespace"
-          aria-pressed={ignore}
-          onClick={() => {
+          pressed={ignore}
+          onPressedChange={() => {
             setIndex(0)
             setIgnore(!ignore)
           }}
         >
           Ignore whitespace
-        </button>
-        <button
+        </Toggle>
+        <Toggle
           title="Show whitespace"
           aria-label="Show whitespace"
-          aria-pressed={spaces}
-          onClick={() => setSpaces(!spaces)}
+          pressed={spaces}
+          onPressedChange={setSpaces}
         >
           ¶
-        </button>
-        <button aria-pressed={whole} onClick={() => setWhole(!whole)}>
+        </Toggle>
+        <Toggle pressed={whole} onPressedChange={setWhole}>
           Whole file
-        </button>
-        <button aria-pressed={wrapping} onClick={() => setWrap(!wrapping)}>
+        </Toggle>
+        <Toggle pressed={wrapping} onPressedChange={setWrap}>
           Wrap
-        </button>
+        </Toggle>
       </div>
       {find && <Filter placeholder="Find in diff" value={query} update={setQuery} />}
       <div
@@ -351,14 +372,16 @@ function Patch({ file, caption, split, setSplit, preview, setPreview }: Paramete
               (n) => n.offsetTop <= el.scrollTop + 2,
             ).length - 1
           setIndex(
-            el.scrollTop + el.clientHeight >= el.scrollHeight - 1 ? hunks.length - 1 : Math.max(0, pos),
+            el.scrollTop + el.clientHeight >= el.scrollHeight - 1
+              ? hunks.length - 1
+              : Math.max(0, pos),
           )
         }}
       >
         {!hunks.length && (
           <div className="empty">
             {ignore && file.before !== file.after ? (
-              <button onClick={() => setIgnore(false)}>Whitespace only · Show exact diff</button>
+              <Button onClick={() => setIgnore(false)}>Whitespace only · Show exact diff</Button>
             ) : rows.length ? (
               'No changes'
             ) : (

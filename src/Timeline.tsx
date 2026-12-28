@@ -1,4 +1,8 @@
-import { createContext, useState, useLayoutEffect, useRef } from 'react'
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
+import { createContext, useState, useRef } from 'react'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Dialog, DialogClose, DialogContent, DialogTitle } from '@/components/ui/dialog'
 import { saveFile } from './saveFile'
 import { useQuery } from '@tanstack/react-query'
 import { timelineQuery } from './data/queries'
@@ -21,9 +25,9 @@ const badges: Record<string, [string, string]> = {
 export function Status({ status }: { status: string }) {
   const [symbol, label] = badges[status] ?? [status, status]
   return (
-    <span className={'status status-' + label} role="img" aria-label={label} title={label}>
+    <Badge className={'status status-' + label} role="img" aria-label={label} title={label}>
       {symbol}
-    </span>
+    </Badge>
   )
 }
 
@@ -35,13 +39,20 @@ export function FileTools({
   state,
   update,
 }: Pick<Props, 'target' | 'state' | 'update'> & { children: React.ReactNode }) {
-  const [request, setRequest] = useState<{ file: Change; blame: boolean; start: number }>()
+  const [request, setRequest] = useState<{
+    file: Change
+    blame: boolean
+    start: number
+    opener: HTMLElement | null
+  }>()
   const inspect: Inspect = (file, blame) => {
     const start =
       state.view === 'Local Changes' || state.compareLocal ? target.head : state.selected[0]
+    const active = document.activeElement
     setRequest({
       file,
       blame,
+      opener: active instanceof HTMLElement ? active : null,
       start:
         file.status === 'D' && state.view === 'All Commits'
           ? state.compareLocal
@@ -85,27 +96,38 @@ type HistoryProps = {
   close: () => void
   reveal: (index: number) => void
 }
-function HistoryWindow(props: HistoryProps) {
-  const ref = useRef<HTMLDialogElement>(null)
-  useLayoutEffect(() => {
-    const dialog = ref.current!
-    dialog.showModal()
-    return () => dialog.close()
-  }, [])
+function HistoryWindow({ opener, ...props }: HistoryProps & { opener: HTMLElement | null }) {
   return (
-    <dialog
-      ref={ref}
-      aria-label="File history"
-      className="history-window"
-      onCancel={(e) => {
-        e.preventDefault()
-        props.close()
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open) props.close()
       }}
     >
-      <MenuProvider>
-        <Timeline {...props} />
-      </MenuProvider>
-    </dialog>
+      <DialogContent
+        aria-describedby={undefined}
+        className="history-window"
+        overlayClassName="overlay history-overlay"
+        onInteractOutside={(event) => event.preventDefault()}
+        onEscapeKeyDown={(event) => {
+          if (
+            event.target instanceof Element &&
+            event.target.closest('[role="menu"], .diff input')
+          ) {
+            event.preventDefault()
+          }
+        }}
+        onCloseAutoFocus={(event) => {
+          event.preventDefault()
+          if (opener?.isConnected && document.activeElement === document.body) opener.focus()
+        }}
+      >
+        <DialogTitle className="sr-only">File history</DialogTitle>
+        <MenuProvider>
+          <Timeline {...props} />
+        </MenuProvider>
+      </DialogContent>
+    </Dialog>
   )
 }
 function Timeline(props: HistoryProps) {
@@ -113,7 +135,9 @@ function Timeline(props: HistoryProps) {
   if (!result.data)
     return (
       <>
-        <button onClick={props.close}>Close</button>
+        <DialogClose asChild>
+          <Button>Close</Button>
+        </DialogClose>
         <ReadState result={result} label="file history" />
       </>
     )
@@ -124,14 +148,7 @@ function Timeline(props: HistoryProps) {
     </>
   )
 }
-function Revisions({
-  target,
-  file,
-  blame,
-  close,
-  reveal,
-  entries,
-}: HistoryProps & { entries: Entry[] }) {
+function Revisions({ target, file, blame, reveal, entries }: HistoryProps & { entries: Entry[] }) {
   const [mode, setMode] = useState(blame ? 'Blame' : 'History')
   const [position, setPosition] = useState(
     blame && entries.length > 1 && entries[0].file.status === 'D' ? 1 : 0,
@@ -190,17 +207,30 @@ function Revisions({
           disabled={!trail.length}
           click={back}
         />
-        {['History', 'Blame', 'File'].map((m) => (
-          <button key={m} aria-pressed={mode === m} onClick={() => setMode(m)}>
-            {m}
-          </button>
-        ))}
+        <ToggleGroup
+          type="single"
+          aria-label="Revision view"
+          value={mode}
+          onValueChange={(value) => {
+            if (value) setMode(value)
+          }}
+        >
+          {['History', 'Blame', 'File'].map((m) => (
+            <ToggleGroupItem key={m} value={m}>
+              {m}
+            </ToggleGroupItem>
+          ))}
+        </ToggleGroup>
         <FileIcon path={file.path} />
         <strong className="truncate">{file.path}</strong>
         <div className="actions">
           <Icon name="branch" />
           {target.branch}
-          <Action icon="close" label="Close history" click={close} />
+          <DialogClose asChild>
+            <Button title="Close history" aria-label="Close history">
+              <Icon name="close" />
+            </Button>
+          </DialogClose>
         </div>
       </div>
       {selected && commit ? (
@@ -219,9 +249,9 @@ function Revisions({
           </div>
           <div className="time-labels">
             <span>{target.revision(entries.at(-1)!.index).date.slice(0, 10)}</span>
-            <button onClick={() => reveal(selected.index)}>
+            <Button onClick={() => reveal(selected.index)}>
               Reveal in Forkette · {commit.id.slice(0, 7)} ↗
-            </button>
+            </Button>
             <span>{target.revision(entries[0].index).date.slice(0, 10)}</span>
           </div>
           <div className="history-body">
@@ -283,7 +313,7 @@ function Revisions({
                 {selected.file.after === undefined ? (
                   <div className="empty">
                     Deleted in this revision{' '}
-                    <button onClick={() => pick(position + 1)}>View parent version</button>
+                    <Button onClick={() => pick(position + 1)}>View parent version</Button>
                   </div>
                 ) : (
                   lines(selected.file.after).map((text, i) => {

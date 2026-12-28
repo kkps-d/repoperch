@@ -1,3 +1,5 @@
+import { Toaster } from '@/components/ui/sonner'
+import { TooltipProvider } from '@/components/ui/tooltip'
 import { createRoot } from 'react-dom/client'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { createRootRoute, createRoute, createRouter, RouterProvider } from '@tanstack/react-router'
@@ -32,9 +34,12 @@ export function mount(provider: Provider) {
   const router = createRouter({ routeTree: root.addChildren([workspace]) })
   createRoot(document.getElementById('root')!).render(
     <QueryClientProvider client={client}>
-      <MenuProvider>
-        <RouterProvider router={router} />
-      </MenuProvider>
+      <TooltipProvider delayDuration={450}>
+        <MenuProvider>
+          <RouterProvider router={router} />
+        </MenuProvider>
+        <Toaster />
+      </TooltipProvider>
     </QueryClientProvider>,
   )
 }

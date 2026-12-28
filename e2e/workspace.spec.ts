@@ -114,7 +114,7 @@ test('linked worktrees have separate state and file history opens from local cha
   await page.getByRole('menuitem', { name: 'History…', exact: true }).click()
   const history = page.getByRole('dialog', { name: 'File history' })
   await expect(history).toContainText('src/options.ts')
-  await history.getByRole('button', { name: 'Blame', exact: true }).click()
+  await history.getByRole('radio', { name: 'Blame', exact: true }).click()
   await expect(history).toContainText('interface Options')
   await page.keyboard.press('Escape')
   await page.getByRole('button', { name: 'atlas-docs', exact: true }).click()
@@ -151,9 +151,7 @@ test('failed inspector reads can be retried without leaving the selected commit'
   await expect(page.locator('.inspector')).toContainText('changed files')
 })
 
-test('simulated staging updates the working files without switching targets', async ({
-  page,
-}) => {
+test('simulated staging updates the working files without switching targets', async ({ page }) => {
   await page.goto('/')
   const paths = page.locator('main .file-row').filter({ hasText: 'options.ts' })
   await expect(paths).toHaveCount(2)
@@ -181,10 +179,84 @@ test('renders no matches and recovers from an unavailable search', async ({ page
     }
   `,
   )
-  await page.getByRole('button', { name: 'Search', exact: true }).click()
+  await page.getByRole('tab', { name: 'Search', exact: true }).click()
   await page.getByRole('textbox', { name: 'Search commits' }).fill('unknown')
   await expect(page.getByRole('alert')).toContainText('search results')
   await expect(page.getByText('No matches')).toHaveCount(0)
   await page.getByRole('button', { name: 'Retry' }).click()
   await expect(page.getByText('No matches')).toBeVisible()
+})
+
+test('Quick Launch filters, selects with Enter and restores focus on dismissal', async ({
+  page,
+}) => {
+  await page.goto('/')
+  const open = page.getByRole('button', { name: 'Open', exact: true })
+  await open.click()
+  const search = page.getByRole('combobox', { name: 'Search repositories and commands' })
+  await expect(search).toBeFocused()
+  await search.fill('nonexistent')
+  await expect(page.getByText('No repositories or commands found')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(open).toBeFocused()
+  await page.keyboard.press('Control+k')
+  await search.fill('atlas')
+  await page.keyboard.press('ArrowDown')
+  await page.keyboard.press('Enter')
+  await expect(page).toHaveURL(/host=studio&repo=atlas/)
+})
+
+test('file menu, whitespace toggle and preview have independent keyboard state', async ({
+  page,
+}) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: 'File view options' }).click()
+  await page.getByRole('menuitemcheckbox', { name: 'Hide Untracked Files' }).click()
+  await expect(page.locator('.file-row').filter({ hasText: 'notes.txt' })).toHaveCount(0)
+  const toggle = page.getByRole('button', { name: 'Show whitespace' })
+  await toggle.click()
+  await expect(toggle).toHaveAttribute('aria-pressed', 'true')
+  const chosen = page.locator('.file-row.chosen')
+  await chosen.press('Space')
+  const preview = page.getByRole('dialog', { name: 'File preview' })
+  await expect(preview).toBeVisible()
+  await preview.locator('.code').press('/')
+  const find = preview.getByRole('textbox')
+  await expect(find).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(find).toHaveCount(0)
+  await expect(preview).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(preview).toHaveCount(0)
+  await expect(chosen).toBeFocused()
+})
+
+test('Escape dismisses a revision menu before its history dialog', async ({ page }) => {
+  await page.goto('/')
+  const row = page.locator('.file-row.chosen')
+  await row.click({ button: 'right' })
+  await page.getByRole('menuitem', { name: 'History…', exact: true }).click()
+  const dialog = page.getByRole('dialog', { name: 'File history' })
+  await dialog.locator('.revisions-feed button').first().click({ button: 'right' })
+  await expect(page.getByRole('menu')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('menu')).toHaveCount(0)
+  await expect(dialog).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(dialog).toHaveCount(0)
+  await expect(row).toBeFocused()
+})
+
+test('mobile navigator and inspector tabs work with a keyboard', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 800 })
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Navigator' }).click()
+  const sheet = page.getByRole('dialog', { name: 'Navigator' })
+  await expect(sheet).toBeVisible()
+  await sheet.getByRole('tab', { name: 'Refs' }).press('ArrowRight')
+  await expect(sheet.getByRole('tab', { name: 'Search' })).toHaveAttribute('aria-selected', 'true')
+  await sheet.getByRole('button', { name: 'All Commits' }).click()
+  await expect(sheet).toHaveCount(0)
+  await page.getByRole('tab', { name: 'Commit', exact: true }).press('ArrowRight')
+  await expect(page.getByRole('tab', { name: 'Changes' })).toHaveAttribute('aria-selected', 'true')
 })

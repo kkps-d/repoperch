@@ -1,6 +1,27 @@
 import type { Target } from '@forkette/contracts'
 import { useMenu, copy } from './Menu'
-import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react'
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type KeyboardEvent as ReactKeyboardEvent,
+} from 'react'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Dialog, DialogClose, DialogContent, DialogTitle } from '@/components/ui/dialog'
+import {
+  Command,
+  CommandEmpty,
+  CommandGroup,
+  CommandInput,
+  CommandItem,
+  CommandList,
+} from '@/components/ui/command'
+import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet'
+import { toast } from 'sonner'
+import { NativeSelect } from '@/components/ui/native-select'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Action, Divider, Filter, Icon } from './controls'
 import { Graph } from './Graph'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
@@ -12,29 +33,15 @@ import { FileTools } from './Timeline'
 import { Inspector, Review } from './Review'
 import './style.css'
 
+const panelControls = 'input, button:not(.header button):not(:disabled)'
+
 function dialogKey(event: ReactKeyboardEvent<HTMLElement>) {
-  const dialog = event.currentTarget
-  const controls = [...dialog.querySelectorAll<HTMLElement>('input, button:not(:disabled)')]
-  const current = controls.indexOf(document.activeElement as HTMLElement)
-  if (event.key === 'Tab') {
-    event.preventDefault()
-    const offset = event.shiftKey ? -1 : 1
-    controls[(current + controls.length + offset) % controls.length]?.focus()
-    return
-  }
-  const choices = controls.filter((control) => !control.closest('.header'))
-  const index = choices.indexOf(controls[current])
+  const choices = [...event.currentTarget.querySelectorAll<HTMLElement>(panelControls)]
   if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
     event.preventDefault()
+    const index = choices.indexOf(document.activeElement as HTMLElement)
     const direction = event.key === 'ArrowDown' ? 1 : -1
     choices[(index + direction + choices.length) % choices.length]?.focus()
-  }
-  if (
-    event.key === 'Enter' &&
-    event.target instanceof HTMLInputElement &&
-    !event.nativeEvent.isComposing
-  ) {
-    choices.find((control) => control.tagName === 'BUTTON')?.click()
   }
 }
 
@@ -122,7 +129,6 @@ function Workspace({
     'feature',
     'fix',
   ])
-  const [notice, setNotice] = useState('')
   const menu = useMenu()
   const tabBar = useRef<HTMLDivElement>(null)
   const state = pages[active]
@@ -146,14 +152,10 @@ function Workspace({
       window.removeEventListener('pagehide', persist)
     }
   }, [tabs, active, pages, width, height, split, hidden])
-  useEffect(() => {
-    if (!panel) return
-    const opener = document.activeElement
-    const popup = document.querySelector<HTMLElement>('.popup')
-    popup?.querySelector<HTMLElement>('input, button:not(.header button):not(:disabled)')?.focus()
-    return () => {
-      if (opener instanceof HTMLElement && opener.isConnected) opener.focus()
-    }
+  const panelContent = useRef<HTMLDivElement>(null)
+  const panelOpener = useRef<HTMLElement | null>(null)
+  useLayoutEffect(() => {
+    if (panel) panelContent.current?.querySelector<HTMLElement>(panelControls)?.focus()
   }, [panel])
   const narrow = size.width < 1000
   const body = size.height - 76
@@ -235,18 +237,17 @@ function Workspace({
   }
   async function refresh() {
     setPanel('')
-    if (disconnected) setNotice(target.host + ' is offline')
+    if (disconnected) toast.warning(target.host + ' is offline')
     else {
       if (live) demo?.advance()
       try {
         await client.invalidateQueries({ queryKey: targetKey(target) }, { throwOnError: true })
         if (live) setObserved(new Date().toLocaleTimeString())
-        setNotice('Refreshed · ' + label)
+        toast.success('Refreshed · ' + label)
       } catch {
-        setNotice('Refresh failed · ' + label)
+        toast.error('Refresh failed · ' + label)
       }
     }
-    window.setTimeout(() => setNotice(''), 1800)
   }
   function reveal(ref: Ref) {
     if (ref.group === 'Stashes') {
@@ -288,10 +289,14 @@ function Workspace({
   }, [active, tabs])
   useEffect(() => {
     const keys = (event: KeyboardEvent) => {
-      if (document.querySelector('dialog[open]')) return
-      if (event.key === 'Escape') {
-        if (panel && tabs.length) setPanel('')
-        else if (preview) setPreview(false)
+      if (
+        event.defaultPrevented ||
+        document.querySelector('[data-slot="sheet-content"]') ||
+        document.querySelector('[data-slot="dialog-content"]:not(.popup)[data-state="open"]')
+      )
+        return
+      if (event.key === 'Escape' && !panel) {
+        if (preview) setPreview(false)
         else if (drawer) setDrawer(false)
         else if (state.expanded) update({ expanded: false })
       }
@@ -310,6 +315,9 @@ function Workspace({
     ...(target.bare ? [] : [{ name: 'Local Changes', run: () => view('Local Changes') }]),
     { name: 'Reset layout', run: reset },
   ]
+  const matchingCommands = commands.filter((command) =>
+    command.name.toLowerCase().includes(query.toLowerCase()),
+  )
   const results = targets
     .map((item, index) => ({ ...item, index }))
     .filter((item) =>
@@ -395,39 +403,42 @@ function Workspace({
   const nav = (
     <aside className={narrow ? 'drawer' : ''} style={{ width: narrow ? 264 : navWidth }}>
       <div className="routes">
-        <button
+        <Button
           disabled={target.bare}
           title={target.bare ? 'Bare repository' : ''}
           className={state.view === 'Local Changes' ? 'chosen' : ''}
           onClick={() => view('Local Changes')}
         >
           <Icon name="changes" />
-          Local Changes{dirty > 0 && <b className="count">{dirty}</b>}
-        </button>
-        <button
+          Local Changes{dirty > 0 && <Badge className="count">{dirty}</Badge>}
+        </Button>
+        <Button
           className={state.view === 'All Commits' ? 'chosen' : ''}
           onClick={() => view('All Commits')}
         >
           <Icon name="history" />
           All Commits
-        </button>
+        </Button>
         {target.operation && (
-          <button onClick={() => view('Local Changes')}>{target.operation}</button>
+          <Button onClick={() => view('Local Changes')}>{target.operation}</Button>
         )}
       </div>
-      <div className="tabs">
-        {['Refs', 'Search'].map((name) => (
-          <button
-            key={name}
-            className={(name === 'Refs') === (state.mode === 'Refs') ? 'active' : ''}
-            onClick={() => update({ mode: name === 'Refs' ? 'Refs' : 'Message' })}
-          >
-            {name}
-          </button>
-        ))}
-      </div>
-      {state.mode === 'Refs' ? (
-        <>
+      <Tabs
+        value={state.mode === 'Refs' ? 'Refs' : 'Search'}
+        onValueChange={(name) => update({ mode: name === 'Refs' ? 'Refs' : 'Message' })}
+      >
+        <TabsList className="tabs" aria-label="Repository navigator">
+          {['Refs', 'Search'].map((name) => (
+            <TabsTrigger
+              key={name}
+              value={name}
+              className={(name === 'Refs') === (state.mode === 'Refs') ? 'active' : ''}
+            >
+              {name}
+            </TabsTrigger>
+          ))}
+        </TabsList>
+        <TabsContent value="Refs" className="nav-tab-content" tabIndex={-1}>
           <Filter
             value={state.filter}
             update={(filter) => update({ filter })}
@@ -480,22 +491,22 @@ function Workspace({
               )
             })}
           </div>
-        </>
-      ) : (
-        <>
+        </TabsContent>
+        <TabsContent value="Search" className="nav-tab-content" tabIndex={-1}>
           <Filter
             value={state.search}
             update={(search) => update({ search })}
             placeholder="Search commits"
           />
-          <select
+          <NativeSelect
+            aria-label="Search by"
             value={state.mode}
             onChange={(event) => update({ mode: searchModes[event.target.selectedIndex] })}
           >
             {searchModes.map((name) => (
               <option key={name}>{name}</option>
             ))}
-          </select>
+          </NativeSelect>
           <div className="scroll">
             {search && matches.length > 0 && (
               <p className="result-count">{matches.length.toLocaleString()} matches</p>
@@ -528,7 +539,7 @@ function Workspace({
               </button>
             ))}
             {limit < matches.length && (
-              <button onClick={() => setLimit(limit + 100)}>Show more</button>
+              <Button onClick={() => setLimit(limit + 100)}>Show more</Button>
             )}
             {(searchResult.isLoading || searchResult.isError) && (
               <ReadState result={searchResult} label="search results" />
@@ -537,19 +548,19 @@ function Workspace({
               <p className="empty">No matches</p>
             )}
           </div>
-        </>
-      )}
+        </TabsContent>
+      </Tabs>
       <footer>
         <span className={disconnected ? 'dot offline' : 'dot'} />
         {disconnected ? 'Offline' : 'Connected'}
         {live ? (
-          <button
+          <Button
             aria-live="polite"
             title="Pause simulated updates"
             onClick={() => setSimulate(false)}
           >
             Live demo · {observed || 'Waiting'}
-          </button>
+          </Button>
         ) : (
           <span>{target.host}</span>
         )}
@@ -576,7 +587,7 @@ function Workspace({
               Find
             </Action>
           </div>
-          <button className="context" onClick={() => show('Repository')} title={target.path}>
+          <Button className="context" onClick={() => show('Repository')} title={target.path}>
             <Icon name="host" />
             {target.host}
             <span>/</span>
@@ -584,7 +595,7 @@ function Workspace({
             <Icon name="branch" />
             {target.branch}
             <Icon name="down" />
-          </button>
+          </Button>
           <div className="tools">
             <Action icon="view" label="View" click={() => show('View')}>
               View
@@ -657,32 +668,38 @@ function Workspace({
           </div>
           <Action icon="plus" label="Open repository" click={() => show('Open')} />
           {narrow && (
-            <button
+            <Button
               onClick={() => view(state.view === 'All Commits' ? 'Local Changes' : 'All Commits')}
               disabled={target.bare}
             >
               {state.view === 'All Commits' ? 'Local Changes' : 'All Commits'}
-            </button>
+            </Button>
           )}
         </div>
       </header>
       <div className="body">
-        {drawer && narrow && <div className="shade" onClick={() => setDrawer(false)} />}
-        {narrow
-          ? drawer && nav
-          : !hidden && (
-              <>
-                {nav}
-                <Divider
-                  axis="x"
-                  size={navWidth}
-                  min={200}
-                  max={Math.min(400, size.width - 720)}
-                  update={setWidth}
-                  reset={() => setWidth(264)}
-                />
-              </>
-            )}
+        {narrow ? (
+          <Sheet open={drawer} onOpenChange={setDrawer}>
+            <SheetContent aria-describedby={undefined}>
+              <SheetTitle className="sr-only">Navigator</SheetTitle>
+              {nav}
+            </SheetContent>
+          </Sheet>
+        ) : (
+          !hidden && (
+            <>
+              {nav}
+              <Divider
+                axis="x"
+                size={navWidth}
+                min={200}
+                max={Math.min(400, size.width - 720)}
+                update={setWidth}
+                reset={() => setWidth(264)}
+              />
+            </>
+          )
+        )}
         <main>
           <FileTools key={active} target={target} state={state} update={update}>
             {disconnected && (
@@ -767,49 +784,130 @@ function Workspace({
           </FileTools>
         </main>
       </div>
-      {notice && (
-        <div className="notice" role="status">
-          {notice}
-        </div>
-      )}
-      {panel && (
-        <div
-          className="overlay"
-          onMouseDown={(event) => {
-            if (event.target === event.currentTarget && tabs.length) setPanel('')
+      <Dialog
+        open={!!panel}
+        onOpenChange={(open) => {
+          if (!open && tabs.length) setPanel('')
+        }}
+      >
+        <DialogContent
+          ref={panelContent}
+          aria-describedby={undefined}
+          className={'popup ' + panel}
+          onKeyDown={panel === 'Open' ? undefined : dialogKey}
+          onOpenAutoFocus={(event) => {
+            const opener = document.activeElement
+            if (opener instanceof HTMLElement && !panelContent.current?.contains(opener)) {
+              panelOpener.current = opener
+            }
+            const first = panelContent.current?.querySelector<HTMLElement>(panelControls)
+            if (first) {
+              event.preventDefault()
+              first.focus()
+            }
+          }}
+          onCloseAutoFocus={(event) => {
+            event.preventDefault()
+            const opener = panelOpener.current
+            panelOpener.current = null
+            if (opener?.isConnected && document.activeElement === document.body) opener.focus()
+          }}
+          onEscapeKeyDown={(event) => {
+            if (!tabs.length) event.preventDefault()
+          }}
+          onInteractOutside={(event) => {
+            if (!tabs.length) event.preventDefault()
           }}
         >
-          <section
-            role="dialog"
-            aria-modal="true"
-            aria-label={panel}
-            className={'popup ' + panel}
-            onKeyDown={dialogKey}
-          >
-            <div className="header">
+          <div className="header">
+            <DialogTitle asChild>
               <strong>{panel === 'Open' ? 'Quick Launch' : panel}</strong>
-              {tabs.length > 0 && <Action icon="close" label="Close" click={() => setPanel('')} />}
-            </div>
-            {panel === 'Open' && (
-              <>
-                <input
-                  value={query}
-                  placeholder="Search repositories and commands"
-                  onChange={(event) => setQuery(event.target.value)}
-                />
-                <p>Recent repositories</p>
-                {results.map((item) => (
-                  <button key={item.index} onClick={() => open(item.index)}>
-                    <Icon name="host" />
-                    {item.host} / {item.name}
-                    <span>{item.path}</span>
-                  </button>
-                ))}
-                <p>Commands</p>
-                {commands
-                  .filter((command) => command.name.toLowerCase().includes(query.toLowerCase()))
-                  .map((command) => (
-                    <button
+            </DialogTitle>
+            {tabs.length > 0 && (
+              <DialogClose asChild>
+                <Button title="Close" aria-label="Close">
+                  <Icon name="close" />
+                </Button>
+              </DialogClose>
+            )}
+          </div>
+          {panel === 'Open' && (
+            <Command label="Search repositories and commands" loop shouldFilter={false}>
+              <CommandInput
+                value={query}
+                placeholder="Search repositories and commands"
+                onValueChange={setQuery}
+              />
+              <CommandList>
+                <CommandEmpty>No repositories or commands found</CommandEmpty>
+                {results.length > 0 && (
+                  <CommandGroup heading="Recent repositories">
+                    {results.map((item) => (
+                      <CommandItem
+                        key={item.index}
+                        value={'checkout-' + item.index}
+                        onSelect={() => open(item.index)}
+                      >
+                        <Icon name="host" />
+                        {item.host} / {item.name}
+                        <span>{item.path}</span>
+                      </CommandItem>
+                    ))}
+                  </CommandGroup>
+                )}
+                {matchingCommands.length > 0 && (
+                  <CommandGroup heading="Commands">
+                    {matchingCommands.map((command) => (
+                      <CommandItem
+                        key={command.name}
+                        value={command.name}
+                        onSelect={() => {
+                          setPanel('')
+                          command.run()
+                        }}
+                      >
+                        {command.name}
+                      </CommandItem>
+                    ))}
+                  </CommandGroup>
+                )}
+              </CommandList>
+            </Command>
+          )}
+          {panel === 'Repository' && (
+            <>
+              <p>
+                {label} · {target.branch}
+              </p>
+              <p>{target.path}</p>
+              <Button onClick={() => navigator.clipboard.writeText(target.path)}>
+                Copy host path
+              </Button>
+            </>
+          )}
+          {panel === 'Hosts' &&
+            [...new Set(targets.map((t) => t.host))].map((host) => (
+              <div key={host}>
+                <p>
+                  {host} · {offline && host === demo?.host ? 'Offline' : 'Connected'}
+                </p>
+                {targets.map(
+                  (item, index) =>
+                    item.host === host && (
+                      <Button key={index} onClick={() => open(index)}>
+                        {item.name}
+                        <span>{item.path}</span>
+                      </Button>
+                    ),
+                )}
+              </div>
+            ))}
+          {(panel === 'View' || panel === 'More') && (
+            <>
+              {panel === 'More' && (
+                <>
+                  {commands.map((command) => (
+                    <Button
                       key={command.name}
                       onClick={() => {
                         setPanel('')
@@ -817,133 +915,87 @@ function Workspace({
                       }}
                     >
                       {command.name}
-                    </button>
+                    </Button>
                   ))}
-              </>
-            )}
-            {panel === 'Repository' && (
-              <>
-                <p>
-                  {label} · {target.branch}
-                </p>
-                <p>{target.path}</p>
-                <button onClick={() => navigator.clipboard.writeText(target.path)}>
-                  Copy host path
-                </button>
-              </>
-            )}
-            {panel === 'Hosts' &&
-              [...new Set(targets.map((t) => t.host))].map((host) => (
-                <div key={host}>
-                  <p>
-                    {host} · {offline && host === demo?.host ? 'Offline' : 'Connected'}
-                  </p>
-                  {targets.map(
-                    (item, index) =>
-                      item.host === host && (
-                        <button key={index} onClick={() => open(index)}>
-                          {item.name}
-                          <span>{item.path}</span>
-                        </button>
-                      ),
-                  )}
-                </div>
-              ))}
-            {(panel === 'View' || panel === 'More') && (
-              <>
-                {panel === 'More' && (
-                  <>
-                    {commands.map((command) => (
-                      <button
-                        key={command.name}
-                        onClick={() => {
-                          setPanel('')
-                          command.run()
-                        }}
-                      >
-                        {command.name}
-                      </button>
-                    ))}
-                    <button onClick={() => show('Hosts')}>Hosts</button>
-                  </>
-                )}
-                <button
-                  onClick={() => {
-                    setHidden(!hidden)
-                    setPanel('')
-                  }}
-                >
-                  {hidden ? 'Show' : 'Hide'} navigator
-                </button>
-                <button
-                  onClick={() => {
-                    setSplit(!split)
-                    setPanel('')
-                  }}
-                >
-                  {split ? 'Unified' : 'Split'} diff
-                </button>
-                <button onClick={reset}>Reset layout</button>
-                {demo && <button onClick={() => show('Scenarios')}>Mock scenarios</button>}
-              </>
-            )}
-            {demo && panel === 'Scenarios' && (
-              <>
-                <button
-                  onClick={() => {
-                    if (!simulate) {
-                      demo.reset()
-                      observe()
-                      openChanges(demo.target)
-                    }
-                    setSimulate(!simulate)
-                    setPanel('')
-                  }}
-                >
-                  {simulate ? 'Pause simulated updates' : 'Simulate live agent edits'}
-                </button>
-                {demo.actions.map((action) => (
-                  <button
-                    key={action.name}
-                    onClick={() => {
-                      setSimulate(false)
-                      action.run()
-                      void client.invalidateQueries({
-                        queryKey: workingQuery(targets[demo.target]).queryKey,
-                      })
-                      openChanges(demo.target)
-                    }}
-                  >
-                    {action.name}
-                  </button>
-                ))}
-                <button
-                  onClick={() => {
-                    setOffline(!offline)
-                    setPanel('')
-                  }}
-                >
-                  {offline ? 'Reconnect' : 'Disconnect'} {demo.host}
-                </button>
-                <button
+                  <Button onClick={() => show('Hosts')}>Hosts</Button>
+                </>
+              )}
+              <Button
+                onClick={() => {
+                  setHidden(!hidden)
+                  setPanel('')
+                }}
+              >
+                {hidden ? 'Show' : 'Hide'} navigator
+              </Button>
+              <Button
+                onClick={() => {
+                  setSplit(!split)
+                  setPanel('')
+                }}
+              >
+                {split ? 'Unified' : 'Split'} diff
+              </Button>
+              <Button onClick={reset}>Reset layout</Button>
+              {demo && <Button onClick={() => show('Scenarios')}>Mock scenarios</Button>}
+            </>
+          )}
+          {demo && panel === 'Scenarios' && (
+            <>
+              <Button
+                onClick={() => {
+                  if (!simulate) {
+                    demo.reset()
+                    observe()
+                    openChanges(demo.target)
+                  }
+                  setSimulate(!simulate)
+                  setPanel('')
+                }}
+              >
+                {simulate ? 'Pause simulated updates' : 'Simulate live agent edits'}
+              </Button>
+              {demo.actions.map((action) => (
+                <Button
+                  key={action.name}
                   onClick={() => {
                     setSimulate(false)
-                    demo.reset()
-                    setOffline(false)
-                    setPages(targets.map(page))
+                    action.run()
                     void client.invalidateQueries({
                       queryKey: workingQuery(targets[demo.target]).queryKey,
                     })
-                    reset()
+                    openChanges(demo.target)
                   }}
                 >
-                  Reset scenarios
-                </button>
-              </>
-            )}
-          </section>
-        </div>
-      )}
+                  {action.name}
+                </Button>
+              ))}
+              <Button
+                onClick={() => {
+                  setOffline(!offline)
+                  setPanel('')
+                }}
+              >
+                {offline ? 'Reconnect' : 'Disconnect'} {demo.host}
+              </Button>
+              <Button
+                onClick={() => {
+                  setSimulate(false)
+                  demo.reset()
+                  setOffline(false)
+                  setPages(targets.map(page))
+                  void client.invalidateQueries({
+                    queryKey: workingQuery(targets[demo.target]).queryKey,
+                  })
+                  reset()
+                }}
+              >
+                Reset scenarios
+              </Button>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
     </>
   )
 }

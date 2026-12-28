@@ -1,3 +1,16 @@
+import { Button } from '@/components/ui/button'
+import { Badge } from '@/components/ui/badge'
+import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs'
+import { NativeSelect } from '@/components/ui/native-select'
+import {
+  DropdownMenu,
+  DropdownMenuCheckboxItem,
+  DropdownMenuContent,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
 import { useVirtualizer } from '@tanstack/react-virtual'
 import { useQuery } from '@tanstack/react-query'
 import { inspectionQuery } from './data/queries'
@@ -304,33 +317,34 @@ function Files({
                 }}
               />
             )}
-            <button
-              title="File view options"
-              aria-label="File view options"
-              aria-haspopup="menu"
-              onClick={(e) =>
-                menu(e, [
-                  ...(['Tree', 'List', 'Combined List'] as const).map(
-                    (value) =>
-                      [
-                        (mode === value ? '✓ ' : '') + 'View as ' + value,
-                        () => switchMode(value),
-                      ] as [string, () => void],
-                  ),
-                  ...(review
-                    ? [
-                        null,
-                        [(hide ? '✓ ' : '') + 'Hide Untracked Files', () => setHide(!hide)] as [
-                          string,
-                          () => void,
-                        ],
-                      ]
-                    : []),
-                ])
-              }
-            >
-              <Icon name={mode === 'Tree' ? 'tree' : 'list'} />
-            </button>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button aria-label="File view options" title="File view options">
+                  <Icon name={mode === 'Tree' ? 'tree' : 'list'} />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuRadioGroup value={mode}>
+                  {(['Tree', 'List', 'Combined List'] as const).map((value) => (
+                    <DropdownMenuRadioItem
+                      key={value}
+                      value={value}
+                      onSelect={() => switchMode(value)}
+                    >
+                      View as {value}
+                    </DropdownMenuRadioItem>
+                  ))}
+                </DropdownMenuRadioGroup>
+                {review && (
+                  <>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuCheckboxItem checked={hide} onCheckedChange={setHide}>
+                      Hide Untracked Files
+                    </DropdownMenuCheckboxItem>
+                  </>
+                )}
+              </DropdownMenuContent>
+            </DropdownMenu>
             {hide && (
               <Action
                 icon="filter"
@@ -358,10 +372,10 @@ function Files({
                 >
                   <Icon name={expanded ? 'down' : 'right'} />
                   {name}
-                  <span className="count">
+                  <Badge className="count">
                     {visible.length}
                     {filter || hide ? '/' + sections[name].length : ''}
-                  </span>
+                  </Badge>
                 </button>
                 {expanded && (
                   <div className={mode === 'Combined List' ? 'scroll combined' : 'scroll'}>
@@ -454,24 +468,24 @@ function Files({
       {(!compact || detail) && (
         <div className="file-detail">
           {compact && (
-            <button onClick={() => setDetail(false)}>
+            <Button onClick={() => setDetail(false)}>
               <Icon name="left" />
               Back to files
-            </button>
+            </Button>
           )}
           {current ? (
             children(current.file, current.name)
           ) : (
             <div className="empty">
               {filter || hide ? (
-                <button
+                <Button
                   onClick={() => {
                     setFilter('')
                     setHide(false)
                   }}
                 >
                   Clear filters
-                </button>
+                </Button>
               ) : (
                 'No file selected'
               )}
@@ -493,7 +507,7 @@ export function Review(props: Props & { files: Record<string, Change[]>; history
   if (!chosen)
     return (
       <div className="empty">
-        Working tree clean<button onClick={history}>All Commits</button>
+        Working tree clean<Button onClick={history}>All Commits</Button>
       </div>
     )
   return (
@@ -558,222 +572,236 @@ export function Inspector(
   return (
     <section className={'inspector ' + (state.collapsed ? 'collapsed' : '')}>
       {result.data && result.isError && <ReadState result={result} label="commit files" />}
-      <div className="tabs">
-        {inspectorTabs.map((name) => (
-          <button
-            key={name}
-            className={state.tab === name ? 'active' : ''}
-            disabled={count > 1 && name !== 'Changes'}
-            onClick={() => update({ tab: name, compareLocal: false, collapsed: false })}
-          >
-            {name}
-          </button>
-        ))}
-        <div className="actions">
-          <Action
-            icon={state.expanded ? 'collapse' : 'expand'}
-            label={state.expanded ? 'Restore split' : 'Expand inspector'}
-            click={() => update({ expanded: !state.expanded, collapsed: false })}
-          />
-          <Action
-            icon={state.collapsed ? 'up' : 'down'}
-            label={state.collapsed ? 'Show details' : 'Collapse details'}
-            click={() => update({ collapsed: !state.collapsed, expanded: false })}
-          />
-        </div>
-      </div>
-      {!state.collapsed &&
-        (count > 2 ? (
-          <div className="empty">
-            {count} commits selected
-            <button
-              onClick={() =>
-                navigator.clipboard.writeText(
-                  [...state.selected]
-                    .sort((a, b) => a - b)
-                    .map((index) => target.revision(index).id)
-                    .join('\n'),
-                )
-              }
-            >
-              Copy IDs
-            </button>
-          </div>
-        ) : !result.data ? (
-          <ReadState result={result} label="commit files" />
-        ) : state.tab === 'Commit' ? (
-          <div
-            className="commit-detail scroll"
-            onKeyDown={(event) => {
-              if (!props.preview || event.target instanceof HTMLInputElement) return
-              if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return
-              event.preventDefault()
-              const index = list.findIndex((file) => file.path === inline)
-              const next = list[index + (event.key === 'ArrowDown' ? 1 : -1)]
-              if (next && index + (event.key === 'ArrowDown' ? 1 : -1) < 100) setInline(next.path)
-            }}
-          >
-            <div className="metadata">
-              <span>Author</span>
-              <strong>{commit.author}</strong>
-              <span>{commit.date} UTC</span>
-              <span>Commit</span>
-              <code>{commit.id}</code>
-              <Action
-                icon="copy"
-                label="Copy ID"
-                click={() => navigator.clipboard.writeText(commit.id)}
-              />
-              <span>Parents</span>
-              <div>
-                {commit.parents.map((index) => (
-                  <button
-                    key={index}
-                    title={target.revision(index).subject}
-                    onClick={() => select([index])}
-                  >
-                    <code>{target.revision(index).id.slice(0, 7)}</code>
-                  </button>
-                ))}
-                {!commit.parents.length && 'Empty tree'}
-              </div>
-              <span>Refs</span>
-              <div>
-                {target.refs
-                  .filter((ref) => ref.tip === to && ref.group !== 'Stashes')
-                  .map((ref) => (
-                    <span className={'label ' + ref.group} key={ref.name}>
-                      {ref.name}
-                    </span>
-                  ))}
-              </div>
-            </div>
-            <h2>{commit.subject}</h2>
-            {commit.body && <p>{commit.body}</p>}
-            <div className="section-title">
-              {list.length} changed files
-              {list.length > 100 ? (
-                <button onClick={() => update({ tab: 'Changes' })}>View all changes</button>
-              ) : (
-                <button onClick={() => setAll(!all)}>{all ? 'Collapse all' : 'Expand all'}</button>
-              )}
-            </div>
-            {list.slice(0, 100).map((file) => (
-              <div key={file.path}>
-                <FileRow
-                  open={() => setInline(file.path)}
-                  root={target.path}
-                  reveal={() => update({ tab: 'File Tree', path: file.path })}
-                  file={file}
-                  selected={inline === file.path}
-                  choose={() => setInline(inline === file.path ? '' : file.path)}
-                  preview={() => props.setPreview(true)}
-                />
-                {((all && list.length <= 100) || inline === file.path) && (
-                  <Diff
-                    {...props}
-                    setPreview={(value) => {
-                      setInline(file.path)
-                      props.setPreview(value)
-                    }}
-                    preview={props.preview && inline === file.path}
-                    file={file}
-                    caption="Parent → Commit"
-                  />
-                )}
-              </div>
+      <Tabs
+        value={state.tab}
+        onValueChange={(tab) => {
+          const next = inspectorTabs.find((name) => name === tab)
+          if (next) update({ tab: next, compareLocal: false, collapsed: false })
+        }}
+      >
+        <div className="tabs">
+          <TabsList aria-label="Commit inspector" className="h-full">
+            {inspectorTabs.map((name) => (
+              <TabsTrigger key={name} value={name} disabled={count > 1 && name !== 'Changes'}>
+                {name}
+              </TabsTrigger>
             ))}
+          </TabsList>
+          <div className="actions">
+            <Action
+              icon={state.expanded ? 'collapse' : 'expand'}
+              label={state.expanded ? 'Restore split' : 'Expand inspector'}
+              click={() => update({ expanded: !state.expanded, collapsed: false })}
+            />
+            <Action
+              icon={state.collapsed ? 'up' : 'down'}
+              label={state.collapsed ? 'Show details' : 'Collapse details'}
+              click={() => update({ collapsed: !state.collapsed, expanded: false })}
+            />
           </div>
-        ) : (
-          <>
-            <div className="revisions">
-              {pair && parent && (
-                <div>
-                  <span>From</span>
-                  <code>{parent.id.slice(0, 7)}</code>
-                  <strong className="truncate">{parent.subject}</strong>
-                  <span>{parent.author}</span>
-                  <span>{parent.date}</span>
-                  <Action icon="swap" label="Swap" click={() => update({ selected: [from, to] })}>
-                    Swap
-                  </Action>
-                </div>
-              )}
-              <div>
-                <span>{localComparison ? 'From' : pair ? 'To' : 'Commit'}</span>
-                <code>{commit.id.slice(0, 7)}</code>
-                <strong className="truncate">{commit.subject}</strong>
-                <span>{commit.author}</span>
-                <span>{commit.date}</span>
-                {localComparison && (
-                  <button onClick={() => update({ compareLocal: false })}>
-                    → Working tree <Icon name="close" />
-                  </button>
-                )}
-                {!localComparison && !pair && !snapshot && (
-                  <select
-                    aria-label="Parent"
-                    value={state.parent}
-                    onChange={(event) => update({ parent: Number(event.target.value) })}
-                  >
-                    {commit.parents.map((index, i) => (
-                      <option key={index} value={i}>
-                        Parent {i + 1} · {target.revision(index).id.slice(0, 7)}
-                      </option>
-                    ))}
-                    {!commit.parents.length && <option>Empty tree</option>}
-                  </select>
-                )}
+        </div>
+        <TabsContent value={state.tab} className="inspector-tab-content">
+          {!state.collapsed &&
+            (count > 2 ? (
+              <div className="empty">
+                {count} commits selected
+                <Button
+                  onClick={() =>
+                    navigator.clipboard.writeText(
+                      [...state.selected]
+                        .sort((a, b) => a - b)
+                        .map((index) => target.revision(index).id)
+                        .join('\n'),
+                    )
+                  }
+                >
+                  Copy IDs
+                </Button>
               </div>
-            </div>
-            <Files
-              key={state.tab}
-              root={target.path}
-              reveal={
-                snapshot || pair || localComparison
-                  ? undefined
-                  : (path) => update({ tab: 'File Tree', path })
-              }
-              sections={{ [snapshot ? 'File Tree' : 'Changes']: files }}
-              chosen={chosen}
-              choose={(file) => update({ path: file.path })}
-              preview={props.preview}
-              show={() => props.setPreview(true)}
-            >
-              {(chosen) =>
-                snapshot ? (
-                  <section className="diff">
-                    <div className="diff-head">
-                      <FileIcon path={chosen.path} />
-                      {chosen.path}
-                    </div>
-                    <div className="code scroll">
-                      {lines(chosen.after).map((line, index) => (
-                        <div className="line" key={index}>
-                          <span className="gutter">{index + 1}</span>
-                          <code>{sourceLine(chosen.path, line)}</code>
-                        </div>
-                      ))}
-                    </div>
-                  </section>
-                ) : (
-                  <Diff
-                    {...props}
-                    key={chosen.path}
-                    file={chosen}
-                    caption={
-                      localComparison
-                        ? 'Commit → Working tree'
-                        : pair
-                          ? 'From → To'
-                          : 'Parent → Commit'
-                    }
+            ) : !result.data ? (
+              <ReadState result={result} label="commit files" />
+            ) : state.tab === 'Commit' ? (
+              <div
+                className="commit-detail scroll"
+                onKeyDown={(event) => {
+                  if (!props.preview || event.target instanceof HTMLInputElement) return
+                  if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return
+                  event.preventDefault()
+                  const index = list.findIndex((file) => file.path === inline)
+                  const next = list[index + (event.key === 'ArrowDown' ? 1 : -1)]
+                  if (next && index + (event.key === 'ArrowDown' ? 1 : -1) < 100)
+                    setInline(next.path)
+                }}
+              >
+                <div className="metadata">
+                  <span>Author</span>
+                  <strong>{commit.author}</strong>
+                  <span>{commit.date} UTC</span>
+                  <span>Commit</span>
+                  <code>{commit.id}</code>
+                  <Action
+                    icon="copy"
+                    label="Copy ID"
+                    click={() => navigator.clipboard.writeText(commit.id)}
                   />
-                )
-              }
-            </Files>
-          </>
-        ))}
+                  <span>Parents</span>
+                  <div>
+                    {commit.parents.map((index) => (
+                      <Button
+                        key={index}
+                        title={target.revision(index).subject}
+                        onClick={() => select([index])}
+                      >
+                        <code>{target.revision(index).id.slice(0, 7)}</code>
+                      </Button>
+                    ))}
+                    {!commit.parents.length && 'Empty tree'}
+                  </div>
+                  <span>Refs</span>
+                  <div>
+                    {target.refs
+                      .filter((ref) => ref.tip === to && ref.group !== 'Stashes')
+                      .map((ref) => (
+                        <Badge className={'label ' + ref.group} key={ref.name}>
+                          {ref.name}
+                        </Badge>
+                      ))}
+                  </div>
+                </div>
+                <h2>{commit.subject}</h2>
+                {commit.body && <p>{commit.body}</p>}
+                <div className="section-title">
+                  {list.length} changed files
+                  {list.length > 100 ? (
+                    <Button onClick={() => update({ tab: 'Changes' })}>View all changes</Button>
+                  ) : (
+                    <Button onClick={() => setAll(!all)}>
+                      {all ? 'Collapse all' : 'Expand all'}
+                    </Button>
+                  )}
+                </div>
+                {list.slice(0, 100).map((file) => (
+                  <div key={file.path}>
+                    <FileRow
+                      open={() => setInline(file.path)}
+                      root={target.path}
+                      reveal={() => update({ tab: 'File Tree', path: file.path })}
+                      file={file}
+                      selected={inline === file.path}
+                      choose={() => setInline(inline === file.path ? '' : file.path)}
+                      preview={() => props.setPreview(true)}
+                    />
+                    {((all && list.length <= 100) || inline === file.path) && (
+                      <Diff
+                        {...props}
+                        setPreview={(value) => {
+                          setInline(file.path)
+                          props.setPreview(value)
+                        }}
+                        preview={props.preview && inline === file.path}
+                        file={file}
+                        caption="Parent → Commit"
+                      />
+                    )}
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <>
+                <div className="revisions">
+                  {pair && parent && (
+                    <div>
+                      <span>From</span>
+                      <code>{parent.id.slice(0, 7)}</code>
+                      <strong className="truncate">{parent.subject}</strong>
+                      <span>{parent.author}</span>
+                      <span>{parent.date}</span>
+                      <Action
+                        icon="swap"
+                        label="Swap"
+                        click={() => update({ selected: [from, to] })}
+                      >
+                        Swap
+                      </Action>
+                    </div>
+                  )}
+                  <div>
+                    <span>{localComparison ? 'From' : pair ? 'To' : 'Commit'}</span>
+                    <code>{commit.id.slice(0, 7)}</code>
+                    <strong className="truncate">{commit.subject}</strong>
+                    <span>{commit.author}</span>
+                    <span>{commit.date}</span>
+                    {localComparison && (
+                      <Button onClick={() => update({ compareLocal: false })}>
+                        → Working tree <Icon name="close" />
+                      </Button>
+                    )}
+                    {!localComparison && !pair && !snapshot && (
+                      <NativeSelect
+                        aria-label="Parent"
+                        value={state.parent}
+                        onChange={(event) => update({ parent: Number(event.target.value) })}
+                      >
+                        {commit.parents.map((index, i) => (
+                          <option key={index} value={i}>
+                            Parent {i + 1} · {target.revision(index).id.slice(0, 7)}
+                          </option>
+                        ))}
+                        {!commit.parents.length && <option>Empty tree</option>}
+                      </NativeSelect>
+                    )}
+                  </div>
+                </div>
+                <Files
+                  key={state.tab}
+                  root={target.path}
+                  reveal={
+                    snapshot || pair || localComparison
+                      ? undefined
+                      : (path) => update({ tab: 'File Tree', path })
+                  }
+                  sections={{ [snapshot ? 'File Tree' : 'Changes']: files }}
+                  chosen={chosen}
+                  choose={(file) => update({ path: file.path })}
+                  preview={props.preview}
+                  show={() => props.setPreview(true)}
+                >
+                  {(chosen) =>
+                    snapshot ? (
+                      <section className="diff">
+                        <div className="diff-head">
+                          <FileIcon path={chosen.path} />
+                          {chosen.path}
+                        </div>
+                        <div className="code scroll">
+                          {lines(chosen.after).map((line, index) => (
+                            <div className="line" key={index}>
+                              <span className="gutter">{index + 1}</span>
+                              <code>{sourceLine(chosen.path, line)}</code>
+                            </div>
+                          ))}
+                        </div>
+                      </section>
+                    ) : (
+                      <Diff
+                        {...props}
+                        key={chosen.path}
+                        file={chosen}
+                        caption={
+                          localComparison
+                            ? 'Commit → Working tree'
+                            : pair
+                              ? 'From → To'
+                              : 'Parent → Commit'
+                        }
+                      />
+                    )
+                  }
+                </Files>
+              </>
+            ))}
+        </TabsContent>
+      </Tabs>
     </section>
   )
 }

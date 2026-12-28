@@ -1,6 +1,13 @@
 import { archiveParents, history, revision, targets } from '../fixtures'
 
-const colors = ['#70b7ff', '#ffa86a', '#b99cff', '#68d8b3', '#f29ac4', '#d4d879']
+const colors = [
+  'var(--chart-1)',
+  'var(--chart-2)',
+  'var(--chart-3)',
+  'var(--chart-4)',
+  'var(--chart-5)',
+  'var(--chart-6)',
+]
 type Lane = { index: number; color: string }
 function graph(target: number, scope: number | null) {
   if (targets[target].head < 0) return []
