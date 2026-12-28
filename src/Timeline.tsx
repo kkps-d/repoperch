@@ -1,0 +1,297 @@
+import { createContext, useState, useMemo, useLayoutEffect, useRef } from 'react'
+import { fileHistory, saveFile } from './fileHistory'
+import { revision, targets, type Change } from './fixtures'
+import { Action, Icon } from './controls'
+import { FileIcon } from './FileIcon'
+import { MenuProvider, useMenu, copy } from './Menu'
+import { Diff, lines, sourceLine } from './Diff'
+import type { Props } from './Review'
+const badges: Record<string, [string, string]> = {
+  '?': ['+', 'Untracked'],
+  A: ['+', 'Added'],
+  D: ['−', 'Deleted'],
+  M: ['M', 'Modified'],
+  '!': ['!', 'Conflict'],
+  R: ['R', 'Renamed'],
+  C: ['C', 'Copied'],
+}
+export function Status({ status }: { status: string }) {
+  const [symbol, label] = badges[status] ?? [status, status]
+  return (
+    <span className={'status status-' + label} role="img" aria-label={label} title={label}>
+      {symbol}
+    </span>
+  )
+}
+
+type Inspect = (file: Change, blame: boolean) => void
+export const InspectFile = createContext<Inspect | undefined>(undefined)
+export function FileTools({
+  children,
+  target,
+  state,
+  update,
+}: Pick<Props, 'target' | 'state' | 'update'> & { children: React.ReactNode }) {
+  const [request, setRequest] = useState<{ file: Change; blame: boolean; start: number }>()
+  const inspect: Inspect = (file, blame) => {
+    const start =
+      state.view === 'Local Changes' || state.compareLocal ? targets[target].head : state.selected[0]
+    setRequest({
+      file,
+      blame,
+      start:
+        file.status === 'D' && state.view === 'All Commits'
+          ? state.compareLocal
+            ? state.selected[0]
+            : (state.selected[1] ?? start)
+          : start,
+    })
+  }
+  return (
+    <InspectFile.Provider value={inspect}>
+      {children}
+      {request && (
+        <HistoryWindow
+          {...request}
+          target={target}
+          close={() => setRequest(undefined)}
+          reveal={(index) => {
+            setRequest(undefined)
+            update({
+              view: 'All Commits',
+              tab: 'Commit',
+              selected: [index],
+              compareLocal: false,
+              parent: 0,
+              scope: null,
+              expanded: false,
+              collapsed: false,
+              path: request.file.path,
+            })
+          }}
+        />
+      )}
+    </InspectFile.Provider>
+  )
+}
+type HistoryProps = {
+  target: number
+  start: number
+  file: Change
+  blame: boolean
+  close: () => void
+  reveal: (index: number) => void
+}
+function HistoryWindow(props: HistoryProps) {
+  const ref = useRef<HTMLDialogElement>(null)
+  useLayoutEffect(() => {
+    const dialog = ref.current!
+    dialog.showModal()
+    return () => dialog.close()
+  }, [])
+  return (
+    <dialog
+      ref={ref}
+      aria-label="File history"
+      className="history-window"
+      onCancel={(e) => {
+        e.preventDefault()
+        props.close()
+      }}
+    >
+      <MenuProvider>
+        <Timeline {...props} />
+      </MenuProvider>
+    </dialog>
+  )
+}
+function Timeline({ target, start, file, blame, close, reveal }: HistoryProps) {
+  const entries = useMemo(() => fileHistory(target, start, file.path), [target, start, file.path])
+  const [mode, setMode] = useState(blame ? 'Blame' : 'History')
+  const [position, setPosition] = useState(
+    blame && entries.length > 1 && entries[0].file.status === 'D' ? 1 : 0,
+  )
+  const [split, setSplit] = useState(false),
+    [preview, setPreview] = useState(false)
+  const [trail, setTrail] = useState<{ position: number; top: number }[]>([])
+  const feed = useRef<HTMLDivElement>(null),
+    source = useRef<HTMLDivElement>(null)
+  const menu = useMenu()
+  const selected = entries[position]
+  const commit = selected && revision(target, selected.index)
+  const pick = (i: number) => {
+    if (i < 0 || i >= entries.length) return
+    setPosition(i)
+    if (source.current) source.current.scrollTop = 0
+    feed.current?.children[i]?.scrollIntoView({ block: 'nearest' })
+  }
+  function follow(index: number) {
+    setTrail([...trail, { position, top: source.current?.scrollTop ?? 0 }])
+    pick(entries.findIndex((entry) => entry.index === index))
+  }
+  const back = () => {
+    const last = trail.at(-1)
+    if (!last) return
+    setTrail(trail.slice(0, -1))
+    pick(last.position)
+    requestAnimationFrame(() => {
+      if (source.current) source.current.scrollTop = last.top
+    })
+  }
+  const dates = entries.map((e) => Date.parse(revision(target, e.index).date.replace(' ', 'T') + 'Z'))
+  const oldest = dates.at(-1) ?? 0,
+    span = dates[0] - oldest || 1
+  return (
+    <div
+      className="timeline"
+      onKeyDown={(e) => {
+        if (e.target instanceof HTMLInputElement || preview) return
+        if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+          e.preventDefault()
+          pick(position + (e.key === 'ArrowUp' ? -1 : 1))
+        }
+        if (e.altKey && e.key === 'ArrowLeft') {
+          e.preventDefault()
+          back()
+        }
+      }}
+    >
+      <div className="timeline-head">
+        <Action icon="left" label="Back to previous attribution" disabled={!trail.length} click={back} />
+        {['History', 'Blame', 'File'].map((m) => (
+          <button key={m} aria-pressed={mode === m} onClick={() => setMode(m)}>
+            {m}
+          </button>
+        ))}
+        <FileIcon path={file.path} />
+        <strong className="truncate">{file.path}</strong>
+        <div className="actions">
+          <Icon name="branch" />
+          {targets[target].branch}
+          <Action icon="close" label="Close history" click={close} />
+        </div>
+      </div>
+      {selected && commit ? (
+        <>
+          <div className="time-strip">
+            {entries.map(({ index }, i) => (
+              <button
+                key={index}
+                title={revision(target, index).date + ' · ' + revision(target, index).subject}
+                aria-pressed={i === position}
+                tabIndex={-1}
+                style={{ left: 1 + (98 * (dates[i] - oldest)) / span + '%' }}
+                onClick={() => pick(i)}
+              />
+            ))}
+          </div>
+          <div className="time-labels">
+            <span>{revision(target, entries.at(-1)!.index).date.slice(0, 10)}</span>
+            <button onClick={() => reveal(selected.index)}>
+              Reveal in Forkette · {commit.id.slice(0, 7)} ↗
+            </button>
+            <span>{revision(target, entries[0].index).date.slice(0, 10)}</span>
+          </div>
+          <div className="history-body">
+            <div className="scroll revisions-feed" ref={feed}>
+              {entries.map(({ index, file }, i) => {
+                const c = revision(target, index)
+                return (
+                  <button
+                    key={index}
+                    className={position === i ? 'chosen' : ''}
+                    aria-current={position === i}
+                    onClick={() => pick(i)}
+                    onDoubleClick={() => reveal(index)}
+                    onContextMenu={(e) => {
+                      pick(i)
+                      menu(e, [
+                        ['Reveal in Forkette', () => reveal(index)],
+                        ['Open', () => setMode('File')],
+                        ['Save as…', () => saveFile(file)],
+                        null,
+                        ['Copy Commit SHA', () => copy(c.id)],
+                        [
+                          'Copy Commit Info',
+                          () => copy([c.id, c.author, c.date, '', c.subject, c.body].join('\n').trim()),
+                        ],
+                      ])
+                    }}
+                  >
+                    <span>
+                      <b className="truncate">{c.author}</b>
+                      <time>{c.date.slice(0, 10)}</time>
+                      <code>{c.id.slice(0, 7)}</code>
+                    </span>
+                    <span className="truncate" title={c.subject}>
+                      {c.subject}
+                    </span>
+                    <span>
+                      <Status status={file.status} />
+                      <small className="truncate">{file.path}</small>
+                    </span>
+                  </button>
+                )
+              })}
+              {entries.length === 200 && <small>Latest 200 changes</small>}
+            </div>
+            {mode === 'History' ? (
+              <Diff
+                key={selected.index}
+                file={selected.file}
+                split={split}
+                setSplit={setSplit}
+                preview={preview}
+                setPreview={setPreview}
+                caption={commit.id.slice(0, 7)}
+              />
+            ) : (
+              <div className="code scroll attribution" ref={source}>
+                {selected.file.after === undefined ? (
+                  <div className="empty">
+                    Deleted in this revision{' '}
+                    <button onClick={() => pick(position + 1)}>View parent version</button>
+                  </div>
+                ) : (
+                  lines(selected.file.after).map((text, i) => {
+                    const owner = selected.owners[i]
+                    const origin = owner >= 0 ? revision(target, owner) : undefined
+                    return (
+                      <div className="line" key={i}>
+                        {mode === 'Blame' &&
+                          (origin ? (
+                            <button
+                              className="origin"
+                              style={{ borderColor: 'hsl(' + owner * 57 + ' 58% 62%)' }}
+                              title={origin.date + ' · ' + origin.subject}
+                              onClick={() => follow(owner)}
+                              onContextMenu={(e) =>
+                                menu(e, [
+                                  ['Reveal in Forkette', () => reveal(owner)],
+                                  ['Copy Commit SHA', () => copy(origin.id)],
+                                  ['Copy Line', () => copy(text)],
+                                ])
+                              }
+                            >
+                              <code>{origin.id.slice(0, 7)}</code>
+                              {origin.author}
+                            </button>
+                          ) : (
+                            <span>Older</span>
+                          ))}
+                        <span className="gutter">{i + 1}</span>
+                        <code>{sourceLine(file.path, text)}</code>
+                      </div>
+                    )
+                  })
+                )}
+              </div>
+            )}
+          </div>
+        </>
+      ) : (
+        <div className="empty">No committed history for this path.</div>
+      )}
+    </div>
+  )
+}

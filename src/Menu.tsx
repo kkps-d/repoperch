@@ -67,6 +67,7 @@ export function MenuProvider({ children }: { children: ReactNode }) {
             const buttons = Array.from(e.currentTarget.querySelectorAll('button'))
             const i = buttons.indexOf(document.activeElement as HTMLButtonElement)
             if (e.key === 'Escape' || e.key === 'Tab') {
+              if (e.key === 'Escape') e.preventDefault()
               dismiss()
               return
             }

@@ -19,3 +19,11 @@ Select a root commit against the empty tree. A merge offers numbered parent IDs 
 Show Changes with stacked **From** and **To** headers containing author, short ID, date and subject. Disable Commit and File Tree with a single-selection explanation. Default to ancestor → descendant where known. For unrelated tips place the earlier commit timestamp first, breaking ties by full ID. Compute the endpoint tree comparison. Swap reverses the two IDs, file status, path direction and line signs as one update. Preserve the path when possible.
 
 Returning to a single selection keeps Changes active, restores its parent baseline and removes Swap. Clear any pair-specific filter when switching target. A failed comparison retains both headers with Retry and the error reason. A late diff can populate only the matching ordered pair, parent and path.
+
+## History and line attribution
+
+**Observed in Fork for Windows.** History opens in a separate window with the file path, branch, a dated strip of changes, a chronological list with the newest revision first and a diff to the right. Rows include author, date, short ID, subject, status and path. Large changes offered Load Diff. The Blame window opened during inspection but the capture failed. The following attribution interactions are Forkette design decisions.
+
+In the browser, open a dialog over the original workspace. History shows one revision against its parent. File shows the snapshot. Blame links each line to its origin. Move with Up/Down or use a timeline marker. Follow an attribution and use Alt+Left to restore the previous attribution and scroll offset. Reveal in Forkette returns to the graph with the correct commit selected. Escape dismisses the top layer. Stack revisions over the reader at narrow widths.
+
+The fixture follows the parent with matching content at merges, otherwise the first parent. It follows the current path for up to 200 changes. Earlier origins are unknown and rename tracking awaits the Git adapter.

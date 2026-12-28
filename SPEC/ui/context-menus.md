@@ -13,6 +13,7 @@ Direct inspection on 2026-12-28. The table records visible commands in order. A 
 | Single ordinary ancestor below HEAD | New Branch, New Tag / Interactively Rebase current to Here / Reset current to Here / Checkout Commit, Cherry-pick Commit, Revert Commit, Save as Patch / Compare to Local Changes / Copy Commit SHA, Copy Commit Info |
 | Modified file under Commit | Open, External Diff ›, Show in File Explorer / Reset File To › / Blame/Timeline, History, Show in File Tree / Save as / Copy Path, Copy Full Path |
 | Untracked file in Unstaged | Open, External Diff ›, Show in File Explorer / Blame/Timeline, History / Stage, Discard changes / Stage All / Ignore › / Stash 1 File / Save as Patch / Copy Path, Copy Full Path |
+| File History revision | Open in Separate Window, Reveal in Fork / Open, Show in File Explorer / Reset File to State at Commit / Save as / Copy Commit SHA, Copy Commit Info |
 | Regular file in File Tree | Open, Show in File Explorer / Blame/Timeline, History / Save as / Copy Path, Copy Full Path |
 
 Right-clicking a different commit selected it and refreshed the inspector. Right-clicking a sidebar branch revealed its tip. Right-clicking a snapshot file displayed its contents alongside the menu. Menus opened beside the pointer and flipped upward near the bottom edge. File Tree initially showed collapsed folders above root files. Changed files had separate status and type symbols.
@@ -23,19 +24,23 @@ The inspection did not establish submenu contents, clipboard formatting, or exac
 
 ## Forkette read-only commands
 
-Groups below define the browser prototype. Only show actions that can run on the target. Never launch host programs or offer repository mutations. In particular, comparison with HEAD and comparison with local changes have different endpoints. The latter remains deferred until the adapter supports it.
+Groups below define the browser prototype. Only show actions that can run on the target. Never launch host programs or offer repository mutations. In particular, comparison with HEAD and comparison with local changes have different endpoints. Compare to Local Changes overlays staged and then unstaged content on HEAD and compares that working snapshot against the selected commit. Hide it for bare repositories.
 
 | Target | Menu order and result |
 | --- | --- |
 | Repository tab | Close, Close All, Close All But This / Copy Repository Path. Suppress bulk actions for one tab. Opening a menu on a background tab preserves the active tab. Closing the last tab opens Quick Launch. |
 | Worktree | Open Worktree / Copy Repository Path. Resolve the linked worktree on its own host. |
 | Sidebar ref or graph badge | Reveal tip, Scope history, Compare with HEAD, Pin or Unpin / Copy Branch Name or Copy Name. Use the complete displayed ref including any folder prefix. Defer navigation until the command runs. Pinning affects only the browser workspace. |
-| One commit | Open Commit, Show Changes, Show File Tree, Compare with HEAD / Copy Commit SHA, Copy Commit Info. Restore the requested inspector tab even if collapsed. Omit comparison for HEAD itself or an unborn HEAD. Compare from the selected revision to HEAD and clear any incompatible scope. |
+| One commit | Open Commit, Show Changes, Compare to Local Changes, Show File Tree, Compare with HEAD / Copy Subject, Copy Commit SHA, Copy Commit Info. Restore the requested inspector tab even if collapsed. Omit comparison for HEAD itself or an unborn HEAD. Compare from the selected revision to HEAD and clear any incompatible scope. |
 | Two commits | Swap, Copy Commit SHAs. The Changes comparison is already active. Swap reverses endpoints. |
 | Larger selection | Copy Commit SHAs, one full ID per line in selection order. |
-| Commit summary or Changes file | Open, Show in File Tree / Copy Path, Copy Full Path. Open expands the inline diff or displays the selected change. Reveal uses the same revision and path. Omit reveal for deletions and two-revision comparisons. |
-| File Tree file | Open / Copy Path, Copy Full Path. Open displays the selected snapshot in the viewer. |
-| Local Changes file | Open / Copy Path, Copy Full Path. Keep the exact list and path together so selecting a staged file cannot open the unstaged diff. |
+| Commit summary or Changes file | Open, Blame/Timeline, History, Show in File Tree / Save as, Copy Path, Copy Full Path. Open expands the inline diff or displays the selected change. Reveal uses the same revision and path. Omit reveal for deletions and two-revision comparisons. |
+| File Tree file | Open, Blame/Timeline, History / Save as, Copy Path, Copy Full Path. Open displays the selected snapshot in the viewer. |
+| Local Changes file | Open, Blame/Timeline, History / Save as, Copy Path, Copy Full Path. Keep the exact list and path together so selecting a staged file cannot open the unstaged diff. |
+| History revision | Reveal in Forkette, Open, Save as / Copy Commit SHA, Copy Commit Info |
+| Blame origin | Reveal in Forkette, Copy Commit SHA, Copy Line |
+| Directory | Expand or Collapse / Copy Path, Copy Full Path |
+| Search match | Reveal in Forkette / Copy Commit SHA, Copy Subject |
 
 Copy Commit Info uses full object ID, author, date, blank line, subject and optional body. Copy Path is repository-relative. Copy Full Path uses the selected host's worktree root and separators. For a historical file it identifies a location without promising the file still exists. The mock hosts use POSIX paths. If clipboard access is unavailable, provide selectable text for manual copying.
 
@@ -45,7 +50,7 @@ Copy Commit Info uses full object ID, author, date, blank line, subject and opti
 - Support Shift+F10 or the context-menu key on focused targets. Place one menu within the viewport, above splitters and drawers. Up/Down wrap, Home/End jump, Enter activates, Escape returns focus. Outside press, blur or resize dismisses. Never run a command just by opening the menu.
 - Recheck target identity before invoking an action. Dismiss stale menus on target removal. For live data, bind repository, worktree, revision, path and source side to the original snapshot.
 - Test a background tab, a branch with a slash, two selected commits, the same path in both local lists and a file at the bottom edge. Verify clipboard values and focus restoration. Reopen a changed path in File Tree and verify the path and revision together.
-- Add History and Blame/Timeline when those viewers are available. Offer a visible menu trigger on touch layouts in a later pass. Keep platform-specific desktop shortcuts out of browser menus until implemented.
+- Use committed content for History and Blame/Timeline. Omit both for untracked files. Save as downloads the displayed version. Deletions offer Save Parent Version. Offer a visible menu trigger on touch layouts in a later pass. Keep platform-specific desktop shortcuts out of browser menus until implemented.
 
 ## File type indicators
 

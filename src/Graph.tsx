@@ -1,7 +1,7 @@
 import { useMenu, copy } from './Menu'
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Action, Icon } from './controls'
-import { history, refs, revision, targets } from './fixtures'
+import { archiveParents, history, refs, revision, targets } from './fixtures'
 
 const colors = ['#70b7ff', '#ffa86a', '#b99cff', '#68d8b3', '#f29ac4', '#d4d879']
 type Lane = { index: number; color: string }
@@ -10,13 +10,16 @@ function graph(target: number, scope: number | null) {
   const pending: Lane[] = []
   let color = 0
   const reachable = new Set<number>()
-  if (scope !== null && target !== 3) {
+  if (scope !== null) {
     reachable.add(scope)
-    for (const index of reachable) history[index].parents.forEach((parent) => reachable.add(parent))
+    for (const index of reachable)
+      (target === 3 ? archiveParents(index) : history[index].parents).forEach((parent) => {
+        if (target !== 3 || parent < 40) reachable.add(parent)
+      })
   }
   const indices =
     target === 3
-      ? []
+      ? Array.from({ length: 40 }, (_, i) => i).filter((i) => scope === null || reachable.has(i))
       : history
           .map((_, index) => index)
           .filter((index) => (target !== 1 || index !== 0) && (scope === null || reachable.has(index)))
@@ -47,6 +50,20 @@ function graph(target: number, scope: number | null) {
     }
     return { node, column, edges, connected: incoming.includes(node) }
   })
+}
+function archiveTail(row: ReturnType<typeof graph>[number], index: number) {
+  const main = row.node.color,
+    side = colors[(colors.indexOf(main) + 1) % colors.length]
+  if (index === 99997)
+    return {
+      ...row,
+      edges: [
+        { from: 0, to: 0, color: main, top: false },
+        { from: 0, to: 1, color: side, top: false },
+      ],
+    }
+  if (index === 99998) return { ...row, edges: [{ from: 1, to: 0, color: side, top: true }] }
+  return { ...row, node: { index, color: side }, edges: [] }
 }
 function Lanes({ row, head }: { row: ReturnType<typeof graph>[number]; head: boolean }) {
   const x = (lane: number) => 10 + lane * 14
@@ -80,6 +97,7 @@ type Props = {
   select: (indices: number[]) => void
   reveal: (name: string) => void
   refContext: (event: React.MouseEvent, ref: ReturnType<typeof refs>[number]) => void
+  compareLocal?: (index: number) => void
   inspect: (tab: string) => void
   preview: () => void
 }
@@ -93,6 +111,7 @@ export function Graph({
   preview,
   inspect,
   refContext,
+  compareLocal,
 }: Props) {
   const menu = useMenu()
   const list = useRef<HTMLDivElement>(null)
@@ -100,7 +119,8 @@ export function Graph({
   const [scrollRow, setScrollRow] = useState(0)
   const [visibleCount, setVisibleCount] = useState(40)
   const rows = useMemo(() => graph(target, scope), [target, scope])
-  const first = target === 3 ? (scope ?? 0) : 0
+  // Scope can skip siblings in the first block. Later blocks share the same topology.
+  const first = target === 3 ? 40 - rows.length : 0
   const count = target === 3 ? 100000 - first : rows.length
   const start = Math.max(0, Math.min(scrollRow, count - visibleCount) - 20)
   const end = Math.min(count, start + visibleCount + 40)
@@ -108,8 +128,9 @@ export function Graph({
   const labels = refs(target)
   const active = selected.at(-1)
   const position = (index: number) =>
-    target === 3 ? index - first : rows.findIndex((row) => row.node.index === index)
-  const indexAt = (offset: number) => (target === 3 ? first + offset : rows[offset].node.index)
+    target === 3 && index >= 40 ? index - first : rows.findIndex((row) => row.node.index === index)
+  const indexAt = (offset: number) =>
+    target === 3 && offset >= rows.length ? first + offset : rows[offset].node.index
   useLayoutEffect(() => {
     const element = list.current
     if (!element) return
@@ -154,6 +175,7 @@ export function Graph({
         ? [
             ['Open Commit', () => inspect('Commit')],
             ['Show Changes', () => inspect('Changes')],
+            !!compareLocal && ['Compare to Local Changes', () => compareLocal(index)],
             ['Show File Tree', () => inspect('File Tree')],
             index !== head &&
               head >= 0 && [
@@ -164,6 +186,7 @@ export function Graph({
                 },
               ],
             null,
+            ['Copy Subject', () => copy(commit.subject)],
             ['Copy Commit SHA', () => copy(commit.id)],
             [
               'Copy Commit Info',
@@ -262,12 +285,8 @@ export function Graph({
             const offset = start + i
             const index = indexAt(offset)
             const commit = revision(target, index)
-            const row = rows[offset] ?? {
-              column: 0,
-              node: { index, color: colors[0] },
-              connected: index > first,
-              edges: index === 99999 ? [] : [{ from: 0, to: 0, color: colors[0], top: false }],
-            }
+            const template = rows[offset] ?? rows[rows.length - 20 + (index % 20)]
+            const row = target === 3 && index >= 99997 ? archiveTail(template, index) : template
             return (
               <div
                 key={index}

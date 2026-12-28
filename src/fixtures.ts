@@ -14,6 +14,10 @@ export const settings = (limit: number) => `export interface Options {
   limit: number
   timeout: number
   cursor?: string
+  signal?: AbortSignal
+  retry?: boolean
+  headers?: Record<string, string>
+  cache?: boolean
 }
 
 // Default number of results per page.
@@ -143,17 +147,79 @@ function buildHistory() {
   return history
 }
 export const history = buildHistory()
+// A repeating octopus merge and nested fork let the viewport reuse lane geometry.
+export function archiveParents(index: number) {
+  if (index >= 99998) return []
+  if (index === 99997) return [99999, 99998]
+  const n = index % 20
+  if (n === 0) return [index + 1, index + 2, index + 3]
+  if (n === 1) return [index + 3, index + 4]
+  if (n === 2 || n === 3) return [index + 4]
+  if (n === 4 || n === 5) return [index + 3]
+  if (n === 6) return [index + 2]
+  return [index + 1]
+}
+let generated: Change[] | undefined
+export function archiveFiles() {
+  return (generated ??= Array.from({ length: 5000 }, (_, i) => ({
+    path: 'packages/module-' + Math.floor(i / 50) + '/src/component-' + i + '.ts',
+    status: '',
+    after: 'export const component = ' + i + '\n',
+  })))
+}
+// The package tree is shared by all descendants of the package root.
+export function hasPackages(index: number | undefined) {
+  return index !== undefined && index !== 99998
+}
+export function packageChanges(from: number | undefined, to: number): Change[] {
+  if (hasPackages(from) === hasPackages(to)) return []
+  return archiveFiles().map(({ path, after }) =>
+    hasPackages(to) ? { path, status: 'A', after } : { path, status: 'D', before: after },
+  )
+}
+export function searchArchive(mode: string, query: string) {
+  const result: number[] = []
+  const match = (s: string) => s.toLowerCase().includes(query)
+  if (mode === 'Path') {
+    if (match('archive.txt')) return Array.from({ length: 100000 }, (_, i) => i)
+    if (archiveFiles().some((f) => match(f.path))) return [99999]
+    return []
+  }
+  // Query the synthetic fields directly without constructing 100,000 revision trees.
+  const flags = (mode === 'Author' ? authors : subjects).map(match)
+  for (let i = 0; i < 100000; i++) {
+    if (mode === 'Changed text') {
+      if (
+        (i === 99999 && archiveFiles().some((f) => match(f.after!))) ||
+        match('Archive entry ' + (100000 - i)) ||
+        archiveParents(i)
+          .slice(0, 1)
+          .some((p) => match('Archive entry ' + (100000 - p)))
+      )
+        result.push(i)
+    } else if (
+      mode === 'Message' && i % 20 === 0
+        ? match('Merge API, client and documentation branches')
+        : flags[i % flags.length]
+    )
+      result.push(i)
+  }
+  return result
+}
 export function revision(target: number, index: number): Revision {
   if (target === 3)
     return {
       id: oid(index + 1000),
-      subject: subjects[index % subjects.length],
+      subject:
+        index % 20 === 0
+          ? 'Merge API, client and documentation branches'
+          : subjects[index % subjects.length],
       author: authors[index % 5],
       date: new Date(Date.UTC(2026, 5, 26) - index * 3600000)
         .toISOString()
         .slice(0, 16)
         .replace('T', ' '),
-      parents: index === 99999 ? [] : [index + 1],
+      parents: archiveParents(index),
       tree: { 'archive.txt': 'Archive entry ' + (100000 - index) },
     }
   const commit = history[index]
@@ -188,7 +254,7 @@ export function changes(from: Tree, to: Tree): Change[] {
     ]
   })
 }
-export function local(target: number, step: number): Record<string, Change[]> {
+export function local(target: number, step: number, tick = 0): Record<string, Change[]> {
   if (target === 4) return { Unstaged: [{ path: 'README.md', status: '?', after: '# Scratch' }] }
   if (target === 2)
     return {
@@ -203,11 +269,48 @@ export function local(target: number, step: number): Record<string, Change[]> {
     }
   if (target !== 0) return {}
   const staged = step > 1 ? 14 : 10
+  const working =
+    settings(tick ? 12 + tick : step ? 14 : 12)
+      .replace('limit: number', 'limit:  number')
+      .replace('timeout: 3000', 'timeout: 4500') +
+    `
+
+export interface RetryPolicy {
+  attempts: number
+  baseDelay: number
+  maxDelay: number
+}
+
+export const defaultPolicy: RetryPolicy = {
+  attempts: 3,
+  baseDelay: 250,
+  maxDelay: 5000,
+}
+
+export function retryDelay(attempt: number, policy = defaultPolicy) {
+  return Math.min(
+    policy.maxDelay,
+    policy.baseDelay * 2 ** attempt,
+  )
+}
+
+export async function retry<T>(
+  run: () => Promise<T>,
+  policy = defaultPolicy,
+): Promise<T> {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await run()
+    } catch (error) {
+      if (attempt + 1 >= policy.attempts) throw error
+      const delay = retryDelay(attempt, policy)
+      await new Promise(resolve => setTimeout(resolve, delay))
+    }
+  }
+}`
   return {
     Unstaged: [
-      ...(step > 1
-        ? []
-        : [{ path: options, status: 'M', before: settings(10), after: settings(step ? 14 : 12) }]),
+      ...(step > 1 ? [] : [{ path: options, status: 'M', before: settings(10), after: working }]),
       { path: 'notes.txt', status: '?', after: 'Check pagination with the next release.' },
     ],
     Staged: [

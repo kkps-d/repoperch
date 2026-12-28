@@ -1,3 +1,9 @@
+import { useVirtualizer } from '@tanstack/react-virtual'
+import { archiveFiles, hasPackages, packageChanges } from './fixtures'
+import { useContext, useMemo } from 'react'
+import { saveFile } from './fileHistory'
+import { Diff, lines, sourceLine } from './Diff'
+import { InspectFile, Status } from './Timeline'
 import { FileIcon } from './FileIcon'
 import { useMenu, copy } from './Menu'
 import { useState, useLayoutEffect, useRef, type Dispatch, type SetStateAction } from 'react'
@@ -5,7 +11,7 @@ import { Action, Divider, Filter, Icon } from './controls'
 import { targets, changes, revision, refs, type Change } from './fixtures'
 import type { Page } from './main'
 
-type Props = {
+export type Props = {
   state: Page
   update: (patch: Partial<Page>) => void
   target: number
@@ -19,43 +25,6 @@ const endpoints: Record<string, string> = {
   Unstaged: 'Index → Working tree',
   Conflicts: 'Ours → Working tree',
 }
-// Lightweight highlighting for the TypeScript samples in the fixture adapter.
-const tokens =
-  /(\/\/.*|'[^']*'|"[^"]*"|\b(?:const|export|interface|return|function|import|from|await|if)\b|\b(?:string|number|Options|Partial)\b|\b\d+\b)/g
-function sourceLine(path: string, text: string) {
-  if (!path.endsWith('.ts')) return text
-  return text.split(tokens).map((token, index) => {
-    if (index % 2 === 0) return token
-    let color = '#cdb3ff'
-    if (token.startsWith('//')) color = '#a4b8b3'
-    else if (/^['"]/.test(token)) color = '#a6ddb0'
-    else if (/^\d/.test(token)) color = '#ffd084'
-    else if (/^(string|number|Options|Partial)$/.test(token)) color = '#85ceff'
-    return (
-      <span key={index} style={{ color }}>
-        {token}
-      </span>
-    )
-  })
-}
-const badges: Record<string, [string, string]> = {
-  '?': ['+', 'Untracked'],
-  A: ['+', 'Added'],
-  D: ['−', 'Deleted'],
-  M: ['M', 'Modified'],
-  '!': ['!', 'Conflict'],
-  R: ['R', 'Renamed'],
-  C: ['C', 'Copied'],
-}
-function Status({ status }: { status: string }) {
-  const [symbol, label] = badges[status] ?? [status, status]
-  return (
-    <span className={'status status-' + label} role="img" aria-label={label} title={label}>
-      {symbol}
-    </span>
-  )
-}
-
 type ViewMode = 'Tree' | 'List' | 'Combined List'
 function FileRow({
   mode = 'List',
@@ -81,14 +50,18 @@ function FileRow({
   preview?: () => void
 }) {
   const menu = useMenu()
+  const inspect = useContext(InspectFile)
   return (
     <button
       onContextMenu={(event) => {
         if (!selected) selectRow?.()
         menu(event, [
           ['Open', open ?? choose],
+          !!inspect && file.status !== '?' && ['Blame/Timeline…', () => inspect(file, true)],
+          !!inspect && file.status !== '?' && ['History…', () => inspect(file, false)],
           !!reveal && file.status !== 'D' && ['Show in File Tree', reveal],
           null,
+          [file.status === 'D' ? 'Save Parent Version…' : 'Save as…', () => saveFile(file)],
           ['Copy Path', () => copy(file.path)],
           ['Copy Full Path', () => copy(root + '/' + file.path)],
         ])
@@ -116,209 +89,41 @@ function FileRow({
     </button>
   )
 }
-function lines(text?: string) {
-  if (!text) return []
-  const result = text.split(/\r?\n/)
-  if (result.at(-1) === '') result.pop()
-  return result
-}
-function Preview({ children, close }: { children: React.ReactNode; close: () => void }) {
-  const dialog = useRef<HTMLDialogElement>(null)
-  useLayoutEffect(() => {
-    const el = dialog.current!
-    el.showModal()
-    el.focus()
-    return () => el.close()
-  }, [])
-  return (
-    <dialog
-      ref={dialog}
-      className="file-preview"
-      aria-label="File preview"
-      onCancel={(e) => {
-        e.preventDefault()
-        close()
-      }}
-      onKeyDown={(e) => {
-        if (e.key === 'Escape' || (e.key === ' ' && e.target === e.currentTarget)) {
-          e.preventDefault()
-          e.stopPropagation()
-          close()
-        }
-      }}
-      onClick={(e) => {
-        if (e.target === e.currentTarget) close()
-      }}
-    >
-      {children}
-    </dialog>
-  )
-}
-function Diff({
-  file,
-  caption,
-  split,
-  setSplit,
-  preview,
-  setPreview,
-}: Pick<Props, 'split' | 'setSplit' | 'preview' | 'setPreview'> & { file: Change; caption: string }) {
-  const [wrap, setWrap] = useState(false)
-  const [find, setFind] = useState(false)
-  const [query, setQuery] = useState('')
-  const [whole, setWhole] = useState(false)
-  const [wide, setWide] = useState(true)
-  const [previewSplit, setPreviewSplit] = useState(true)
-  const [line, setLine] = useState('')
-  const left = lines(file.before)
-  const right = lines(file.after)
-  let start = 0,
-    end = 0
-  while (start < Math.min(left.length, right.length) && left[start] === right[start]) start++
-  while (end < Math.min(left.length, right.length) - start && left.at(-1 - end) === right.at(-1 - end))
-    end++
-  const before = left.slice(start, left.length - end)
-  const after = right.slice(start, right.length - end)
-  const context = whole ? Infinity : 3
-  const first = Math.max(0, start - context)
-  const last = Math.min(end, context)
-  const columns = wide && (preview ? previewSplit : split)
-  const code = (
-    text: string,
-    old: number | undefined,
-    next: number | undefined,
-    sign: string,
-    side = '',
-  ) => {
-    const id = side + '-' + (old ?? '') + '-' + (next ?? '')
-    const highlighted = query && text.toLowerCase().includes(query.toLowerCase())
-    return (
-      <div
-        key={id}
-        className={
-          'line ' +
-          (sign === '+' ? 'add' : sign === '-' ? 'remove' : '') +
-          (highlighted ? ' hit' : '') +
-          (line === id ? ' marked' : '')
-        }
-      >
-        {side !== 'right' && (
-          <button className="gutter" onClick={() => setLine(id)}>
-            {old}
-          </button>
-        )}
-        {side !== 'left' && (
-          <button className="gutter" onClick={() => setLine(id)}>
-            {next}
-          </button>
-        )}
-        <span>{sign}</span>
-        <code>{sourceLine(file.path, text)}</code>
-      </div>
-    )
-  }
-  const unchanged = (old: number, next: number) =>
-    columns ? (
-      <div className="pair" key={old}>
-        {code(left[old - 1], old, undefined, '', 'left')}
-        {code(right[next - 1], undefined, next, '', 'right')}
-      </div>
-    ) : (
-      code(left[old - 1], old, next, '')
-    )
-  const content = (
-    <section
-      className={'diff ' + (preview ? 'preview' : '')}
-      ref={(element) => {
-        if (element) setWide(element.clientWidth >= 500)
-      }}
-      onKeyDown={(event) => {
-        if (event.key === '/' && event.target instanceof HTMLButtonElement) {
-          event.preventDefault()
-          setFind(true)
-        }
-      }}
-    >
-      <div className="diff-head">
-        <FileIcon path={file.path} />
-        <strong className="truncate" title={file.path}>
-          {file.path}
-        </strong>
-        <span className="caption">{caption}</span>
-        <div className="actions">
-          <Action icon="find" label="Find in diff" active={find} click={() => setFind(!find)} />
-          <Action
-            icon="list"
-            label="Unified"
-            active={!columns}
-            click={() => (preview ? setPreviewSplit(false) : setSplit(false))}
-          />
-          <Action
-            icon="split"
-            label="Split"
-            active={columns}
-            click={() => (wide ? (preview ? setPreviewSplit(true) : setSplit(true)) : setPreview(true))}
-          />
-          <Action
-            icon="expand"
-            label={preview ? 'Close preview' : 'Open preview'}
-            click={() => setPreview(!preview)}
-          />
-        </div>
-      </div>
-      <div className="diff-info">
-        <span className="added">+{after.length}</span>
-        <span className="removed">−{before.length}</span>
-        <button aria-pressed={whole} onClick={() => setWhole(!whole)}>
-          Whole file
-        </button>
-        <button aria-pressed={wrap} onClick={() => setWrap(!wrap)}>
-          Wrap
-        </button>
-      </div>
-      {find && <Filter placeholder="Find in diff" value={query} update={setQuery} />}
-      <div className={'code scroll ' + (wrap ? 'wrap' : '')}>
-        {(left.length > 0 || right.length > 0) && (
-          <div className="hunk">
-            @@ -{left.length ? first + 1 : 0},{start - first + before.length + last} +
-            {right.length ? first + 1 : 0},{start - first + after.length + last} @@
-          </div>
-        )}
-        {!left.length && !right.length && <p className="empty">Empty file</p>}
-        {Array.from({ length: start - first }, (_, index) =>
-          unchanged(first + index + 1, first + index + 1),
-        )}
-        {columns ? (
-          Array.from({ length: Math.max(before.length, after.length) }, (_, index) => (
-            <div className="pair" key={'edit-' + index}>
-              {index < before.length ? (
-                code(before[index], start + index + 1, undefined, '-', 'left')
-              ) : (
-                <div className="padding-cell" />
-              )}
-              {index < after.length ? (
-                code(after[index], undefined, start + index + 1, '+', 'right')
-              ) : (
-                <div className="padding-cell" />
-              )}
-            </div>
-          ))
-        ) : (
-          <>
-            {before.map((text, index) => code(text, start + index + 1, undefined, '-'))}
-            {after.map((text, index) => code(text, undefined, start + index + 1, '+'))}
-          </>
-        )}
-        {Array.from({ length: last }, (_, index) =>
-          unchanged(left.length - end + index + 1, right.length - end + index + 1),
-        )}
-      </div>
-      {preview && <div className="preview-help">Space to close · ↑ ↓ to move between files</div>}
-    </section>
-  )
-  return preview ? <Preview close={() => setPreview(false)}>{content}</Preview> : content
-}
-
 type FileEntry = { file: Change; depth: number } | { folder: string; depth: number; expanded: boolean }
+function WindowedRows({
+  entries,
+  selected,
+  children,
+}: {
+  entries: FileEntry[]
+  selected?: Change
+  children: (entry: FileEntry) => React.ReactNode
+}) {
+  const content = useRef<HTMLDivElement>(null)
+  const list = useVirtualizer({
+    count: entries.length,
+    getScrollElement: () => content.current?.parentElement ?? null,
+    estimateSize: () => 24,
+    overscan: 12,
+  })
+  const position = entries.findIndex((e) => 'file' in e && e.file === selected)
+  useLayoutEffect(() => {
+    if (position >= 0) list.scrollToIndex(position, { align: 'auto' })
+  }, [position, list])
+  return (
+    <div ref={content} style={{ position: 'relative', height: list.getTotalSize() }}>
+      {list.getVirtualItems().map((item) => (
+        <div key={item.key} style={{ position: 'absolute', top: item.start, width: '100%' }}>
+          {children(entries[item.index])}
+        </div>
+      ))}
+    </div>
+  )
+}
+function EntryList(props: Parameters<typeof WindowedRows>[0]) {
+  return props.entries.length > 150 ? <WindowedRows {...props} /> : props.entries.map(props.children)
+}
+const collator = new Intl.Collator(undefined, { numeric: true })
 function fileEntries(
   files: Change[],
   mode: ViewMode,
@@ -326,7 +131,7 @@ function fileEntries(
   section: string,
   searching: boolean,
 ) {
-  const sorted = [...files].sort((a, b) => a.path.localeCompare(b.path, undefined, { numeric: true }))
+  const sorted = [...files].sort((a, b) => collator.compare(a.path, b.path))
   const entries: FileEntry[] = []
   function visit(items: Change[], depth: number) {
     const folders = new Map<string, Change[]>()
@@ -444,6 +249,7 @@ function Files({
   }, [preview])
   function move(event: React.KeyboardEvent) {
     if (event.target instanceof HTMLInputElement || !current) return
+    if (event.ctrlKey || event.metaKey || event.altKey) return
     if (!preview && !(event.target instanceof HTMLElement && event.target.closest('.file-row'))) return
     if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return
     event.preventDefault()
@@ -549,43 +355,56 @@ function Files({
                         <span>Location</span>
                       </div>
                     )}
-                    {entries.map((entry) => {
-                      if ('folder' in entry) {
-                        const { folder, expanded, depth } = entry
+                    <EntryList entries={entries} selected={current?.file}>
+                      {(entry) => {
+                        if ('folder' in entry) {
+                          const { folder, expanded, depth } = entry
+                          return (
+                            <button
+                              key={folder}
+                              className="folder"
+                              style={{ paddingLeft: 6 + depth * 14 }}
+                              onContextMenu={(e) =>
+                                menu(e, [
+                                  [
+                                    expanded ? 'Collapse' : 'Expand',
+                                    () => toggleFolder(name + '/' + folder),
+                                  ],
+                                  null,
+                                  ['Copy Path', () => copy(folder)],
+                                  ['Copy Full Path', () => copy(root + '/' + folder)],
+                                ])
+                              }
+                              aria-expanded={expanded}
+                              disabled={!!filter}
+                              onClick={() => toggleFolder(name + '/' + folder)}
+                            >
+                              <Icon name={expanded ? 'down' : 'right'} />
+                              <FileIcon path={folder} folder expanded={expanded} />
+                              <span className="truncate">{folder.split('/').at(-1)}</span>
+                            </button>
+                          )
+                        }
+                        const { file, depth } = entry
                         return (
-                          <button
-                            key={folder}
-                            className="folder"
-                            style={{ paddingLeft: 6 + depth * 14 }}
-                            aria-expanded={expanded}
-                            disabled={!!filter}
-                            onClick={() => toggleFolder(name + '/' + folder)}
-                          >
-                            <Icon name={expanded ? 'down' : 'right'} />
-                            <FileIcon path={folder} folder expanded={expanded} />
-                            <span className="truncate">{folder.split('/').at(-1)}</span>
-                          </button>
+                          <FileRow
+                            mode={mode}
+                            depth={depth}
+                            root={root}
+                            selectRow={() => choose(file, name)}
+                            reveal={reveal ? () => reveal(file.path) : undefined}
+                            key={file.path}
+                            file={file}
+                            selected={file === current?.file}
+                            choose={() => {
+                              choose(file, name)
+                              setDetail(true)
+                            }}
+                            preview={snapshot ? undefined : show}
+                          />
                         )
-                      }
-                      const { file, depth } = entry
-                      return (
-                        <FileRow
-                          mode={mode}
-                          depth={depth}
-                          root={root}
-                          selectRow={() => choose(file, name)}
-                          reveal={reveal ? () => reveal(file.path) : undefined}
-                          key={file.path}
-                          file={file}
-                          selected={file === current?.file}
-                          choose={() => {
-                            choose(file, name)
-                            setDetail(true)
-                          }}
-                          preview={snapshot ? undefined : show}
-                        />
-                      )
-                    })}
+                      }}
+                    </EntryList>
                     {!visible.length && (
                       <p className="empty">{filter || hide ? 'No matching files' : 'No changes'}</p>
                     )}
@@ -682,23 +501,52 @@ export function Review(props: Props & { files: Record<string, Change[]>; history
   )
 }
 
-export function Inspector(props: Props & { select: (indices: number[]) => void }) {
+export function Inspector(
+  props: Props & { working: Record<string, Change[]>; select: (indices: number[]) => void },
+) {
   const { state, update, target, select } = props
   const [all, setAll] = useState(false)
   const [inline, setInline] = useState('')
   const pair = state.selected.length === 2
   const [to, from] = state.selected
-  const commit = revision(target, to)
+  const commit = useMemo(() => revision(target, to), [target, to])
   const baseline = pair ? from : commit.parents[state.parent]
-  const parent = baseline === undefined ? undefined : revision(target, baseline)
-  const list = changes(parent?.tree ?? {}, commit.tree)
+  const parent = useMemo(
+    () => (baseline === undefined ? undefined : revision(target, baseline)),
+    [target, baseline],
+  )
+  const localComparison = state.compareLocal && !pair && state.tab === 'Changes'
+  const list = useMemo(() => {
+    if (!localComparison) {
+      const delta = changes(parent?.tree ?? {}, commit.tree)
+      return target === 3 ? delta.concat(packageChanges(baseline, to)) : delta
+    }
+    const working = { ...revision(target, targets[target].head).tree }
+    for (const side of ['Staged', 'Unstaged', 'Conflicts']) {
+      for (const f of props.working[side] ?? []) {
+        if (f.after === undefined) delete working[f.path]
+        else working[f.path] = f.after
+      }
+    }
+    const delta = changes(commit.tree, working)
+    return target === 3 ? delta.concat(packageChanges(to, targets[target].head)) : delta
+  }, [target, commit, parent, localComparison, props.working, baseline, to])
   const snapshot = state.tab === 'File Tree'
-  const files = snapshot
-    ? Object.entries(commit.tree)
-        .sort()
-        .map(([path, after]) => ({ path, after, status: '' }))
-    : list
-  const chosen = files.find((file) => file.path === state.path) ?? files[0]
+  const files = useMemo(
+    () =>
+      snapshot
+        ? [
+            ...Object.entries(commit.tree)
+              .sort()
+              .map(([path, after]) => ({ path, after, status: '' })),
+            ...(target === 3 && hasPackages(to) ? archiveFiles() : []),
+          ]
+        : list,
+    [snapshot, commit, list, target, to],
+  )
+  const chosen =
+    files.find((file) => file.path === state.path) ??
+    (snapshot && target === 3 && files.length > 1 ? files[1] : files[0])
   const count = state.selected.length
   return (
     <section className={'inspector ' + (state.collapsed ? 'collapsed' : '')}>
@@ -708,7 +556,7 @@ export function Inspector(props: Props & { select: (indices: number[]) => void }
             key={name}
             className={state.tab === name ? 'active' : ''}
             disabled={count > 1 && name !== 'Changes'}
-            onClick={() => update({ tab: name, collapsed: false })}
+            onClick={() => update({ tab: name, compareLocal: false, collapsed: false })}
           >
             {name}
           </button>
@@ -752,7 +600,7 @@ export function Inspector(props: Props & { select: (indices: number[]) => void }
               event.preventDefault()
               const index = list.findIndex((file) => file.path === inline)
               const next = list[index + (event.key === 'ArrowDown' ? 1 : -1)]
-              if (next) setInline(next.path)
+              if (next && index + (event.key === 'ArrowDown' ? 1 : -1) < 100) setInline(next.path)
             }}
           >
             <div className="metadata">
@@ -794,9 +642,13 @@ export function Inspector(props: Props & { select: (indices: number[]) => void }
             {commit.body && <p>{commit.body}</p>}
             <div className="section-title">
               {list.length} changed files
-              <button onClick={() => setAll(!all)}>{all ? 'Collapse all' : 'Expand all'}</button>
+              {list.length > 100 ? (
+                <button onClick={() => update({ tab: 'Changes' })}>View all changes</button>
+              ) : (
+                <button onClick={() => setAll(!all)}>{all ? 'Collapse all' : 'Expand all'}</button>
+              )}
             </div>
-            {list.map((file) => (
+            {list.slice(0, 100).map((file) => (
               <div key={file.path}>
                 <FileRow
                   open={() => setInline(file.path)}
@@ -807,7 +659,7 @@ export function Inspector(props: Props & { select: (indices: number[]) => void }
                   choose={() => setInline(inline === file.path ? '' : file.path)}
                   preview={() => props.setPreview(true)}
                 />
-                {(all || inline === file.path) && (
+                {((all && list.length <= 100) || inline === file.path) && (
                   <Diff
                     {...props}
                     setPreview={(value) => {
@@ -838,12 +690,17 @@ export function Inspector(props: Props & { select: (indices: number[]) => void }
                 </div>
               )}
               <div>
-                <span>{pair ? 'To' : 'Commit'}</span>
+                <span>{localComparison ? 'From' : pair ? 'To' : 'Commit'}</span>
                 <code>{commit.id.slice(0, 7)}</code>
                 <strong className="truncate">{commit.subject}</strong>
                 <span>{commit.author}</span>
                 <span>{commit.date}</span>
-                {!pair && !snapshot && (
+                {localComparison && (
+                  <button onClick={() => update({ compareLocal: false })}>
+                    → Working tree <Icon name="close" />
+                  </button>
+                )}
+                {!localComparison && !pair && !snapshot && (
                   <select
                     aria-label="Parent"
                     value={state.parent}
@@ -862,7 +719,11 @@ export function Inspector(props: Props & { select: (indices: number[]) => void }
             <Files
               key={state.tab}
               root={targets[target].path}
-              reveal={snapshot || pair ? undefined : (path) => update({ tab: 'File Tree', path })}
+              reveal={
+                snapshot || pair || localComparison
+                  ? undefined
+                  : (path) => update({ tab: 'File Tree', path })
+              }
               sections={{ [snapshot ? 'File Tree' : 'Changes']: files }}
               chosen={chosen}
               choose={(file) => update({ path: file.path })}
@@ -890,7 +751,9 @@ export function Inspector(props: Props & { select: (indices: number[]) => void }
                     {...props}
                     key={chosen.path}
                     file={chosen}
-                    caption={pair ? 'From → To' : 'Parent → Commit'}
+                    caption={
+                      localComparison ? 'Commit → Working tree' : pair ? 'From → To' : 'Parent → Commit'
+                    }
                   />
                 )
               }

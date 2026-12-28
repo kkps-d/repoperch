@@ -1,9 +1,20 @@
 import { MenuProvider, useMenu, copy } from './Menu'
-import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react'
+import { useMemo, useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react'
 import { createRoot } from 'react-dom/client'
 import { Action, Divider, Filter, Icon } from './controls'
 import { Graph } from './Graph'
-import { changes, history, local, options, refs, revision, targets, type Ref } from './fixtures'
+import {
+  searchArchive,
+  changes,
+  history,
+  local,
+  options,
+  refs,
+  revision,
+  targets,
+  type Ref,
+} from './fixtures'
+import { FileTools } from './Timeline'
 import { Inspector, Review } from './Review'
 import './style.css'
 
@@ -12,6 +23,7 @@ export type Page = {
   view: View
   selected: number[]
   tab: string
+  compareLocal?: boolean
   parent: number
   scope: number | null
   path: string
@@ -105,6 +117,25 @@ function App() {
   const [drawer, setDrawer] = useState(false)
   const [hidden, setHidden] = useState(saved.hidden)
   const [step, setStep] = useState(0)
+  const [simulate, setSimulate] = useState(false)
+  const [tick, setTick] = useState(0)
+  const [observed, setObserved] = useState('')
+  function observe() {
+    setTick((t) => t + 1)
+    setObserved(new Date().toLocaleTimeString())
+  }
+  useEffect(() => {
+    if (!simulate || active !== 0) return
+    const poll = () => {
+      if (!document.hidden) observe()
+    }
+    const interval = window.setInterval(poll, 5000)
+    document.addEventListener('visibilitychange', poll)
+    return () => {
+      clearInterval(interval)
+      document.removeEventListener('visibilitychange', poll)
+    }
+  }, [simulate, active])
   const [offline, setOffline] = useState(false)
   const [split, setSplit] = useState(saved.split)
   const [preview, setPreview] = useState(false)
@@ -155,7 +186,7 @@ function App() {
   const body = size.height - 76
   const graphHeight = Math.max(180, Math.min(body - 200, Math.round(body * height)))
   const navWidth = Math.min(size.width - 720, width)
-  const files = local(active, step)
+  const files = useMemo(() => local(active, step, tick), [active, step, tick])
   const dirty = new Set(
     Object.values(files)
       .flat()
@@ -197,6 +228,7 @@ function App() {
     update({
       view: 'All Commits',
       selected: indices,
+      compareLocal: false,
       parent: 0,
       tab: indices.length > 1 ? 'Changes' : state.tab,
       collapsed: false,
@@ -221,6 +253,7 @@ function App() {
     requestAnimationFrame(() => document.querySelector<HTMLInputElement>(selector)?.focus())
   }
   function refresh() {
+    if (simulate && active === 0) observe()
     setNotice(disconnected ? 'Studio is offline' : 'Refreshed · ' + label)
     setPanel('')
     window.setTimeout(() => setNotice(''), 1800)
@@ -263,6 +296,7 @@ function App() {
   }, [active, tabs])
   useEffect(() => {
     const keys = (event: KeyboardEvent) => {
+      if (document.querySelector('dialog[open]')) return
       if (event.key === 'Escape') {
         if (panel && tabs.length) setPanel('')
         else if (preview) setPreview(false)
@@ -295,24 +329,32 @@ function App() {
     ref.name.toLowerCase().includes(state.filter.toLowerCase()),
   )
   const search = state.search.toLowerCase()
-  const matches =
-    !search || target.head < 0
-      ? []
-      : Array.from({ length: active === 3 ? 100 : history.length }, (_, index) => index).filter(
-          (index) => {
-            if (active === 1 && index === 0) return false
-            const commit = revision(active, index)
-            const parent = commit.parents[0]
-            const files = changes(parent === undefined ? {} : revision(active, parent).tree, commit.tree)
-            const fields = {
-              Message: commit.subject,
-              Author: commit.author,
-              Path: files.map((file) => file.path).join(' '),
-              'Changed text': files.map((file) => [file.before, file.after].join(' ')).join(' '),
-            }
-            return fields[state.mode as keyof typeof fields]?.toLowerCase().includes(search)
-          },
-        )
+  const [limit, setLimit] = useState(100)
+  useEffect(() => setLimit(100), [active, search, state.mode])
+  const matches = useMemo(
+    () =>
+      !search || target.head < 0 || state.mode === 'Refs'
+        ? []
+        : active === 3
+          ? searchArchive(state.mode, search)
+          : Array.from({ length: history.length }, (_, index) => index).filter((index) => {
+              if (active === 1 && index === 0) return false
+              const commit = revision(active, index)
+              const parent = commit.parents[0]
+              const files = changes(
+                parent === undefined ? {} : revision(active, parent).tree,
+                commit.tree,
+              )
+              const fields = {
+                Message: commit.subject,
+                Author: commit.author,
+                Path: files.map((file) => file.path).join(' '),
+                'Changed text': files.map((file) => [file.before, file.after].join(' ')).join(' '),
+              }
+              return fields[state.mode as keyof typeof fields]?.toLowerCase().includes(search)
+            }),
+    [active, search, state.mode, target.head],
+  )
   function refContext(event: React.MouseEvent, ref: Ref) {
     menu(event, [
       ['Reveal tip', () => reveal(ref)],
@@ -472,10 +514,26 @@ function App() {
             ))}
           </select>
           <div className="scroll">
-            {active === 3 && <p>Searching latest 100 commits</p>}
-            {matches.map((index) => (
+            {search && matches.length > 0 && (
+              <p className="result-count">{matches.length.toLocaleString()} matches</p>
+            )}
+            {matches.slice(0, limit).map((index) => (
               <button
                 className="result"
+                onContextMenu={(event) =>
+                  menu(event, [
+                    [
+                      'Reveal in Forkette',
+                      () => {
+                        update({ scope: null })
+                        select([index])
+                      },
+                    ],
+                    null,
+                    ['Copy Commit SHA', () => copy(revision(active, index).id)],
+                    ['Copy Subject', () => copy(revision(active, index).subject)],
+                  ])
+                }
                 key={index}
                 onClick={() => {
                   update({ scope: null })
@@ -486,6 +544,7 @@ function App() {
                 <code>{revision(active, index).id.slice(0, 7)}</code>
               </button>
             ))}
+            {limit < matches.length && <button onClick={() => setLimit(limit + 100)}>Show more</button>}
             {search && !matches.length && <p className="empty">No matches</p>}
           </div>
         </>
@@ -493,7 +552,13 @@ function App() {
       <footer>
         <span className={disconnected ? 'dot offline' : 'dot'} />
         {disconnected ? 'Offline' : 'Connected'}
-        <span>{target.host}</span>
+        {active === 0 && simulate ? (
+          <button aria-live="polite" title="Pause simulated updates" onClick={() => setSimulate(false)}>
+            Live demo · {observed || 'Waiting'}
+          </button>
+        ) : (
+          <span>{target.host}</span>
+        )}
       </footer>
     </aside>
   )
@@ -625,54 +690,67 @@ function App() {
               </>
             )}
         <main>
-          {disconnected && <div className="banner">Studio offline · Showing cached results</div>}
-          {state.view === 'Local Changes' ? (
-            <Review key={active} {...props} files={files} history={() => view('All Commits')} />
-          ) : (
-            <>
-              {!state.expanded && (
-                <div
-                  className="graph-area"
-                  style={{
-                    height: state.collapsed ? 'auto' : graphHeight,
-                    flex: state.collapsed || !state.selected.length ? 1 : undefined,
-                  }}
-                >
-                  <Graph
-                    refContext={refContext}
-                    key={active}
-                    target={active}
-                    selected={state.selected}
-                    select={select}
-                    scope={state.scope}
-                    clearScope={() => update({ scope: null })}
-                    inspect={(tab) => update({ tab, collapsed: false })}
-                    preview={() => update({ expanded: true, collapsed: false })}
-                    reveal={(name) => {
-                      update({ filter: name, mode: 'Refs' })
-                      setHidden(false)
-                      setDrawer(true)
+          <FileTools target={active} state={state} update={update}>
+            {disconnected && <div className="banner">Studio offline · Showing cached results</div>}
+            {state.view === 'Local Changes' ? (
+              <Review key={active} {...props} files={files} history={() => view('All Commits')} />
+            ) : (
+              <>
+                {!state.expanded && (
+                  <div
+                    className="graph-area"
+                    style={{
+                      height: state.collapsed ? 'auto' : graphHeight,
+                      flex: state.collapsed || !state.selected.length ? 1 : undefined,
                     }}
-                  />
-                </div>
-              )}
-              {state.selected.length > 0 && (
-                <>
-                  {!state.expanded && !state.collapsed && (
-                    <Divider
-                      axis="y"
-                      size={graphHeight}
-                      min={180}
-                      max={body - 200}
-                      update={(value) => setHeight(value / body)}
-                      reset={() => setHeight(0.52)}
+                  >
+                    <Graph
+                      refContext={refContext}
+                      key={active}
+                      target={active}
+                      selected={state.selected}
+                      select={select}
+                      scope={state.scope}
+                      clearScope={() => update({ scope: null })}
+                      compareLocal={
+                        active === 6
+                          ? undefined
+                          : (index) =>
+                              update({
+                                selected: [index],
+                                compareLocal: true,
+                                tab: 'Changes',
+                                collapsed: false,
+                              })
+                      }
+                      inspect={(tab) => update({ tab, compareLocal: false, collapsed: false })}
+                      preview={() => update({ expanded: true, collapsed: false })}
+                      reveal={(name) => {
+                        update({ filter: name, mode: 'Refs' })
+                        setHidden(false)
+                        setDrawer(true)
+                      }}
                     />
-                  )}
-                  <Inspector key={active} {...props} select={select} />
-                </>
-              )}
-            </>
-          )}
+                  </div>
+                )}
+                {state.selected.length > 0 && (
+                  <>
+                    {!state.expanded && !state.collapsed && (
+                      <Divider
+                        axis="y"
+                        size={graphHeight}
+                        min={180}
+                        max={body - 200}
+                        update={(value) => setHeight(value / body)}
+                        reset={() => setHeight(0.52)}
+                      />
+                    )}
+                    <Inspector working={files} key={active} {...props} select={select} />
+                  </>
+                )}
+              </>
+            )}
+          </FileTools>
         </main>
       </div>
       {notice && (
@@ -801,6 +879,21 @@ function App() {
               <>
                 <button
                   onClick={() => {
+                    if (!simulate) {
+                      setStep(0)
+                      observe()
+                      openChanges(0)
+                    }
+                    setSimulate(!simulate)
+                    setPanel('')
+                  }}
+                >
+                  {simulate ? 'Pause simulated updates' : 'Simulate live agent edits'}
+                </button>
+                <button
+                  onClick={() => {
+                    setSimulate(false)
+                    setTick(0)
                     setStep(1)
                     openChanges(0)
                   }}
@@ -809,6 +902,8 @@ function App() {
                 </button>
                 <button
                   onClick={() => {
+                    setSimulate(false)
+                    setTick(0)
                     setStep(2)
                     openChanges(0)
                   }}
@@ -825,6 +920,8 @@ function App() {
                 </button>
                 <button
                   onClick={() => {
+                    setSimulate(false)
+                    setTick(0)
                     setStep(0)
                     setOffline(false)
                     setPages(targets.map((_, index) => page(index)))
