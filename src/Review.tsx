@@ -38,7 +38,28 @@ function sourceLine(path: string, text: string) {
     )
   })
 }
+const badges: Record<string, [string, string]> = {
+  '?': ['+', 'Untracked'],
+  A: ['+', 'Added'],
+  D: ['−', 'Deleted'],
+  M: ['M', 'Modified'],
+  '!': ['!', 'Conflict'],
+  R: ['R', 'Renamed'],
+  C: ['C', 'Copied'],
+}
+function Status({ status }: { status: string }) {
+  const [symbol, label] = badges[status] ?? [status, status]
+  return (
+    <span className={'status status-' + label} role="img" aria-label={label} title={label}>
+      {symbol}
+    </span>
+  )
+}
+
+type ViewMode = 'Tree' | 'List' | 'Combined List'
 function FileRow({
+  mode = 'List',
+  depth = 0,
   root,
   reveal,
   selectRow,
@@ -48,6 +69,8 @@ function FileRow({
   choose,
   preview,
 }: {
+  mode?: ViewMode
+  depth?: number
   root: string
   reveal?: () => void
   open?: () => void
@@ -55,7 +78,7 @@ function FileRow({
   file: Change
   selected: boolean
   choose: () => void
-  preview: () => void
+  preview?: () => void
 }) {
   const menu = useMenu()
   return (
@@ -71,21 +94,64 @@ function FileRow({
         ])
       }}
       className={'file-row ' + (selected ? 'chosen' : '')}
+      style={mode === 'Tree' ? { paddingLeft: 22 + depth * 14 } : undefined}
+      aria-current={selected || undefined}
       onClick={choose}
       title={file.path}
       onKeyDown={(event) => {
-        if (event.key === ' ') {
+        if (event.key === ' ' && preview) {
           event.preventDefault()
-          choose()
+          if (open) open()
+          else choose()
           preview()
         }
       }}
     >
-      {file.status && <strong className={'status ' + file.status}>{file.status}</strong>}
+      {file.status && <Status status={file.status} />}
       <FileIcon path={file.path} />
-      <span className="truncate">{file.path.split('/').at(-1)}</span>
-      <span className="parent-path truncate">{file.path.split('/').slice(0, -1).join('/')}</span>
+      <span className="truncate">{mode === 'List' ? file.path : file.path.split('/').at(-1)}</span>
+      {mode === 'Combined List' && (
+        <span className="parent-path truncate">{file.path.split('/').slice(0, -1).join('/')}</span>
+      )}
     </button>
+  )
+}
+function lines(text?: string) {
+  if (!text) return []
+  const result = text.split(/\r?\n/)
+  if (result.at(-1) === '') result.pop()
+  return result
+}
+function Preview({ children, close }: { children: React.ReactNode; close: () => void }) {
+  const dialog = useRef<HTMLDialogElement>(null)
+  useLayoutEffect(() => {
+    const el = dialog.current!
+    el.showModal()
+    el.focus()
+    return () => el.close()
+  }, [])
+  return (
+    <dialog
+      ref={dialog}
+      className="file-preview"
+      aria-label="File preview"
+      onCancel={(e) => {
+        e.preventDefault()
+        close()
+      }}
+      onKeyDown={(e) => {
+        if (e.key === 'Escape' || (e.key === ' ' && e.target === e.currentTarget)) {
+          e.preventDefault()
+          e.stopPropagation()
+          close()
+        }
+      }}
+      onClick={(e) => {
+        if (e.target === e.currentTarget) close()
+      }}
+    >
+      {children}
+    </dialog>
   )
 }
 function Diff({
@@ -103,8 +169,8 @@ function Diff({
   const [wide, setWide] = useState(true)
   const [previewSplit, setPreviewSplit] = useState(true)
   const [line, setLine] = useState('')
-  const left = file.before?.split('\n') ?? []
-  const right = file.after?.split('\n') ?? []
+  const left = lines(file.before)
+  const right = lines(file.after)
   let start = 0,
     end = 0
   while (start < Math.min(left.length, right.length) && left[start] === right[start]) start++
@@ -173,7 +239,7 @@ function Diff({
       }}
     >
       <div className="diff-head">
-        <Icon name="file" />
+        <FileIcon path={file.path} />
         <strong className="truncate" title={file.path}>
           {file.path}
         </strong>
@@ -211,25 +277,28 @@ function Diff({
       </div>
       {find && <Filter placeholder="Find in diff" value={query} update={setQuery} />}
       <div className={'code scroll ' + (wrap ? 'wrap' : '')}>
-        <div className="hunk">
-          @@ -{left.length ? first + 1 : 0},{start - first + before.length + last} +
-          {right.length ? first + 1 : 0},{start - first + after.length + last} @@
-        </div>
+        {(left.length > 0 || right.length > 0) && (
+          <div className="hunk">
+            @@ -{left.length ? first + 1 : 0},{start - first + before.length + last} +
+            {right.length ? first + 1 : 0},{start - first + after.length + last} @@
+          </div>
+        )}
+        {!left.length && !right.length && <p className="empty">Empty file</p>}
         {Array.from({ length: start - first }, (_, index) =>
           unchanged(first + index + 1, first + index + 1),
         )}
         {columns ? (
           Array.from({ length: Math.max(before.length, after.length) }, (_, index) => (
-            <div className="pair" key={index}>
+            <div className="pair" key={'edit-' + index}>
               {index < before.length ? (
                 code(before[index], start + index + 1, undefined, '-', 'left')
               ) : (
-                <div />
+                <div className="padding-cell" />
               )}
               {index < after.length ? (
                 code(after[index], undefined, start + index + 1, '+', 'right')
               ) : (
-                <div />
+                <div className="padding-cell" />
               )}
             </div>
           ))
@@ -243,20 +312,43 @@ function Diff({
           unchanged(left.length - end + index + 1, right.length - end + index + 1),
         )}
       </div>
+      {preview && <div className="preview-help">Space to close · ↑ ↓ to move between files</div>}
     </section>
   )
-  return preview ? (
-    <div
-      className="overlay"
-      onMouseDown={(event) => {
-        if (event.target === event.currentTarget) setPreview(false)
-      }}
-    >
-      {content}
-    </div>
-  ) : (
-    content
-  )
+  return preview ? <Preview close={() => setPreview(false)}>{content}</Preview> : content
+}
+
+type FileEntry = { file: Change; depth: number } | { folder: string; depth: number; expanded: boolean }
+function fileEntries(
+  files: Change[],
+  mode: ViewMode,
+  closed: Set<string>,
+  section: string,
+  searching: boolean,
+) {
+  const sorted = [...files].sort((a, b) => a.path.localeCompare(b.path, undefined, { numeric: true }))
+  const entries: FileEntry[] = []
+  function visit(items: Change[], depth: number) {
+    const folders = new Map<string, Change[]>()
+    const leaves: Change[] = []
+    for (const file of items) {
+      const parts = file.path.split('/')
+      if (mode !== 'Tree' || parts.length === depth + 1) leaves.push(file)
+      else {
+        const path = parts.slice(0, depth + 1).join('/')
+        if (!folders.has(path)) folders.set(path, [])
+        folders.get(path)!.push(file)
+      }
+    }
+    for (const [folder, children] of folders) {
+      const expanded = searching || !closed.has(section + '/' + folder)
+      entries.push({ folder, expanded, depth })
+      if (expanded) visit(children, depth + 1)
+    }
+    for (const file of leaves) entries.push({ file, depth })
+  }
+  visit(sorted, 0)
+  return entries
 }
 
 function Files({
@@ -266,6 +358,7 @@ function Files({
   chosen,
   choose,
   show,
+  preview,
   children,
   review,
 }: {
@@ -275,12 +368,38 @@ function Files({
   chosen?: Change
   choose: (file: Change, side: string) => void
   show: () => void
-  children: React.ReactNode
+  preview: boolean
+  children: (file: Change, side: string) => React.ReactNode
   review?: boolean
 }) {
   const [filter, setFilter] = useState('')
   const [folded, setFolded] = useState<string[]>([])
-  const [tree, setTree] = useState('File Tree' in sections)
+  const preference =
+    'forkette.files.' + (review ? 'local' : 'File Tree' in sections ? 'snapshot' : 'changes')
+  const [mode, setMode] = useState<ViewMode>(() => {
+    try {
+      const saved = localStorage.getItem(preference)
+      if (saved === 'List' || saved === 'Combined List') return saved
+    } catch {
+      /* Storage can be disabled. */
+    }
+    return 'Tree'
+  })
+  function switchMode(next: ViewMode) {
+    setMode(next)
+    try {
+      localStorage.setItem(preference, next)
+    } catch {
+      /* Keep the session preference. */
+    }
+  }
+  const [closed, setClosed] = useState(new Set<string>())
+  function toggleFolder(id: string) {
+    const next = new Set(closed)
+    if (next.has(id)) next.delete(id)
+    else next.add(id)
+    setClosed(next)
+  }
   const [width, setWidth] = useState(0)
   const [height, setHeight] = useState(50)
   const [detail, setDetail] = useState(false)
@@ -303,6 +422,40 @@ function Files({
   const [hide, setHide] = useState(false)
   const compact = space < 720
   const names = Object.keys(sections)
+  const groups = names.map((name) => {
+    const visible = sections[name].filter(
+      (file) => (!hide || file.status !== '?') && file.path.toLowerCase().includes(filter.toLowerCase()),
+    )
+    const entries = fileEntries(visible, mode, closed, name, !!filter)
+    return { name, visible, entries, expanded: !folded.includes(name) }
+  })
+  const rows = groups.flatMap(({ name, entries, expanded }) =>
+    expanded ? entries.flatMap((entry) => ('file' in entry ? [{ file: entry.file, name }] : [])) : [],
+  )
+  const current = rows.find((row) => row.file === chosen) ?? rows[0]
+  const snapshot = 'File Tree' in sections
+  const menu = useMenu()
+  const fileList = useRef<HTMLDivElement>(null)
+  const wasPreview = useRef(false)
+  useLayoutEffect(() => {
+    if (wasPreview.current && !preview)
+      fileList.current?.querySelector<HTMLButtonElement>('.file-row.chosen')?.focus()
+    wasPreview.current = preview
+  }, [preview])
+  function move(event: React.KeyboardEvent) {
+    if (event.target instanceof HTMLInputElement || !current) return
+    if (!preview && !(event.target instanceof HTMLElement && event.target.closest('.file-row'))) return
+    if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return
+    event.preventDefault()
+    const next = rows[rows.indexOf(current) + (event.key === 'ArrowDown' ? 1 : -1)]
+    if (!next) return
+    choose(next.file, next.name)
+    requestAnimationFrame(() => {
+      const row = fileList.current?.querySelector<HTMLButtonElement>('.file-row.chosen')
+      row?.scrollIntoView({ block: 'nearest' })
+      if (!preview) row?.focus()
+    })
+  }
   const minWidth = review ? 240 : 200
   const size = Math.min(
     Math.max(minWidth, width || Math.round(space * (review ? 0.3 : 0.25))),
@@ -315,29 +468,57 @@ function Files({
     Math.min(listHeight - minHeight, Math.round((height * listHeight) / 100)),
   )
   return (
-    <div className="files" ref={container}>
+    <div className="files" ref={container} onKeyDown={move}>
       {(!compact || !detail || !chosen) && (
-        <div className="file-list" style={{ width: compact ? '100%' : size }}>
+        <div ref={fileList} className="file-list" style={{ width: compact ? '100%' : size }}>
           <div className="file-filter">
             <Filter value={filter} update={setFilter} placeholder="Filter files" />
-            <Action
-              icon={tree ? 'list' : 'tree'}
-              label={tree ? 'Flat view' : 'Tree view'}
-              click={() => setTree(!tree)}
-            />
-            {review && (
-              <Action icon="filter" label="Hide untracked" active={hide} click={() => setHide(!hide)} />
+            {!snapshot && (
+              <Action
+                icon="eye"
+                label="Show diff side-by-side (Space)"
+                disabled={!current}
+                click={() => {
+                  if (current) {
+                    choose(current.file, current.name)
+                    setDetail(true)
+                    show()
+                  }
+                }}
+              />
+            )}
+            <button
+              title="File view options"
+              aria-label="File view options"
+              aria-haspopup="menu"
+              onClick={(e) =>
+                menu(e, [
+                  ...(['Tree', 'List', 'Combined List'] as const).map(
+                    (value) =>
+                      [(mode === value ? '✓ ' : '') + 'View as ' + value, () => switchMode(value)] as [
+                        string,
+                        () => void,
+                      ],
+                  ),
+                  ...(review
+                    ? [
+                        null,
+                        [(hide ? '✓ ' : '') + 'Hide Untracked Files', () => setHide(!hide)] as [
+                          string,
+                          () => void,
+                        ],
+                      ]
+                    : []),
+                ])
+              }
+            >
+              <Icon name={mode === 'Tree' ? 'tree' : 'list'} />
+            </button>
+            {hide && (
+              <Action icon="filter" label="Show untracked files" active click={() => setHide(false)} />
             )}
           </div>
-          {names.map((name, index) => {
-            const visible = sections[name].filter(
-              (file) =>
-                file.path.toLowerCase().includes(filter.toLowerCase()) && (!hide || file.status !== '?'),
-            )
-            const expanded = !folded.includes(name)
-            const groups = tree
-              ? [...new Set(visible.map((file) => file.path.split('/').slice(0, -1).join('/')))]
-              : ['']
+          {groups.map(({ name, visible, entries, expanded }, index) => {
             return (
               <div
                 key={name}
@@ -361,36 +542,50 @@ function Files({
                   </span>
                 </button>
                 {expanded && (
-                  <div className="scroll">
-                    {groups.map((folder) => (
-                      <div key={folder}>
-                        {folder && (
-                          <div className="folder">
-                            <Icon name="folder" />
-                            {folder}
-                          </div>
-                        )}
-                        {visible
-                          .filter(
-                            (file) => !tree || file.path.split('/').slice(0, -1).join('/') === folder,
-                          )
-                          .map((file) => (
-                            <FileRow
-                              root={root}
-                              selectRow={() => choose(file, name)}
-                              reveal={reveal ? () => reveal(file.path) : undefined}
-                              key={file.path}
-                              file={file}
-                              selected={file === chosen}
-                              choose={() => {
-                                choose(file, name)
-                                setDetail(true)
-                              }}
-                              preview={show}
-                            />
-                          ))}
+                  <div className={mode === 'Combined List' ? 'scroll combined' : 'scroll'}>
+                    {mode === 'Combined List' && (
+                      <div className="file-columns">
+                        <span>Name</span>
+                        <span>Location</span>
                       </div>
-                    ))}
+                    )}
+                    {entries.map((entry) => {
+                      if ('folder' in entry) {
+                        const { folder, expanded, depth } = entry
+                        return (
+                          <button
+                            key={folder}
+                            className="folder"
+                            style={{ paddingLeft: 6 + depth * 14 }}
+                            aria-expanded={expanded}
+                            disabled={!!filter}
+                            onClick={() => toggleFolder(name + '/' + folder)}
+                          >
+                            <Icon name={expanded ? 'down' : 'right'} />
+                            <FileIcon path={folder} folder expanded={expanded} />
+                            <span className="truncate">{folder.split('/').at(-1)}</span>
+                          </button>
+                        )
+                      }
+                      const { file, depth } = entry
+                      return (
+                        <FileRow
+                          mode={mode}
+                          depth={depth}
+                          root={root}
+                          selectRow={() => choose(file, name)}
+                          reveal={reveal ? () => reveal(file.path) : undefined}
+                          key={file.path}
+                          file={file}
+                          selected={file === current?.file}
+                          choose={() => {
+                            choose(file, name)
+                            setDetail(true)
+                          }}
+                          preview={snapshot ? undefined : show}
+                        />
+                      )
+                    })}
                     {!visible.length && (
                       <p className="empty">{filter || hide ? 'No matching files' : 'No changes'}</p>
                     )}
@@ -429,7 +624,24 @@ function Files({
               Back to files
             </button>
           )}
-          {children}
+          {current ? (
+            children(current.file, current.name)
+          ) : (
+            <div className="empty">
+              {filter || hide ? (
+                <button
+                  onClick={() => {
+                    setFilter('')
+                    setHide(false)
+                  }}
+                >
+                  Clear filters
+                </button>
+              ) : (
+                'No file selected'
+              )}
+            </div>
+          )}
         </div>
       )}
     </div>
@@ -455,14 +667,17 @@ export function Review(props: Props & { files: Record<string, Change[]>; history
       chosen={chosen}
       review
       choose={(file, side) => update({ file: file.path, side })}
+      preview={props.preview}
       show={() => props.setPreview(true)}
     >
-      <Diff
-        {...props}
-        key={side + chosen.path}
-        file={chosen}
-        caption={chosen.status === '?' ? 'Untracked' : endpoints[side]}
-      />
+      {(chosen, side) => (
+        <Diff
+          {...props}
+          key={side + chosen.path}
+          file={chosen}
+          caption={chosen.status === '?' ? 'Untracked' : endpoints[side]}
+        />
+      )}
     </Files>
   )
 }
@@ -529,7 +744,17 @@ export function Inspector(props: Props & { select: (indices: number[]) => void }
             </button>
           </div>
         ) : state.tab === 'Commit' ? (
-          <div className="commit-detail scroll">
+          <div
+            className="commit-detail scroll"
+            onKeyDown={(event) => {
+              if (!props.preview || event.target instanceof HTMLInputElement) return
+              if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return
+              event.preventDefault()
+              const index = list.findIndex((file) => file.path === inline)
+              const next = list[index + (event.key === 'ArrowDown' ? 1 : -1)]
+              if (next) setInline(next.path)
+            }}
+          >
             <div className="metadata">
               <span>Author</span>
               <strong>{commit.author}</strong>
@@ -585,6 +810,10 @@ export function Inspector(props: Props & { select: (indices: number[]) => void }
                 {(all || inline === file.path) && (
                   <Diff
                     {...props}
+                    setPreview={(value) => {
+                      setInline(file.path)
+                      props.setPreview(value)
+                    }}
                     preview={props.preview && inline === file.path}
                     file={file}
                     caption="Parent → Commit"
@@ -637,17 +866,18 @@ export function Inspector(props: Props & { select: (indices: number[]) => void }
               sections={{ [snapshot ? 'File Tree' : 'Changes']: files }}
               chosen={chosen}
               choose={(file) => update({ path: file.path })}
+              preview={props.preview}
               show={() => props.setPreview(true)}
             >
-              {chosen &&
-                (snapshot ? (
+              {(chosen) =>
+                snapshot ? (
                   <section className="diff">
                     <div className="diff-head">
                       <FileIcon path={chosen.path} />
                       {chosen.path}
                     </div>
                     <div className="code scroll">
-                      {chosen.after?.split('\n').map((line, index) => (
+                      {lines(chosen.after).map((line, index) => (
                         <div className="line" key={index}>
                           <span className="gutter">{index + 1}</span>
                           <code>{sourceLine(chosen.path, line)}</code>
@@ -662,7 +892,8 @@ export function Inspector(props: Props & { select: (indices: number[]) => void }
                     file={chosen}
                     caption={pair ? 'From → To' : 'Parent → Commit'}
                   />
-                ))}
+                )
+              }
             </Files>
           </>
         ))}

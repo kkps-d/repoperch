@@ -553,23 +553,38 @@ h2 {
   gap: 8px;
 }
 .status {
-  width: 16px;
+  flex: none;
+  width: 15px;
+  height: 15px;
+  border-radius: 3px;
   font:
-    600 12px Consolas,
-    monospace;
-  color: #ffd084;
+    700 13px/15px 'Segoe UI',
+    sans-serif;
+  background: #81b7fa;
+  color: #14222d;
   text-align: center;
 }
-.status.A,
+.status-Added,
+.status-Untracked {
+  background: #46d77c;
+  font-size: 16px;
+}
+.status-Deleted {
+  background: #ff6963;
+  font-size: 16px;
+}
+.status-Modified {
+  background: #ffca29;
+  font-size: 11px;
+}
+.status-Conflict {
+  background: #ffabdc;
+}
 .added {
   color: var(--added);
 }
-.status.D,
 .removed {
   color: var(--removed);
-}
-.status.\! {
-  color: #ffabdc;
 }
 .parent-path,
 .caption {
@@ -700,7 +715,7 @@ select,
 aside select {
   margin: 0 8px 8px;
 }
-.commit-detail .diff {
+.commit-detail .diff:not(.preview) {
   height: 240px;
   border: 1px solid var(--border);
 }
@@ -907,15 +922,9 @@ aside select {
 }
 
 .file-icon {
-  display: grid;
-  place-items: center;
-  flex: 0 0 17px;
-  height: 22px;
-}
-.file-icon svg {
-  width: 23px;
-  height: 22px;
-  margin: 0 -3px;
+  flex: none;
+  width: 18px;
+  height: 18px;
 }
 .context-menu {
   position: fixed;
@@ -944,9 +953,51 @@ aside select {
   border-top: 1px solid var(--border);
   margin: 4px 2px;
 }
-.folder ~ .file-row {
-  padding-left: 28px;
+.file-list .file-row,
+.file-list .folder {
+  height: 24px;
+  gap: 5px;
+  padding-right: 6px;
 }
-.folder ~ .file-row .parent-path {
-  display: none;
+.folder svg {
+  color: var(--muted);
+}
+.file-columns {
+  display: flex;
+  position: sticky;
+  top: 0;
+  padding: 0 6px 0 12px;
+  font-size: 12px;
+  background: var(--raised);
+  color: var(--muted);
+  line-height: 22px;
+}
+.file-columns span:last-child,
+.combined .parent-path {
+  margin-left: auto;
+  flex: 0 0 37%;
+  padding-left: 6px;
+}
+.file-columns span:last-child {
+  border-left: 1px solid var(--border);
+}
+.preview-help {
+  font-size: 12px;
+  padding: 4px 10px;
+  color: var(--muted);
+  background: var(--panel);
+}
+.file-preview {
+  border: 0;
+  padding: 0;
+  max-width: 96vw;
+  background: transparent;
+  color: inherit;
+  outline: none;
+}
+.file-preview::backdrop {
+  background: #080c1299;
+}
+.padding-cell {
+  background: repeating-linear-gradient(135deg, transparent 0 3px, #ffffff0b 3px 5px);
 }

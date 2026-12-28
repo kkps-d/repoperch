@@ -1,7 +1,3 @@
 nodeLinker: hoisted
 allowBuilds:
   esbuild: true
-# Seti ships prebuilt SVGs. Only its upstream extraction script uses SVGO.
-overrides:
-  "seti-icons@0.0.4>svgo": "-"
-  "seti-icons@0.0.4>@types/svgo": "-"

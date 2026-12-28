@@ -20,6 +20,6 @@ Use the OS UI sans at 13 px with an 18 px line height. Use a system monospace at
 ## State combinations
 
 - Distinguish focus, selection, current HEAD and hover independently. A selected commit keeps its backing when focus moves to the diff. An active branch has a check and accessible current-state text. Never recolor the entire selected row with its lane color.
-- Preserve file status letters and line signs under selection. Pair connection state with text and last observation time. When names truncate expose full text on focus and hover. Long paths shorten in the middle while preserving filenames.
+- Preserve [file status badges](local-changes.md#status-badges) and line signs under selection. Pair connection state with text and last observation time. When names truncate expose full text on focus and hover. Long paths shorten in the middle while preserving filenames.
 - Verify text contrast of at least 4.5 to 1 and essential control outlines at least 3 to 1 against neighboring surfaces. Supply system-color focus and selection in forced colors. Honor reduced motion. Keep keyboard focus visible during virtual scrolling.
 - Delay progress indicators for 150 ms to avoid flicker. Use stable row placeholders on initial load. Keep existing results during same-target refresh with an updating indicator. Clear old content immediately when the target changes.

@@ -4,11 +4,24 @@
 
 The full-height file column contains a shared filter and view selector, then Unstaged above Staged. The selected path opens a full-height [diff](diff-viewer.md) to the right. The read-only release uses the available height for review. A compact heading above the preview always identifies the chosen side.
 
+## Status badges
+
+Observed in Fork for Windows with a working tree containing new, modified and removed files. A compact square precedes the file type icon. Keep the Git status code in the data and use a separate display label for the tooltip and screen reader.
+
+| Git state | Display | Review |
+| --- | --- | --- |
+| Untracked | Green + | Unstaged. Preview all content as additions. Hide Untracked Files applies here. |
+| Added | Green + | Staged or historical. Keep visible when untracked files are hidden. |
+| Modified | Yellow M | Compare the selected side to its own baseline. |
+| Deleted | Red − | Show old content as removals. |
+
+A missing side is empty. Avoid an extra blank line for a trailing newline. Keep an empty file selectable.
+
 ## Lists
 
-- Offer tree and flat path views. Retain file identity and selection when changing presentation. Folder expansion can differ between lists. Sort by directory and filename. Show status letters, filename and parent path where needed to disambiguate duplicates.
-- Count distinct changed paths in the sidebar. Count entries independently in each section. A staged addition edited again appears as A below and M above. Select by target, side and path ID. Keep only one active preview. Switching sides for the same path changes its endpoints.
-- Filter both lists together. Show visible and total counts and retain counts when folded. An explicit Hide untracked option remains visible while active. Clearing a filter restores the previous selection if still valid.
+- Fork’s View as Tree shows expandable directories before files. View as List shows full relative paths. View as Combined List shows Name and Location columns and keeps Staged and Unstaged separate. Preserve the selected side and path when switching. Remember each view’s presentation. Keep folder expansion independent between lists.
+- Count distinct changed paths in the sidebar. Count entries independently in each section. A staged addition edited again appears as a green + below and a yellow M above. Select by target, side and path ID. Keep only one active preview. Switching sides for the same path changes its endpoints.
+- Filter both lists together. Show visible and total counts and retain counts when folded. An explicit Hide untracked option remains visible while active. Filtering temporarily reveals matching folder descendants. Preview a visible result while the previous selection is hidden. Clearing a filter restores the previous selection if still valid.
 - Handle unmerged paths once in a Conflicts section above the ordinary lists. Show operation and available inputs. Selecting a path opens a pair picker for base, ours, theirs or working content as available. Label rebase roles precisely when known. Missing inputs remain distinguishable from empty files.
 - Dragging across filenames never stages or moves them. Copy path and Open history are available from a row's menu when supported.
 

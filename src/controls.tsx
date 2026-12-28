@@ -1,6 +1,7 @@
 import { useRef, useState, type ReactNode } from 'react'
 
 const paths = {
+  eye: 'M1 10Q10 -2 19 10Q10 22 1 10ZM13 10a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
   open: 'M2 5h5l2 2h8v3M2 5v12h14l2-7H5l-3 7',
   refresh: 'M17 8a7 7 0 1 0-1 6M17 3v5h-5',
   find: 'M14 8a6 6 0 1 1-12 0 6 6 0 0 1 12 0M12 12l6 6',

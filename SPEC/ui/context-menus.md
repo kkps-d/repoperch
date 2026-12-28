@@ -12,13 +12,14 @@ Direct inspection on 2026-12-28. The table records visible commands in order. A 
 | Local branch checked out in another worktree | Open worktree / Push to remote / Merge into current branch, Rebase current onto selected, Interactively Rebase current onto selected / New Branch, New Tag / Tracking ›, Rename, Delete / Copy Branch Name |
 | Single ordinary ancestor below HEAD | New Branch, New Tag / Interactively Rebase current to Here / Reset current to Here / Checkout Commit, Cherry-pick Commit, Revert Commit, Save as Patch / Compare to Local Changes / Copy Commit SHA, Copy Commit Info |
 | Modified file under Commit | Open, External Diff ›, Show in File Explorer / Reset File To › / Blame/Timeline, History, Show in File Tree / Save as / Copy Path, Copy Full Path |
+| Untracked file in Unstaged | Open, External Diff ›, Show in File Explorer / Blame/Timeline, History / Stage, Discard changes / Stage All / Ignore › / Stash 1 File / Save as Patch / Copy Path, Copy Full Path |
 | Regular file in File Tree | Open, Show in File Explorer / Blame/Timeline, History / Save as / Copy Path, Copy Full Path |
 
 Right-clicking a different commit selected it and refreshed the inspector. Right-clicking a sidebar branch revealed its tip. Right-clicking a snapshot file displayed its contents alongside the menu. Menus opened beside the pointer and flipped upward near the bottom edge. File Tree initially showed collapsed folders above root files. Changed files had separate status and type symbols.
 
 Desktop shortcuts varied by focus. Ctrl+C appeared beside Copy Branch Name, Copy Commit SHA or Copy Path. Ctrl+Shift+C appeared beside Copy Commit Info or Copy Full Path. These labels are observations only. Keep native browser copy for selected text.
 
-The inspection did not establish submenu contents, clipboard formatting, or exact menus for HEAD, merge commits, multi-selection, remote refs, tags, stashes, directories, conflicts or staged and unstaged files. Avoid extrapolating the branch example to all refs.
+The inspection did not establish submenu contents, clipboard formatting, or exact menus for HEAD, merge commits, multi-selection, remote refs, tags, stashes, directories, conflicts, staged files or tracked unstaged files. Avoid extrapolating the branch example to all refs.
 
 ## Forkette read-only commands
 
@@ -48,4 +49,4 @@ Copy Commit Info uses full object ID, author, date, blank line, subject and opti
 
 ## File type indicators
 
-Use the locally bundled [Seti icons](https://github.com/elviswolcott/seti-icons) and retain the [MIT notice](../../public/seti-license.txt). Match by basename including special names and compound extensions. Unknown files use the theme default. Keep the existing folder glyph. Reserve a separate slot for Git status in change lists. Icons are decorative, never the only indication of a file name or change. Render the same file icon in Local Changes, Commit, Changes, File Tree and the snapshot header. Never send file names to an icon service.
+Use the locally bundled [Material Icon Theme](https://github.com/material-extensions/vscode-material-icon-theme) and retain the [MIT notice](../../public/material-icon-theme-license.txt). Match by basename including special names and compound extensions. Unknown files use the theme default. Switch between open and closed folder icons with each disclosure. Reserve a separate slot for Git status in change lists. Icons are decorative, never the only indication of a file name or change. Render the same file icon in Local Changes, Commit, Changes, File Tree and the snapshot header. Never send file names to an icon service.

@@ -1,29 +1,46 @@
-import { themeIcons } from 'seti-icons'
+type Associations = Record<string, string>
+declare const __MATERIAL_ICONS__: {
+  names: Associations
+  extensions: Associations
+  closedFolder: string
+  closedFolders: Associations
+  folders: Associations
+  file: string
+  folder: string
+}
 
-const lookup = themeIcons({
-  blue: '#68bcff',
-  grey: '#a1b4c4',
-  'grey-light': '#cee0ef',
-  green: '#95d77c',
-  orange: '#ffad72',
-  pink: '#fa92bc',
-  purple: '#c198ff',
-  red: '#ff8279',
-  white: '#d6dee7',
-  yellow: '#ffda71',
-  ignore: '#8996a4',
-})
+const theme = __MATERIAL_ICONS__
+const base =
+  import.meta.env.BASE_URL + (import.meta.env.DEV ? 'node_modules/material-icon-theme/icons/' : 'icons/')
 
-export function FileIcon({ path }: { path: string }) {
-  const name = path.split('/').at(-1)!
-  const { svg, color } = lookup(name)
-  // Only render SVG supplied by the bundled theme. Paths never enter the markup.
-  return (
-    <span
-      className="file-icon"
-      aria-hidden="true"
-      style={{ fill: color }}
-      dangerouslySetInnerHTML={{ __html: svg }}
-    />
-  )
+function lookup(table: Associations, key: string) {
+  return Object.hasOwn(table, key) ? table[key] : undefined
+}
+
+function fileIcon(name: string) {
+  const exact = lookup(theme.names, name)
+  if (exact) return exact
+  // Prefer compound extensions such as test.ts over ts.
+  for (let dot = name.indexOf('.'); dot >= 0; dot = name.indexOf('.', dot + 1)) {
+    const match = lookup(theme.extensions, name.slice(dot + 1))
+    if (match) return match
+  }
+  return theme.file
+}
+
+export function FileIcon({
+  path,
+  folder = false,
+  expanded = true,
+}: {
+  path: string
+  folder?: boolean
+  expanded?: boolean
+}) {
+  const name = path.split('/').at(-1)!.toLowerCase()
+  const icon = folder
+    ? (lookup(expanded ? theme.folders : theme.closedFolders, name) ??
+      (expanded ? theme.folder : theme.closedFolder))
+    : fileIcon(name)
+  return <img className="file-icon" src={base + icon} alt="" draggable={false} />
 }
