@@ -182,7 +182,7 @@ export function History({
       setInspectorRestore(undefined)
       update({
         historyOid: next,
-        parent: 0,
+        parent: 'all',
         historyPath: undefined,
         compareLocal: false,
         compareLocalPath: undefined,
@@ -214,6 +214,7 @@ export function History({
     setInspectorRestore(undefined)
     update({
       historyOid: next,
+      parent: 'all',
       historySelection: undefined,
       comparison: undefined,
       compareLocal: true,

@@ -13,7 +13,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { useVirtualizer } from '@tanstack/react-virtual'
-import { useInfiniteQuery, useQuery, type UseQueryResult } from '@tanstack/react-query'
+import { useInfiniteQuery, useQueries, useQuery, type UseQueryResult } from '@tanstack/react-query'
 import { ArrowUpDown } from 'lucide-react'
 import type {
   Commit,
@@ -85,10 +85,11 @@ function FileRow({
   choose: () => void
   preview?: () => void
   expanded?: boolean
-  revision?: FileRevision
+  revision?: FileRevision | ((file: Change) => FileRevision)
 }) {
   const menu = useMenu()
   const inspect = useContext(InspectFile)
+  const origin = typeof revision === 'function' ? revision(file) : revision
   return (
     <button
       onContextMenu={(event) => {
@@ -96,8 +97,8 @@ function FileRow({
         menu(event, [
           ['Open', open ?? choose],
           !!inspect &&
-            file.status !== '?' && ['Blame/Timeline…', () => inspect(file, true, revision)],
-          !!inspect && file.status !== '?' && ['History…', () => inspect(file, false, revision)],
+            file.status !== '?' && ['Blame/Timeline…', () => inspect(file, true, origin)],
+          !!inspect && file.status !== '?' && ['History…', () => inspect(file, false, origin)],
           !!reveal && file.status !== 'D' && ['Show in File Tree', reveal],
           null,
           !file.remote && [
@@ -152,6 +153,116 @@ function InlineDiff({ children, preview }: { children: React.ReactNode; preview:
   )
 }
 
+type ParentChange = { file: Change; index: number }
+type ParentChoice = Page['parent']
+
+function parentSelection(parents: string[], value: ParentChoice) {
+  if (parents.length < 2) return 0
+  return typeof value === 'number' && value < parents.length ? value : 'all'
+}
+
+function parentIndices(parents: string[], value: ParentChoice) {
+  return value === 'all' ? parents.map((_, index) => index) : [value]
+}
+
+function groupChanges(results: UseQueryResult<Change[]>[], indices: number[]) {
+  if (results.length === 1) {
+    return {
+      files: results[0].data ?? [],
+      variants: (file: Change) => [{ file, index: indices[0] }],
+    }
+  }
+  const paths = new Map<string, ParentChange[]>()
+  results.forEach((result, position) => {
+    for (const file of result.data ?? []) {
+      const key = file.remote?.pathId ?? file.path
+      const changes = paths.get(key) ?? []
+      changes.push({ file, index: indices[position] })
+      paths.set(key, changes)
+    }
+  })
+  const files = [...paths.values()].map((changes) => changes[0].file)
+  const variants = (file: Change) => paths.get(file.remote?.pathId ?? file.path)!
+  return { files, variants }
+}
+
+function ParentMenu({
+  parents,
+  value,
+  choose,
+  variants,
+}: {
+  parents: string[]
+  value: ParentChoice
+  choose: (parent: ParentChoice) => void
+  variants?: ParentChange[]
+}) {
+  const label = (index: number) => 'Parent ' + (index + 1) + ' · ' + parents[index].slice(0, 12)
+  const options = variants?.map(({ index }) => index) ?? parents.map((_, index) => index)
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button
+          className="parent-menu"
+          variant="outline"
+          aria-label={variants ? 'File parent' : 'Parent'}
+        >
+          {value === 'all' ? 'All' : label(value)}
+          <Icon name="down" />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start">
+        <DropdownMenuRadioGroup value={String(value)}>
+          {!variants && (
+            <DropdownMenuRadioItem value="all" onSelect={() => choose('all')}>
+              All
+            </DropdownMenuRadioItem>
+          )}
+          {options.map((index) => (
+            <DropdownMenuRadioItem key={index} value={String(index)} onSelect={() => choose(index)}>
+              {label(index)}
+            </DropdownMenuRadioItem>
+          ))}
+        </DropdownMenuRadioGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
+}
+
+function ParentPatch({
+  parents,
+  variants,
+  showBasis,
+  children,
+}: {
+  parents: string[]
+  variants: ParentChange[]
+  showBasis: boolean
+  children: (file: Change, index: number) => React.ReactNode
+}) {
+  const [selected, setSelected] = useState(variants[0].index)
+  const current = variants.find(({ index }) => index === selected) ?? variants[0]
+  return (
+    <>
+      {variants.length > 1 ? (
+        <div className="file-parent">
+          <ParentMenu
+            parents={parents}
+            variants={variants}
+            value={current.index}
+            choose={(index) => {
+              if (index !== 'all') setSelected(index)
+            }}
+          />
+        </div>
+      ) : showBasis ? (
+        <div className="file-parent">Parent {current.index + 1}</div>
+      ) : null}
+      {children(current.file, current.index)}
+    </>
+  )
+}
+
 function CommitFiles({
   files,
   comparison,
@@ -161,16 +272,16 @@ function CommitFiles({
   revision,
   ...props
 }: Pick<Props, 'target' | 'preview' | 'setPreview'> & {
-  files: Change[]
+  files?: Change[]
   comparison?: React.ReactNode
   open: (file: Change) => void
   reveal?: (file: Change) => void
   render: (file: Change, preview: boolean, setPreview: Props['setPreview']) => React.ReactNode
-  revision?: FileRevision
+  revision?: (file: Change) => FileRevision
 }) {
   const [expanded, setExpanded] = useState(new Set<string>())
   const [active, setActive] = useState('')
-  const visible = files.slice(0, 100)
+  const visible = files?.slice(0, 100) ?? []
   const id = (file: Change) => file.remote?.pathId ?? file.path
   const all = visible.every((file) => expanded.has(id(file)))
   function show(file: Change) {
@@ -190,11 +301,13 @@ function CommitFiles({
       }}
     >
       <div className="section-title">
-        <span>
-          {files.length} changed {files.length === 1 ? 'file' : 'files'}
-        </span>
+        {files && (
+          <span>
+            {files.length} changed {files.length === 1 ? 'file' : 'files'}
+          </span>
+        )}
         {comparison}
-        {visible.length > 1 && (
+        {files && visible.length > 1 && (
           <div className="commit-files-actions">
             {files.length > visible.length && (
               <Button onClick={() => open(files[0])}>View all changes</Button>
@@ -347,7 +460,7 @@ function Files({
   preview: boolean
   children: (file: Change, side: string) => React.ReactNode
   review?: boolean
-  revision?: FileRevision
+  revision?: FileRevision | ((file: Change) => FileRevision)
   more?: React.ReactNode
 }) {
   const [filter, setFilter] = useState('')
@@ -578,15 +691,16 @@ function Files({
                         }
                         const { file, depth } = entry
                         const path = file.remote?.pathId ?? file.path
-                        const key = revision
-                          ? `${revision.generation}:${revision.oid}:${revision.parent}:${path}`
+                        const origin = typeof revision === 'function' ? revision(file) : revision
+                        const key = origin
+                          ? `${origin.generation}:${origin.oid}:${origin.parent}:${path}`
                           : path
                         return (
                           <FileRow
                             mode={mode}
                             depth={depth}
                             root={root}
-                            revision={revision}
+                            revision={origin}
                             selectRow={() => choose(file, name)}
                             reveal={reveal ? () => reveal(file) : undefined}
                             key={key}
@@ -1174,8 +1288,8 @@ export function LiveInspector({
         ? 'Commit'
         : state.tab
   const parents = commit?.parents ?? []
-  const parent = Math.min(state.parent, Math.max(0, parents.length - 1))
-  const revision = { oid, parent: parents[parent], generation }
+  const parent = parentSelection(parents, state.parent)
+  const indices = parentIndices(parents, parent)
   function revealPath(file: Change) {
     if (!target.filesEnabled || !file.remote) return
     update({
@@ -1186,17 +1300,20 @@ export function LiveInspector({
       treeDirectoryPathIds: file.remote.directoryPathIds ?? [],
     })
   }
-  const paths = useQuery({
-    ...commitChangesQuery(
-      target,
-      generation,
-      oid,
-      renewal,
-      parents.length ? parent + 1 : undefined,
-    ),
-    enabled: !!commit && !state.collapsed && tab !== 'File Tree' && !local && !pair && count <= 2,
+  const paths = useQueries({
+    queries: indices.map((index) => ({
+      ...commitChangesQuery(
+        target,
+        generation,
+        oid,
+        renewal,
+        parents.length ? index + 1 : undefined,
+      ),
+      enabled: !!commit && !state.collapsed && tab !== 'File Tree' && !local && !pair && count <= 2,
+    })),
   })
-  const files = paths.data ?? []
+  const { files, variants } = groupChanges(paths, indices)
+  const revision = (file: Change) => ({ oid, parent: parents[variants(file)[0].index], generation })
   const detailsScroll = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
     if (detailsScroll.current) detailsScroll.current.scrollTop = restoreScroll
@@ -1204,26 +1321,62 @@ export function LiveInspector({
   const chosen = files.find((file) => file.remote?.pathId === state.historyPath) ?? files[0]
   const retry = (error: Error | null) =>
     error instanceof ApiError && error.code === 'CURSOR_EXPIRED' ? restart : undefined
-  const basis = parents.length ? 'Parent ' + (parent + 1) : 'Empty tree'
+  const pending = paths.find((result) => !result.data)
+  const failed = paths.filter((result) => result.isError)
+  const notice = (failed.length ? failed : pending ? [pending] : []).map((result) => {
+    const index = indices[paths.indexOf(result)]
+    return (
+      <ReadState
+        key={index}
+        result={result}
+        label={parents.length > 1 ? 'files for parent ' + (index + 1) : 'changed files'}
+        retry={retry(result.error)}
+      />
+    )
+  })
   const comparison =
     parents.length > 1 ? (
-      <NativeSelect
-        aria-label="Parent"
+      <ParentMenu
+        parents={parents}
         value={parent}
-        onChange={(event) => update({ parent: Number(event.target.value) })}
-      >
-        {parents.map((id, index) => (
-          <option key={id} value={index}>
-            Parent {index + 1} · {id.slice(0, 12)}
-          </option>
-        ))}
-      </NativeSelect>
+        choose={(next) => update({ parent: next, historyPath: chosen?.remote?.pathId })}
+      />
     ) : (
-      <span>
-        {basis}
-        {parents[0] && ' · ' + parents[0].slice(0, 12)}
-      </span>
+      <span>{parents[0] ? 'Parent 1 · ' + parents[0].slice(0, 12) : 'Empty tree'}</span>
     )
+  function renderDiff(
+    file: Change,
+    inline = false,
+    preview = props.preview,
+    setPreview = props.setPreview,
+  ) {
+    return (
+      <ParentPatch
+        key={oid + ':' + file.remote?.pathId}
+        parents={parents}
+        variants={variants(file)}
+        showBasis={inline && parent === 'all'}
+      >
+        {(change, index) =>
+          change.remote && (
+            <RemoteDiff
+              {...props}
+              key={change.remote.comparisonId}
+              inline={inline}
+              preview={preview}
+              setPreview={setPreview}
+              target={target}
+              file={change.remote}
+              side={parents.length ? 'Parent ' + (index + 1) : 'Empty tree'}
+              revision={oid}
+              snapshot={generation}
+              refreshComparison={restart}
+            />
+          )
+        }
+      </ParentPatch>
+    )
+  }
   return (
     <section className={'inspector ' + (state.collapsed ? 'collapsed' : '')}>
       <Tabs
@@ -1401,31 +1554,16 @@ export function LiveInspector({
                   {...props}
                   target={target}
                   key={generation + ':' + oid + ':' + renewal + ':' + parent}
-                  files={files}
+                  files={pending ? undefined : files}
                   revision={revision}
                   reveal={target.filesEnabled ? revealPath : undefined}
                   comparison={comparison}
                   open={(file) => update({ historyPath: file.remote?.pathId, tab: 'Changes' })}
                   render={(file, preview, setPreview) =>
-                    file.remote && (
-                      <RemoteDiff
-                        {...props}
-                        inline
-                        preview={preview}
-                        setPreview={setPreview}
-                        target={target}
-                        file={file.remote}
-                        side={basis}
-                        revision={oid}
-                        snapshot={generation}
-                        refreshComparison={restart}
-                      />
-                    )
+                    renderDiff(file, true, preview, setPreview)
                   }
                 />
-                {(!paths.data || paths.isError) && (
-                  <ReadState result={paths} label="changed files" retry={retry(paths.error)} />
-                )}
+                {notice}
               </div>
             ) : (
               <>
@@ -1438,10 +1576,8 @@ export function LiveInspector({
                     {comparison}
                   </div>
                 </div>
-                {(!paths.data || paths.isError) && (
-                  <ReadState result={paths} label="changed files" retry={retry(paths.error)} />
-                )}
-                {paths.data && (
+                {notice}
+                {!pending && (
                   <Files
                     root={target.path}
                     sections={{ Changes: files }}
@@ -1452,20 +1588,7 @@ export function LiveInspector({
                     preview={props.preview}
                     show={() => props.setPreview(true)}
                   >
-                    {(file) =>
-                      file.remote && (
-                        <RemoteDiff
-                          {...props}
-                          key={oid + ':' + parent + ':' + file.remote.pathId}
-                          target={target}
-                          file={file.remote}
-                          side={basis}
-                          revision={oid}
-                          snapshot={generation}
-                          refreshComparison={restart}
-                        />
-                      )
-                    }
+                    {(file) => renderDiff(file)}
                   </Files>
                 )}
               </>
@@ -1488,33 +1611,70 @@ export function Inspector(
   const pair = state.selected.length === 2
   const [to, from] = state.selected
   const commit = useMemo(() => target.revision(to), [target, to])
-  const baseline = pair ? from : commit.parents[state.parent]
-  const parent = useMemo(
-    () => (baseline === undefined ? undefined : target.revision(baseline)),
-    [target, baseline],
-  )
+  const parent = pair ? target.revision(from) : undefined
   const localComparison = state.compareLocal && !pair && state.tab === 'Changes'
   const snapshot = state.tab === 'File Tree'
   const count = state.selected.length
-  const result = useQuery({
-    ...inspectionQuery(
-      target,
-      {
-        to,
-        from: baseline,
-        kind: snapshot ? 'tree' : localComparison ? 'working' : 'changes',
-      },
-      props.working,
-      props.version,
-    ),
-    enabled: !state.collapsed && count <= 2,
+  const parents = commit.parents.map((index) => target.revision(index).id)
+  const choice = parentSelection(parents, state.parent)
+  const comparingParents = !pair && !snapshot && !localComparison
+  const indices = comparingParents ? parentIndices(parents, choice) : [0]
+  const results = useQueries({
+    queries: indices.map((index) => ({
+      ...inspectionQuery(
+        target,
+        {
+          to,
+          from: pair ? from : commit.parents[index],
+          kind: snapshot ? 'tree' : localComparison ? 'working' : 'changes',
+        },
+        props.working,
+        props.version,
+      ),
+      enabled: !state.collapsed && count <= 2,
+    })),
   })
-  const list = result.data ?? []
-  const files = list
+  const result = results.find((item) => item.isError) ?? results.find((item) => !item.data)
+  const { files, variants } = groupChanges(results, indices)
   const chosen = files.find((file) => file.path === state.path) ?? files[0]
+  const comparison = comparingParents && parents.length > 1 && (
+    <ParentMenu
+      parents={parents}
+      value={choice}
+      choose={(next) => update({ parent: next, path: chosen?.path ?? '' })}
+    />
+  )
+  function renderDiff(file: Change, inline = false, preview = props.preview) {
+    return (
+      <ParentPatch
+        key={commit.id + ':' + file.path}
+        parents={parents}
+        variants={variants(file)}
+        showBasis={inline && choice === 'all'}
+      >
+        {(change, index) => (
+          <Diff
+            {...props}
+            key={index}
+            inline={inline}
+            preview={preview}
+            file={change}
+            caption={
+              localComparison
+                ? 'Commit → Working tree'
+                : pair
+                  ? 'From → To'
+                  : parents.length > 1
+                    ? 'Parent ' + (index + 1) + ' → Commit'
+                    : 'Parent → Commit'
+            }
+          />
+        )}
+      </ParentPatch>
+    )
+  }
   return (
     <section className={'inspector ' + (state.collapsed ? 'collapsed' : '')}>
-      {result.data && result.isError && <ReadState result={result} label="commit files" />}
       <Tabs
         value={state.tab}
         onValueChange={(tab) => {
@@ -1561,8 +1721,11 @@ export function Inspector(
                   Copy IDs
                 </Button>
               </div>
-            ) : !result.data ? (
-              <ReadState result={result} label="commit files" />
+            ) : result ? (
+              <>
+                {comparison}
+                <ReadState result={result} label="commit files" />
+              </>
             ) : state.tab === 'Commit' ? (
               <div className="commit-detail scroll">
                 <div className="metadata">
@@ -1604,19 +1767,12 @@ export function Inspector(
                 {commit.body && <p>{commit.body}</p>}
                 <CommitFiles
                   {...props}
-                  key={commit.id + ':' + state.parent}
-                  files={list}
+                  key={commit.id + ':' + choice}
+                  files={files}
+                  comparison={comparison}
                   open={(file) => update({ tab: 'Changes', path: file.path })}
                   reveal={(file) => update({ tab: 'File Tree', path: file.path })}
-                  render={(file, preview) => (
-                    <Diff
-                      {...props}
-                      inline
-                      preview={preview}
-                      file={file}
-                      caption="Parent → Commit"
-                    />
-                  )}
+                  render={(file, preview) => renderDiff(file, true, preview)}
                 />
               </div>
             ) : (
@@ -1649,20 +1805,8 @@ export function Inspector(
                         → Working tree <Icon name="close" />
                       </Button>
                     )}
-                    {!localComparison && !pair && !snapshot && (
-                      <NativeSelect
-                        aria-label="Parent"
-                        value={state.parent}
-                        onChange={(event) => update({ parent: Number(event.target.value) })}
-                      >
-                        {commit.parents.map((index, i) => (
-                          <option key={index} value={i}>
-                            Parent {i + 1} · {target.revision(index).id.slice(0, 7)}
-                          </option>
-                        ))}
-                        {!commit.parents.length && <option>Empty tree</option>}
-                      </NativeSelect>
-                    )}
+                    {comparison}
+                    {comparingParents && !parents.length && <span>Empty tree</span>}
                   </div>
                 </div>
                 <Files
@@ -1696,18 +1840,7 @@ export function Inspector(
                         </div>
                       </section>
                     ) : (
-                      <Diff
-                        {...props}
-                        key={chosen.path}
-                        file={chosen}
-                        caption={
-                          localComparison
-                            ? 'Commit → Working tree'
-                            : pair
-                              ? 'From → To'
-                              : 'Parent → Commit'
-                        }
-                      />
+                      renderDiff(chosen)
                     )
                   }
                 </Files>

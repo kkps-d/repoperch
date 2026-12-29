@@ -5,6 +5,23 @@
   padding: 6px 0;
 }
 
+.section-title .parent-menu {
+  margin-left: 0;
+  color: var(--foreground);
+}
+
+.parent-menu {
+  height: 28px;
+  font-size: 12px;
+}
+
+.file-parent {
+  padding: 4px 8px;
+  background: var(--card);
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+
 .commit-files-actions {
   display: flex;
   flex-wrap: wrap;

@@ -13,10 +13,10 @@ Give each row a separate icon button named for its file that opens **Changes** w
 | Tab | Contents | Interaction |
 | --- | --- | --- |
 | Commit | Author, committer if different, timestamps and offsets, refs, full ID, ordered parents, subject, body and paths | Copy ID, activate a parent, expand a file inline or expand all visible paths with bounded lazy loading |
-| Changes | Revision strip with chosen parent, searchable path tree on the left, diff on the right | Default to first parent. Choose another parent to recompute the tree and diff. Preserve a surviving path. |
+| Changes | Revision strip with chosen parent, searchable path tree on the left, diff on the right | Default to All for merges. Choose a parent to filter the tree and diff. Preserve a surviving path. |
 | File Tree | Entire selected snapshot with directory tree and read-only content | Load directories on demand. Keep the selected path when stepping through history. Show a missing-path state if absent. |
 
-Select a root commit against the empty tree. A merge offers numbered parent IDs and subjects. The parent link navigates, while the comparison selector changes the baseline in place. A deleted file can open its parent version. The file menu offers History and Blame when available. History lists revisions touching the selected path. Blame aligns line text with the responsible revision and links to it. Back restores the previously read line.
+Select a root commit against the empty tree. The parent link navigates, while the comparison selector changes the baseline in place. In Commit and Changes, use a shadcn dropdown with All and numbered parent IDs. All shows the union of changed paths in parent order. A path changed against several parents appears once. Its diff starts with the first applicable parent and offers a file-specific selector for the other comparisons. A deleted file can open its parent version. The file menu offers History and Blame when available. History lists revisions touching the selected path. Blame aligns line text with the responsible revision and links to it. Back restores the previously read line.
 
 ## Two revisions
 

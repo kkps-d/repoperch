@@ -93,7 +93,7 @@ export function FileTools({
                   tab: 'Commit',
                   selected: [index],
                   compareLocal: false,
-                  parent: 0,
+                  parent: 'all',
                   scope: null,
                   expanded: false,
                   collapsed: false,

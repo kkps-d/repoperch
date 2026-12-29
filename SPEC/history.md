@@ -29,7 +29,7 @@ Show the author timestamp in the browser’s local time zone in the All Commits 
 
 ### Commit inspector
 
-Click or arrow to select. Update metadata first, then changed paths and the selected diff. Ignore late results after a different selection. Show full message, author and committer, time zones, full copyable ID, labels and ordered parents. A root compares against the empty tree. Default merges to parent one and keep the chosen parent visible. Changing parent reloads paths and the [diff](diffs.md). Back restores row, scroll and inspector state.
+Click or arrow to select. Update metadata first, then changed paths and the selected diff. Ignore late results after a different selection. Show full message, author and committer, time zones, full copyable ID, labels and ordered parents. A root compares against the empty tree. Default merges to All and keep the chosen parent visible. Combine paths from each parent comparison, keeping each path once. Changing parent updates paths and the [diff](diffs.md). Back restores row, scroll and inspector state.
 
 ## Reference and file navigation
 

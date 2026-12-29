@@ -15,7 +15,7 @@ Use disposable, writable fixtures. Run the agent under the account that owns the
 | Rename a file, change its mode, delete another and add a path containing spaces, Unicode or a leading dash. Include tabs where supported. | Path identity survives parsing and navigation. Both rename paths and mode changes remain visible. |
 | Inspect a CRLF file, a missing final newline, a binary, a very long line, an LFS pointer and a symlink outside the root. | Correct line positions, bounded previews and no traversal or downloads. |
 | Compare a replacement with unequal line counts in both layouts, then toggle wrapping and whitespace. | Blank padding has no number. Hunk navigation and the reading position survive layout changes. |
-| Load a root, a merge and an octopus merge. Switch parent selection. | Roots use the empty tree. Each parent produces its own file list. Parent links preserve order. |
+| Load a root, a merge and an octopus merge. Switch parent selection. | Roots use the empty tree. All shows each changed path once. Verify each applicable parent diff on a shared path. Each parent produces its own file list. Parent links preserve order. |
 | Page a graph one row at a time and again in pages of 100. Advance a branch midway. | For the same frozen roots, node IDs, colors and edges match. New history is offered separately. |
 | Open linked worktrees. Change a common ref and edit a file in only one checkout. | Shared labels refresh in both tabs. Each checkout keeps its own index and file data. |
 | Disconnect one host, reconnect after an event gap, then revoke authorization. | Stale data is labeled, other hosts work, a full resync follows the gap and revoked data is purged. |

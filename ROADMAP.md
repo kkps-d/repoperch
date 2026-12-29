@@ -8,6 +8,8 @@ Forkette lets one person review work by coding agents across headless computers 
 
 ## Where to resume
 
+**Merge review.** Commit and Changes now default to All for merges. Forkette combines real Git parent comparisons by path and lets reviewers switch the baseline for a shared file. The demo also supports the selector, including three-parent merges. See [commit inspector](SPEC/ui/commit-inspector.md). TypeScript and the production build passed with the existing bundle-size warning. All 49 Chrome tests passed across runs. Two picker tests needed a rerun with temporary repositories inside the workspace. Checked the offline roadmap and merge inspector at 390 and 1440 pixels. The next milestone remains 3F.
+
 **4E, 4F and 4H implemented.** [Review workflows](SPEC/ui/fork-review.md) now use real Git. Right-click one commit to compare with tracked local changes, inspect supported raster diffs or open Repository Statistics from the checkout header. The gateway and native agent need updating together. The demo retains its simulated local comparison. Reflog remains deferred.
 
 **4E, 4F and 4H verification.** All 76 Vitest and 46 Chrome tests passed, including two local agents through the gateway, live edits on a partially staged path, image controls and inclusive date filtering. The four affected Chrome tests passed again after the image layout fix. Checked the offline roadmap at 390 and 1440 pixels. The production build passed with a bundle-size warning. Rebuilt the Windows x64 agent and verified its checksum and startup. No services were installed.
@@ -31,7 +33,7 @@ The 4A production build, 62 Vitest tests and 37 Chrome tests passed. Coverage in
 | 1 · Frontend and workflow | Complete through `1481939` | Fork-style workspace, tabs, panes, keyboard navigation, context menus, file icons and diff review. The demo exercises history, search, blame and simulated edits. |
 | 2A · Backend foundation | Implemented | Loopback Fastify service, shared Zod contracts, native Git runner, registered repositories and explicitly registered linked worktrees. |
 | 2B · Local Changes | Implemented | Live staged, unstaged, untracked and conflicted paths, including partial staging. Snapshot-based comparisons, unified, split and Whole file views, manual refresh and stale comparison recovery. |
-| 2C · History and graph | Implemented | Real paged history, branch and tag decorations, parent navigation, commit details, root and merge comparisons and historical diffs. |
+| 2C · History and graph | Implemented | Real paged history, branch and tag decorations, parent navigation, commit details, merge files across all parents and historical diffs. |
 | 2D · Automatic refresh | Implemented | Active checkout SSE, coalesced filesystem events, linked-worktree invalidation, reconnect, polling fallback and separate prompts for new history. |
 
 **Handoff.** The 2A/2B foundation is committed as `a5e3c9b` and 2C/2D as `31e8f47`. The 2C/2D implementation passed type checking, production build, 47 Vitest tests and 21 Playwright tests in Chrome. Tests use disposable repositories, including linked worktrees, a three-parent merge, a bare SHA-256 repository and a graph spanning multiple pages. See [verification commands](README.md#verify).

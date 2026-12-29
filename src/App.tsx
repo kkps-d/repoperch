@@ -698,7 +698,7 @@ function Workspace({
       historyPath: undefined,
       historySelection: undefined,
       comparison: undefined,
-      parent: 0,
+      parent: stash ? 0 : 'all',
       collapsed: false,
       expanded: false,
       compareLocal: false,
@@ -726,7 +726,7 @@ function Workspace({
         initialized: true,
         collapsed: false,
         expanded: false,
-        parent: 0,
+        parent: 'all',
         scope: null,
         tab: 'Changes',
         compareLocal: false,
@@ -841,7 +841,7 @@ function Workspace({
       view: 'All Commits',
       selected: indices,
       compareLocal: false,
-      parent: 0,
+      parent: 'all',
       tab: indices.length > 1 ? 'Changes' : state.tab,
       collapsed: false,
     })
@@ -860,7 +860,7 @@ function Workspace({
             historyPath: undefined,
             historySelection: undefined,
             comparison: undefined,
-            parent: 0,
+            parent: 'all',
           }
         : {}),
     })
