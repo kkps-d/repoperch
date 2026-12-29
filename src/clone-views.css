@@ -248,7 +248,10 @@
   width: 100%;
 }
 .clone-overview {
-  padding: 28px clamp(16px, 3vw, 42px);
+  width: 100%;
+  max-width: 1200px;
+  margin-inline: auto;
+  padding: clamp(28px, 5vw, 80px) clamp(16px, 3vw, 42px) 28px;
 }
 .clone-overview .clone-heading,
 .clone-overview .clone-controls,
