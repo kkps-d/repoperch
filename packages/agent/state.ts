@@ -13,7 +13,7 @@ export async function statePath(path: string) {
     !samePath(await realpath(directory), directory) ||
     (process.platform !== 'win32' && ((info.mode & 0o077) !== 0 || info.uid !== process.getuid?.()))
   ) {
-    throw new Error('The agent state directory must be private and owned by the service account.')
+    throw new Error('The state directory must be private and owned by the service account.')
   }
   return directory
 }
@@ -36,7 +36,7 @@ export async function readState<T extends z.ZodType>(
     info.size > 8 * 1024 * 1024 ||
     (process.platform !== 'win32' && ((info.mode & 0o077) !== 0 || info.uid !== process.getuid?.()))
   ) {
-    throw new Error(`Agent state file ${name} must be private and owned by the service account.`)
+    throw new Error(`State file ${name} must be private and owned by the service account.`)
   }
   return schema.parse(JSON.parse(await readFile(path, 'utf8')))
 }

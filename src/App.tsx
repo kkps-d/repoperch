@@ -1,4 +1,4 @@
-import { useClones } from './useClones'
+import { pruneLocalClones, useClones } from './useClones'
 import { demoGraph } from './data/clones'
 import { CloneGroupsDialog } from './CloneGroups'
 import { CloneMenu, CompareClones, Repositories } from './CloneViews'
@@ -81,6 +81,18 @@ type Navigation = {
 }
 
 const inventoryNotice = 'forkette.inventory-notice'
+const launchShortcut = (event: KeyboardEvent) =>
+  (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k'
+
+function BrowseFoldersAction({ browse }: { browse: () => void }) {
+  return (
+    <div className="quick-launch-actions">
+      <Button variant="secondary" onClick={browse}>
+        <Icon name="folder" /> Browse folders
+      </Button>
+    </div>
+  )
+}
 
 export function App({
   provider,
@@ -88,10 +100,15 @@ export function App({
   ...navigation
 }: Navigation & { provider: Provider<AnyCheckout>; account?: Account }) {
   const namespace = account ? 'lan.' + account.userId : provider.namespace
+  const standalone = !account && provider.namespace === 'live'
+  const canManage = !!account || standalone
+  const managerLabel = standalone ? 'Manage local repositories' : 'Hosts'
   const inventory = ['inventory', namespace]
   const client = useQueryClient()
-  const [hostsOpen, setHostsOpen] = useState(false)
+  const [manager, setManager] = useState<'manage' | 'browse'>()
+  const [managerSelection, setManagerSelection] = useState(0)
   const [launchOpen, setLaunchOpen] = useState(false)
+  const launchOpener = useRef<HTMLButtonElement>(null)
   const hosts = useQuery({
     queryKey: ['hosts', namespace],
     queryFn: account ? ({ signal }) => readHosts(signal) : skipToken,
@@ -102,9 +119,9 @@ export function App({
   const result = useQuery({
     queryKey: inventory,
     queryFn: ({ signal }) => provider.inventory(signal),
-    refetchInterval: account ? 8000 : false,
+    refetchInterval: canManage ? 8000 : false,
     refetchIntervalInBackground: true,
-    refetchOnWindowFocus: account ? 'always' : false,
+    refetchOnWindowFocus: canManage ? 'always' : false,
   })
   const previous = useRef<AnyCheckout[]>([])
 
@@ -119,7 +136,13 @@ export function App({
     if (!result.data) return
     const visible = new Set(result.data.map(identity))
     purge(previous.current.filter((item) => !visible.has(identity(item))))
-    if (account && !result.data.length && previous.current.length) {
+    if (standalone) pruneLocalClones(client, namespace, result.data)
+    if (canManage && !result.data.length && previous.current.length) {
+      if (standalone && navigation.route) {
+        const key = identity(navigation.route)
+        if (previous.current.some((item) => identity(item) === key))
+          navigation.navigate(undefined, true)
+      }
       try {
         localStorage.removeItem(workspaceKey(namespace))
       } catch {
@@ -130,22 +153,24 @@ export function App({
   }, [result.data])
 
   useEffect(() => {
-    if (!account) return
+    if (!canManage) return
     const reconcile = (event: StorageEvent) => {
       if (event.key === inventoryNotice) {
-        void client.invalidateQueries({ queryKey: ['clone-groups', namespace] })
+        void client.invalidateQueries({
+          queryKey: ['clone-groups', namespace],
+        })
         void result.refetch()
-        void hosts.refetch()
+        if (account) void hosts.refetch()
       }
     }
     window.addEventListener('storage', reconcile)
     return () => window.removeEventListener('storage', reconcile)
-  }, [account?.userId])
+  }, [namespace, canManage])
 
   function publishInventory() {
-    void client.invalidateQueries({ queryKey: ['clone-groups', namespace] })
+    if (account) void client.invalidateQueries({ queryKey: ['clone-groups', namespace] })
     void result.refetch()
-    void hosts.refetch()
+    if (account) void hosts.refetch()
     try {
       localStorage.setItem(inventoryNotice, crypto.randomUUID())
     } catch {
@@ -160,8 +185,14 @@ export function App({
         ? current
         : [...current, checkout(item)],
     )
-    navigation.navigate(item.target)
+    openManagedCheckout(item.target)
     publishInventory()
+  }
+
+  function openManagedCheckout(target: Target) {
+    setManagerSelection((selection) => selection + 1)
+    navigation.navigate(target)
+    setManager(undefined)
   }
 
   async function remove(target: Target | string) {
@@ -182,28 +213,40 @@ export function App({
     publishInventory()
   }
 
-  const openHosts = account
-    ? () => {
-        setLaunchOpen(false)
-        setHostsOpen(true)
+  function showManager(page: 'manage' | 'browse') {
+    setLaunchOpen(false)
+    setManager(page)
+  }
+  const openHosts = canManage ? () => showManager('manage') : undefined
+  const browseFolders = canManage ? () => showManager(standalone ? 'browse' : 'manage') : undefined
+  const empty = result.data?.length === 0
+  useEffect(() => {
+    if (!empty || !canManage) return
+    document.title = 'Forkette'
+    const keys = (event: KeyboardEvent) => {
+      if (!event.defaultPrevented && !manager && launchShortcut(event)) {
+        event.preventDefault()
+        setLaunchOpen((open) => !open)
       }
-    : undefined
-  const empty = !result.data?.length
+    }
+    window.addEventListener('keydown', keys)
+    return () => window.removeEventListener('keydown', keys)
+  }, [empty, canManage, manager])
   return (
     <>
-      {empty && account && (
+      {empty && openHosts && (
         <header>
           <div className="toolbar">
             <div className="brand">
               <GitFork aria-hidden size={20} strokeWidth={2.2} />
               Forkette
             </div>
-            <div className="tools">
-              <Action icon="open" label="Open" click={() => setLaunchOpen(true)}>
-                Open
-              </Action>
-              <Action icon="host" label="Hosts" click={openHosts!}>
-                Hosts <Icon name="down" />
+            <div className="tools empty-tools">
+              <Button ref={launchOpener} aria-label="Open" onClick={() => setLaunchOpen(true)}>
+                <Icon name="open" /> Open
+              </Button>
+              <Action icon={standalone ? 'folder' : 'host'} label={managerLabel} click={openHosts}>
+                {standalone ? 'Local repositories' : 'Hosts'}
               </Action>
             </div>
           </div>
@@ -214,12 +257,12 @@ export function App({
         (empty ? (
           !result.isError && (
             <>
-              {navigation.route && account && (
+              {navigation.route && canManage && (
                 <p className="banner" role="status">
                   This checkout is no longer registered.
                 </p>
               )}
-              <EmptyInventory refresh={() => void result.refetch()} browse={openHosts} />
+              <EmptyInventory refresh={() => void result.refetch()} browse={browseFolders} />
             </>
           )
         ) : (
@@ -227,30 +270,57 @@ export function App({
             {...navigation}
             provider={provider}
             targets={result.data}
-            {...{ namespace, account, openHosts }}
+            {...{
+              namespace,
+              account,
+              openHosts,
+              standalone,
+              browseFolders,
+              managerSelection,
+            }}
             hosts={hosts.data}
           />
         ))}
-      {launchOpen && account && (
+      {launchOpen && empty && canManage && (
         <Dialog open onOpenChange={setLaunchOpen}>
-          <DialogContent className="popup Open" aria-describedby={undefined}>
+          <DialogContent
+            className="popup Open"
+            aria-describedby={undefined}
+            onOpenAutoFocus={(event) => {
+              const button = document.querySelector<HTMLButtonElement>(
+                '.quick-launch-actions button',
+              )
+              if (button) {
+                event.preventDefault()
+                button.focus()
+              }
+            }}
+            onCloseAutoFocus={(event) => {
+              event.preventDefault()
+              if (!manager && document.activeElement === document.body)
+                launchOpener.current?.focus()
+            }}
+          >
             <div className="header">
               <DialogTitle className="lan-title">Quick Launch</DialogTitle>
+              <DialogClose asChild>
+                <Button aria-label="Close">
+                  <Icon name="close" />
+                </Button>
+              </DialogClose>
             </div>
             <p>No repositories available</p>
-            <Button onClick={openHosts}>Browse folders</Button>
+            {browseFolders && <BrowseFoldersAction browse={browseFolders} />}
           </DialogContent>
         </Dialog>
       )}
-      {hostsOpen && account && (
+      {manager && canManage && (
         <HostsDialog
-          {...{ account, hosts, add, remove }}
+          {...(account ? { account, hosts } : { start: manager })}
+          {...{ add, remove }}
           checkouts={result.data ?? []}
-          close={() => setHostsOpen(false)}
-          open={(item) => {
-            navigation.navigate(item)
-            setHostsOpen(false)
-          }}
+          close={() => setManager(undefined)}
+          open={openManagedCheckout}
         />
       )}
     </>
@@ -277,6 +347,9 @@ function Workspace({
   account,
   hosts,
   openHosts,
+  standalone,
+  browseFolders,
+  managerSelection,
 }: Navigation & {
   provider: Provider<AnyCheckout>
   targets: AnyCheckout[]
@@ -284,6 +357,9 @@ function Workspace({
   account?: Account
   hosts?: Host[]
   openHosts?: () => void
+  standalone: boolean
+  browseFolders?: () => void
+  managerSelection: number
 }) {
   const storageKey = workspaceKey(namespace)
   const [saved] = useState(() =>
@@ -305,7 +381,8 @@ function Workspace({
   const unavailable = !!route && requested < 0
   const visible = !unavailable && (requested >= 0 || tabs.length > 0)
   const hostFor = (id: string) => hosts?.find((host) => host.id === id)
-  const hostName = (id: string) => hostFor(id)?.name ?? id
+  const hostName = (id: string) =>
+    hostFor(id)?.name ?? (standalone && id === 'local' ? 'Local' : id)
   const hostOffline = (id: string) => hostFor(id)?.online === false
   const setActive = (i: number) => navigate(targets[i])
   useEffect(() => {
@@ -313,7 +390,10 @@ function Workspace({
       setActiveId(checkoutKey)
       setTabIds((current) => (current.includes(checkoutKey) ? current : [...current, checkoutKey]))
       setPanel((current) => (current === 'Open' ? '' : current))
-    } else if (unavailable && !account) {
+    } else if (unavailable && standalone && tabIds.includes(identity(route))) {
+      const next = tabs.at(-1)
+      navigate(next === undefined ? undefined : targets[next], true)
+    } else if (unavailable && !account && !standalone) {
       setPanel((current) => current || 'Open')
     } else if (!unavailable && tabs.length) {
       navigate(target, true)
@@ -356,8 +436,13 @@ function Workspace({
       ),
     [targets, ids, pagesById],
   )
-  const [manualHistoryRefresh, setManualHistoryRefresh] = useState<{ key: string; time: number }>()
-  const [panel, setPanel] = useState(account || saved.tabs.length || requested >= 0 ? '' : 'Open')
+  const [manualHistoryRefresh, setManualHistoryRefresh] = useState<{
+    key: string
+    time: number
+  }>()
+  const [panel, setPanel] = useState(
+    account || standalone || saved.tabs.length || requested >= 0 ? '' : 'Open',
+  )
   const [drawer, setDrawer] = useState(false)
   const [hidden, setHidden] = useState(saved.hidden)
   const demo = import.meta.env.DEV ? provider.scenarios : undefined
@@ -459,7 +544,10 @@ function Workspace({
   const panelContent = useRef<HTMLDivElement>(null)
   const panelOpener = useRef<HTMLElement | null>(null)
   useLayoutEffect(() => {
-    if (panel) panelContent.current?.querySelector<HTMLElement>(panelControls)?.focus()
+    if (panel)
+      panelContent.current
+        ?.querySelector<HTMLElement>(panel === 'Open' ? 'input' : panelControls)
+        ?.focus()
   }, [panel])
   const narrow = size.width < 1000
   const body = size.height - 100
@@ -561,7 +649,11 @@ function Workspace({
       }
       if (item.live) {
         positions.current.delete(JSON.stringify([ids[index], item.generation]))
-        updateAt(index, { ...patch, historyOid: oid, historyScroll: undefined })
+        updateAt(index, {
+          ...patch,
+          historyOid: oid,
+          historyScroll: undefined,
+        })
       } else {
         const side = clones.props.pair?.findIndex((x) => identity(x) === identity(item))
         const branch = side === 0 || side === 1 ? clones.props.branches[side] : ''
@@ -572,6 +664,16 @@ function Workspace({
   })
   const overview = clones.view === 'overview'
   const comparing = clones.view === 'compare'
+  useLayoutEffect(() => {
+    if (!managerSelection) return
+    clones.exit()
+    setPanel('')
+    setDrawer(false)
+    setPreview(false)
+  }, [managerSelection])
+  useEffect(() => {
+    if (standalone && unavailable && tabIds.includes(identity(route))) clones.exit()
+  }, [standalone, unavailable, route, tabIds])
   function open(index: number) {
     if (index < 0) return
     clones.exit()
@@ -635,7 +737,9 @@ function Workspace({
     areas: InvalidationArea[],
     signal?: AbortSignal,
   ) {
-    void client.invalidateQueries({ queryKey: [...targetKey(checkout), 'clones'] })
+    void client.invalidateQueries({
+      queryKey: [...targetKey(checkout), 'clones'],
+    })
     const refs = areas.includes('refs') || areas.includes('resync')
     const local = async () => {
       if (checkout.bare) return
@@ -741,7 +845,9 @@ function Workspace({
       if (
         event.defaultPrevented ||
         document.querySelector('[data-slot="sheet-content"]') ||
-        document.querySelector('[data-slot="dialog-content"]:not(.popup)[data-state="open"]')
+        document.querySelector(
+          '[data-slot="dialog-content"]:not(.popup)[data-state="open"], .lan-popup[data-state="open"]',
+        )
       )
         return
       if (event.key === 'Escape' && !panel) {
@@ -749,7 +855,7 @@ function Workspace({
         else if (drawer) setDrawer(false)
         else if (state.expanded) update({ expanded: false })
       }
-      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+      if (launchShortcut(event)) {
         event.preventDefault()
         show('Open')
       }
@@ -763,7 +869,10 @@ function Workspace({
         { name: 'Repositories', run: clones.props.overview },
         { name: 'Compare clones', run: clones.showCompare },
         { name: 'Manage clones', run: clones.props.manage },
-        { name: 'Refresh', run: comparing || overview ? clones.props.refresh : refresh },
+        {
+          name: 'Refresh',
+          run: comparing || overview ? clones.props.refresh : refresh,
+        },
         ...(overview || comparing || (target.live && state.view === 'All Commits')
           ? []
           : [{ name: 'Find', run: find }]),
@@ -1098,11 +1207,21 @@ function Workspace({
       </footer>
     </aside>
   )
-  const props = { state, update, target, split, setSplit, preview, setPreview, diffScroll }
+  const props = {
+    state,
+    update,
+    target,
+    split,
+    setSplit,
+    preview,
+    setPreview,
+    diffScroll,
+  }
+  const launchDismissible = !!account || standalone || tabs.length > 0
   return (
     <>
       <header>
-        <div className="toolbar">
+        <div className={'toolbar' + (standalone ? ' local-toolbar' : '')}>
           {narrow && visible && !overview && (
             <Action icon="menu" label="Navigator" click={() => setDrawer(true)} />
           )}
@@ -1133,6 +1252,7 @@ function Workspace({
               Find
             </Action>
           </div>
+          {standalone && narrow && <Action icon="open" label="Open" click={() => show('Open')} />}
           {visible && !overview && (
             <Button className="context" onClick={() => show('Repository')} title={target.path}>
               <Icon name="host" />
@@ -1157,12 +1277,22 @@ function Workspace({
               View
               <Icon name="down" />
             </Action>
-            <Action icon="host" label="Hosts" click={openHosts ?? (() => show('Hosts'))}>
-              Hosts
-              <Icon name="down" />
-            </Action>
+            {!standalone && (
+              <Action icon="host" label="Hosts" click={openHosts ?? (() => show('Hosts'))}>
+                Hosts <Icon name="down" />
+              </Action>
+            )}
           </div>
-          {overview && narrow ? (
+          {standalone &&
+            openHosts &&
+            (narrow ? (
+              <Action icon="folder" label="Manage local repositories" click={openHosts} />
+            ) : (
+              <Action icon="folder" label="Manage local repositories" click={openHosts}>
+                Local repositories
+              </Action>
+            ))}
+          {overview && narrow && !standalone ? (
             <Button onClick={() => show('Open')}>Open</Button>
           ) : (
             <Action icon="more" label="More" click={() => show('More')} disabled={!visible} />
@@ -1379,7 +1509,13 @@ function Workspace({
                                     collapsed: false,
                                   })
                           }
-                          inspect={(tab) => update({ tab, compareLocal: false, collapsed: false })}
+                          inspect={(tab) =>
+                            update({
+                              tab,
+                              compareLocal: false,
+                              collapsed: false,
+                            })
+                          }
                           preview={() => update({ expanded: true, collapsed: false })}
                           reveal={(name) => {
                             update({ filter: name, mode: 'Refs' })
@@ -1421,7 +1557,7 @@ function Workspace({
       <Dialog
         open={!!panel}
         onOpenChange={(open) => {
-          if (!open && (tabs.length || account)) setPanel('')
+          if (!open && launchDismissible) setPanel('')
         }}
       >
         <DialogContent
@@ -1434,7 +1570,9 @@ function Workspace({
             if (opener instanceof HTMLElement && !panelContent.current?.contains(opener)) {
               panelOpener.current = opener
             }
-            const first = panelContent.current?.querySelector<HTMLElement>(panelControls)
+            const first = panelContent.current?.querySelector<HTMLElement>(
+              panel === 'Open' ? 'input' : panelControls,
+            )
             if (first) {
               event.preventDefault()
               first.focus()
@@ -1447,17 +1585,17 @@ function Workspace({
             if (opener?.isConnected && document.activeElement === document.body) opener.focus()
           }}
           onEscapeKeyDown={(event) => {
-            if (!tabs.length && !account) event.preventDefault()
+            if (!launchDismissible) event.preventDefault()
           }}
           onInteractOutside={(event) => {
-            if (!tabs.length && !account) event.preventDefault()
+            if (!launchDismissible) event.preventDefault()
           }}
         >
           <div className="header">
             <DialogTitle asChild>
               <strong>{panel === 'Open' ? 'Quick Launch' : panel}</strong>
             </DialogTitle>
-            {(tabs.length > 0 || account) && (
+            {launchDismissible && (
               <DialogClose asChild>
                 <Button title="Close" aria-label="Close">
                   <Icon name="close" />
@@ -1465,6 +1603,14 @@ function Workspace({
               </DialogClose>
             )}
           </div>
+          {panel === 'Open' && standalone && browseFolders && (
+            <BrowseFoldersAction
+              browse={() => {
+                setPanel('')
+                browseFolders()
+              }}
+            />
+          )}
           {panel === 'Open' && (
             <Command label="Search repositories and commands" loop shouldFilter={false}>
               <CommandInput
@@ -1475,7 +1621,9 @@ function Workspace({
               <CommandList>
                 <CommandEmpty>No repositories or commands found</CommandEmpty>
                 {results.length > 0 && (
-                  <CommandGroup heading={account ? 'Registered checkouts' : 'Recent repositories'}>
+                  <CommandGroup
+                    heading={openHosts ? 'Registered checkouts' : 'Recent repositories'}
+                  >
                     {results.map((item) => (
                       <CommandItem
                         key={ids[item.index]}
@@ -1490,7 +1638,7 @@ function Workspace({
                     ))}
                   </CommandGroup>
                 )}
-                {openHosts && (
+                {account && openHosts && (
                   <CommandGroup heading="Hosts">
                     <CommandItem
                       value="browse-folders"
@@ -1574,7 +1722,7 @@ function Workspace({
                       } else show('Hosts')
                     }}
                   >
-                    Hosts
+                    {standalone ? 'Local repositories' : 'Hosts'}
                   </Button>
                 </>
               )}

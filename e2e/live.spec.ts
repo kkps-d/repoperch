@@ -102,7 +102,7 @@ test('a same-length edit updates the active diff without moving the selection', 
 async function openHistory(page: Page) {
   await page.goto('/')
   await page.getByRole('button', { name: 'Open', exact: true }).click()
-  await page.getByRole('option', { name: /local \/ history/ }).click()
+  await page.getByRole('option', { name: /Local \/ history/ }).click()
   await page.getByRole('button', { name: 'All Commits', exact: true }).first().click()
   const graph = page.getByRole('listbox', { name: 'Commit history' })
   await expect(graph).toContainText('Merge topic for review')
@@ -174,7 +174,7 @@ test('switching checkouts while a history read is pending isolates the next view
     await openHistory(page)
     await received
     await page.getByRole('button', { name: 'Open', exact: true }).click()
-    await page.getByRole('option', { name: /local \/ demo/ }).click()
+    await page.getByRole('option', { name: /Local \/ demo/ }).click()
     await expect(page.locator('main .diff .code')).toContainText('working version')
   } finally {
     release()
@@ -203,7 +203,7 @@ test('reconnect reconciles edits missed while the stream was offline', async ({ 
 test('the live graph loads another page as the reviewer reaches the end', async ({ page }) => {
   await page.goto('/')
   await page.getByRole('button', { name: 'Open', exact: true }).click()
-  await page.getByRole('option', { name: /local \/ long-history/ }).click()
+  await page.getByRole('option', { name: /Local \/ long-history/ }).click()
   await page.getByRole('button', { name: 'All Commits', exact: true }).first().click()
   const graph = page.getByRole('listbox', { name: 'Commit history' })
   await expect(graph).toContainText('Archive entry 125')

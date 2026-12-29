@@ -1,3 +1,5 @@
+import { QueryClient } from '@tanstack/react-query'
+import { pruneLocalClones } from '../src/useClones'
 import { expect, test } from 'vitest'
 import { cloneRepoKey, type CloneGroups, type CloneObservation } from '@forkette/contracts'
 import { link, remoteChanged, repositories, suggestions, unlink } from '../src/cloneAssociations'
@@ -59,4 +61,20 @@ test('extends a confirmed group without silently moving a clone when its fetch U
   expect(remoteChanged(updated.get(cloneRepoKey(a))!, first)).toBe(true)
   expect(unlink(group, group.groups[0].members[2])).toEqual(pair)
   expect(unlink(pair, first)).toEqual(empty)
+})
+
+test('standalone forget only prunes clone links after the last worktree', async () => {
+  const [a, b, linked] = await mockProvider().inventory(new AbortController().signal)
+  const initial = observe(remote('github.com/owner/app'))
+  const repos = repositories([a, b, linked], { [identity(a)]: initial, [identity(b)]: initial })
+  const pair = suggestions(repos, empty, {})[0]
+  const client = new QueryClient()
+  const key = ['clone-groups', 'live']
+  const state = link(empty, pair)
+  client.setQueryData(key, state)
+  pruneLocalClones(client, 'live', [b, linked])
+  expect(client.getQueryData(key)).toEqual(state)
+  pruneLocalClones(client, 'live', [b])
+  expect(client.getQueryData(key)).toEqual({ ...empty, revision: 1 })
+  client.clear()
 })

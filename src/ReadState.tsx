@@ -34,15 +34,16 @@ export function ReadState({
 
 export function EmptyInventory({ refresh, browse }: { refresh: () => void; browse?: () => void }) {
   return (
-    <div
-      role="status"
-      className="flex flex-1 items-center justify-center gap-3 text-muted-foreground"
-    >
-      No repositories available{' '}
+    <div className="flex flex-1 flex-wrap content-center items-center justify-center gap-3 p-4 text-muted-foreground">
+      <span role="status">No repositories available</span>
       <Button variant="secondary" onClick={refresh}>
         Refresh
       </Button>
-      {browse && <Button variant="default" onClick={browse}>Browse folders</Button>}
+      {browse && (
+        <Button variant="default" onClick={browse}>
+          Browse folders
+        </Button>
+      )}
     </div>
   )
 }

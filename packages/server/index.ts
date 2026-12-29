@@ -1,9 +1,14 @@
 import Fastify, { type FastifyReply, type FastifyRequest } from 'fastify'
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { randomUUID } from 'node:crypto'
+import { homedir } from 'node:os'
+import { dirname, resolve } from 'node:path'
 import { z } from 'zod'
 import {
+  browseInputSchema,
   eventId,
+  forgetInputSchema,
+  inspectInputSchema,
   oidSchema,
   sideSchema,
   targetSchema,
@@ -11,6 +16,9 @@ import {
   type Target,
   type ReadResource,
 } from '@forkette/contracts'
+import { createDiscovery } from '../agent/discovery.ts'
+import { localLocations } from '../agent/locations.ts'
+import { statePath } from '../agent/state.ts'
 import {
   discover,
   gitReader,
@@ -36,7 +44,16 @@ type Options = {
   scope?: ReadGuard
   exactSafeDirectory?: boolean
 }
+type LocalOptions = {
+  localDataDirectory?: string
+  addStartupRepositories?: boolean
+  onSkippedStartupRepository?: (path: string, error: unknown) => void
+}
 const prefix = '/api/v1'
+const localHostPath = prefix + '/hosts/local'
+const discoveryPosts = new Set(
+  ['browse', 'inspect', 'register', 'forget'].map((name) => localHostPath + '/' + name),
+)
 const targetPath = prefix + '/hosts/:host/repositories/:repo/worktrees/:worktree'
 const empty = z.strictObject({})
 const id = z.string().regex(/^[a-f0-9]{64}$/)
@@ -73,7 +90,26 @@ function envelope<T>(data: T, target?: Target, generation?: string) {
   return { data, observedAt: new Date().toISOString(), target, generation }
 }
 
-export async function createGitService(options: Options) {
+async function connected<T>(
+  reply: FastifyReply,
+  read: (signal: AbortSignal) => Promise<T>,
+  injected?: AbortSignal,
+) {
+  const controller = new AbortController()
+  const cancel = () => controller.abort()
+  reply.raw.once('close', cancel)
+  if (reply.raw.destroyed) cancel()
+  try {
+    const signal = injected
+      ? AbortSignal.any([controller.signal, injected])
+      : controller.signal
+    return await read(signal)
+  } finally {
+    reply.raw.off('close', cancel)
+  }
+}
+
+export async function createGitService(options: Options & LocalOptions) {
   const hostId = options.hostId ?? 'local'
   const requestSignal = new AsyncLocalStorage<AbortSignal>()
   const server = Fastify({
@@ -198,25 +234,20 @@ export async function createGitService(options: Options) {
     if (registered(repo.checkout.target) !== repo) throw missing()
     return repo
   }
-  async function whileConnected<T>(reply: FastifyReply, read: (signal: AbortSignal) => Promise<T>) {
-    const controller = new AbortController()
-    const cancel = () => controller.abort()
-    reply.raw.once('close', cancel)
-    if (reply.raw.destroyed) cancel()
-    try {
-      const injected = requestSignal.getStore()
-      const signal = injected ? AbortSignal.any([controller.signal, injected]) : controller.signal
-      return await read(signal)
-    } finally {
-      reply.raw.off('close', cancel)
-    }
-  }
+  const whileConnected = <T>(reply: FastifyReply, read: (signal: AbortSignal) => Promise<T>) =>
+    connected(reply, read, requestSignal.getStore())
   server.addHook('onRequest', async (request, reply) => {
-    if (!request.url.startsWith('/api/') && !request.routeOptions.url?.startsWith(prefix + '/'))
+    if (
+      !request.url.startsWith('/api/') &&
+      !request.routeOptions.url?.startsWith(prefix + '/')
+    )
       return
     reply.header('Cache-Control', 'private, no-store')
-    if (request.method !== 'GET')
-      throw new ReadError(405, 'READ_ONLY', 'Only GET requests are supported.')
+    const route = request.routeOptions.url ?? ''
+    const discoveryPost =
+      options.localDataDirectory && request.method === 'POST' && discoveryPosts.has(route)
+    if (request.method !== 'GET' && !discoveryPost)
+      throw new ReadError(405, 'READ_ONLY', 'This endpoint only supports GET requests.')
     const { host, origin } = request.headers
     if (
       !host ||
@@ -227,6 +258,15 @@ export async function createGitService(options: Options) {
         origin !== 'http://' + host &&
         origin !== 'https://' + host &&
         !options.origins?.includes(origin))
+    ) {
+      throw forbidden()
+    }
+    if (
+      discoveryPost &&
+      ((origin !== undefined && origin !== 'http://' + host) ||
+        (request.headers['sec-fetch-site'] !== undefined &&
+          request.headers['sec-fetch-site'] !== 'same-origin') ||
+        !/^application\/json(?:\s*;|$)/i.test(request.headers['content-type'] ?? ''))
     ) {
       throw forbidden()
     }
@@ -259,20 +299,23 @@ export async function createGitService(options: Options) {
       name: 'Local',
       online: true,
       lastContact: new Date().toISOString(),
-      capabilities: ['status', 'changes', 'diff', 'history', 'events', 'clones'],
+      capabilities: [
+        'status',
+        'changes',
+        'diff',
+        'history',
+        'events',
+        'clones',
+        ...(options.localDataDirectory ? ['discovery'] : []),
+      ],
     }
     return envelope([host])
   })
   server.get(prefix + '/hosts/:host/repositories', async (request) => {
     if ((request.params as { host: string }).host !== hostId) throw missing()
     const query = z.strictObject(paging).parse(request.query)
-    return envelope(
-      page(
-        [...repositories.values()].map((repo) => repo.checkout),
-        query,
-        hostId,
-      ),
-    )
+    const items = [...repositories.values()].map((repo) => repo.checkout)
+    return envelope(page(items, query, hash(hostId, JSON.stringify(items))))
   })
   server.get(targetPath + '/clones', async (request, reply) => {
     const { branch } = z
@@ -457,7 +500,9 @@ export async function createGitService(options: Options) {
       const path = `${prefix}/hosts/${encodeURIComponent(fields.host)}/repositories/${encodeURIComponent(fields.repo)}/worktrees/${encodeURIComponent(fields.worktree)}`
       const commit = resource === 'commit' || resource === 'commitChanges'
       const leaf = commit
-        ? 'commits/' + oidSchema.parse(input.oid) + (resource === 'commitChanges' ? '/changes' : '')
+        ? 'commits/' +
+          oidSchema.parse(input.oid) +
+          (resource === 'commitChanges' ? '/changes' : '')
         : resource
       const response = await requestSignal.run(signal, () =>
         server.inject({
@@ -481,6 +526,66 @@ export async function createGitService(options: Options) {
   }
 }
 
-export async function createServer(options: Options) {
-  return (await createGitService(options)).server
+export async function createServer(options: Options & LocalOptions) {
+  if (options.localDataDirectory === undefined) return (await createGitService(options)).server
+  const state = await statePath(options.localDataDirectory)
+  const volumes = localLocations()
+  const hostId = 'local'
+  const service = await createGitService({
+    ...options,
+    hostId,
+    localDataDirectory: state,
+    repositories: [],
+    origins: [],
+    scope: volumes.scope,
+    exactSafeDirectory: true,
+  })
+  try {
+    const seeds = options.repositories.map((path) => resolve(path))
+    const discovery = await createDiscovery(service, state, hostId, volumes, {
+      registryFile: 'local-registrations.json',
+      paths: seeds,
+      addToSaved: options.addStartupRepositories,
+      onSkipped: options.onSkippedStartupRepository,
+    })
+    const { server } = service
+    server.get(localHostPath + '/locations', async (request) => {
+      empty.parse(request.query)
+      const paths = discovery.inventory().map((checkout) => dirname(checkout.displayPath))
+      return envelope(
+        await discovery.locations(hostId, [homedir(), ...paths, ...seeds.map(dirname)]),
+      )
+    })
+    server.post(localHostPath + '/browse', async (request, reply) => {
+      empty.parse(request.query)
+      const input = browseInputSchema.parse(request.body)
+      return envelope(
+        await connected(reply, (signal) => discovery.browse(hostId, input, signal)),
+      )
+    })
+    server.post(localHostPath + '/inspect', async (request, reply) => {
+      empty.parse(request.query)
+      const { handle } = inspectInputSchema.parse(request.body)
+      return envelope(
+        await connected(reply, (signal) => discovery.inspect(hostId, handle, signal)),
+      )
+    })
+    server.post(localHostPath + '/register', async (request, reply) => {
+      empty.parse(request.query)
+      const { handle } = inspectInputSchema.parse(request.body)
+      return envelope(
+        await connected(reply, (signal) => discovery.add(hostId, handle, signal)),
+      )
+    })
+    server.post(localHostPath + '/forget', async (request, reply) => {
+      empty.parse(request.query)
+      const { target } = forgetInputSchema.parse(request.body)
+      if (target.host !== hostId) throw invalid()
+      return envelope(await connected(reply, (signal) => discovery.forget(target, signal)))
+    })
+    return server
+  } catch (error) {
+    await service.server.close()
+    throw error
+  }
 }

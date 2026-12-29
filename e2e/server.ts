@@ -1,6 +1,7 @@
 import { createServer } from '@forkette/server'
 import { startUI } from '../scripts/vite.ts'
 import { partiallyStaged, repository } from '../tests/repository.ts'
+import { join } from 'node:path'
 import { execFileSync } from 'node:child_process'
 
 export default async function start() {
@@ -40,7 +41,10 @@ export default async function start() {
       GIT_CONFIG_GLOBAL: '/dev/null',
     },
   })
-  const server = await createServer({ repositories: [repo.path, history.path, long.path] })
+  const server = await createServer({
+    repositories: [repo.path, history.path, long.path],
+    localDataDirectory: join(repo.root, 'registry'),
+  })
   try {
     const api = await server.listen({ host: '127.0.0.1', port: 0 })
     const ui = await startUI(api)

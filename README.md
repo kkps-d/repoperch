@@ -13,17 +13,29 @@ pnpm install --frozen-lockfile
 pnpm dev
 ```
 
-Open the URL printed by Vite, normally [the workspace on port 5173](http://127.0.0.1:5173/). With no arguments, Forkette opens its own checkout. To review other repositories, pass their directories as separate arguments. Quote names with spaces.
+Open the URL printed by Vite, normally [the workspace on port 5173](http://127.0.0.1:5173/). On first launch, Forkette tries to register the current checkout. You can also pass repository directories as separate arguments. Quote names with spaces.
 
 ```sh
 pnpm dev "../project" "../project-docs"
 ```
 
-For a built UI served by Fastify, run `pnpm build`, then `pnpm start` with the same optional directories. Open [the built workspace](http://127.0.0.1:4317/). Restart the service to change the registered list. A directory inside a checkout resolves to the checkout root. Register linked worktrees separately.
+For a built UI served by Fastify, run `pnpm build`, then `pnpm start` with the same optional directories. Open [the built workspace](http://127.0.0.1:4317/). You can add and forget checkouts while the app runs.
+
+### Open a repository on this computer
+
+1. Click **Open** or press **Ctrl K**, then choose **Browse folders**. From an empty workspace, choose **Browse folders** directly.
+2. Pick a drive or folder shortcut. Open folders to navigate, or choose **Inspect** beside a Git candidate. **Inspect this folder** checks the current directory.
+3. Check the path, choose a linked worktree if needed, then select **Add and open**. Forkette remembers the checkout on this computer.
+4. Use **Local repositories** to reopen a checkout or **Forget** it. Closing a tab leaves the registration in place. Forgetting a checkout removes it from Forkette without changing the working files, Git data or other worktrees.
+
+Standalone mode uses your account’s local filesystem permissions. Keep the unauthenticated service on loopback. The folder browser can show names and paths anywhere the account can browse on supported local volumes. Register only trusted checkouts. No Docker, agent installation or sign-in is required.
+
+Explicit startup paths add to saved registrations each time you supply them. With no paths, a saved empty list stays empty. Use separate data directories if you run multiple independent instances.
 
 | Setting | Meaning |
 | --- | --- |
 | `FORKETTE_REPOSITORIES` | JSON array of directory strings, for example `["../app","../docs"]`. Command-line directories take precedence. |
+| `FORKETTE_LOCAL_DATA` | Standalone registration directory, default `~/.forkette/local`. Use a private location outside your repositories. |
 | `FORKETTE_PORT` | Browser port, default 5173 for development and 4317 for the built app |
 | `FORKETTE_GIT` | Optional absolute path to the Git executable. Otherwise the service resolves Git on PATH at startup. |
 

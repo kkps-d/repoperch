@@ -18,7 +18,9 @@ Forkette lets one person review work by coding agents across headless computers 
 
 **Handoff.** The 2A/2B foundation is committed as `a5e3c9b` and 2C/2D as `31e8f47`. The 2C/2D implementation passed type checking, production build, 47 Vitest tests and 21 Playwright tests in Chrome. Tests use disposable repositories, including linked worktrees, a three-parent merge, a bare SHA-256 repository and a graph spanning multiple pages. See [verification commands](README.md#verify).
 
-The original local mode serves trusted checkouts on loopback. Keep its unauthenticated ports private. History is capped at 250,000 reachable commits. Deep selections load details by OID while the graph pages toward the row. Search, file history, blame and revision trees remain demo-only under `?demo=1`. See [current limitations](README.md#boundaries).
+**Standalone repository discovery.** Open → Browse folders uses the shared agent discovery code directly on this computer. Inspect, register and forget trusted checkouts and linked worktrees without restarting. The loopback server remembers registrations across launches. Git review remains read-only. The production build, 59 Vitest tests and 28 Chrome tests passed, including a real linked worktree and cross-tab removal. Verified the production folder picker on Windows. Docker was stopped, so the Compose checks below predate this change.
+
+Standalone mode serves trusted checkouts on loopback. Keep its unauthenticated ports private. History is capped at 250,000 reachable commits. Deep selections load details by OID while the graph pages toward the row. Search, file history, blame and revision trees remain demo-only under `?demo=1`. See [current limitations](README.md#boundaries).
 
 ## 2C · Real history and graph checklist
 

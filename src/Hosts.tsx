@@ -53,9 +53,7 @@ function useTask() {
   return { busy, error, run }
 }
 
-type HostsProps = {
-  account: Account
-  hosts: UseQueryResult<Host[]>
+type RepositoryActions = {
   checkouts: AnyCheckout[]
   close: () => void
   add: (item: Checkout) => Promise<void>
@@ -63,17 +61,31 @@ type HostsProps = {
   open: (item: AnyCheckout) => void
 }
 
+type HostsProps = RepositoryActions & {
+  account: Account
+  hosts: UseQueryResult<Host[]>
+}
+
 function Rows({ children }: { children: ReactNode }) {
   return <ul className="lan-rows">{children}</ul>
 }
 
-export function HostsDialog({ close, ...props }: HostsProps) {
+function launchControl() {
+  return [...document.querySelectorAll<HTMLButtonElement>('header button[aria-label="Open"]')].find(
+    (button) => !button.disabled && button.getClientRects().length > 0,
+  )
+}
+
+type DialogProps =
+  HostsProps | (RepositoryActions & { account?: undefined; start: 'manage' | 'browse' })
+
+export function HostsDialog(props: DialogProps) {
   const opener = useRef(document.activeElement)
   return (
     <Dialog
       open
       onOpenChange={(open) => {
-        if (!open) close()
+        if (!open) props.close()
       }}
     >
       <DialogContent
@@ -81,13 +93,109 @@ export function HostsDialog({ close, ...props }: HostsProps) {
         aria-describedby={undefined}
         onCloseAutoFocus={(event) => {
           event.preventDefault()
-          if (opener.current instanceof HTMLElement && opener.current.isConnected)
-            opener.current.focus()
+          const control =
+            opener.current instanceof HTMLElement && opener.current.getClientRects().length > 0
+              ? opener.current
+              : launchControl()
+          control?.focus()
         }}
       >
-        <HostsPanel {...props} close={close} />
+        {props.account ? <HostsPanel {...props} /> : <LocalPanel {...props} />}
       </DialogContent>
     </Dialog>
+  )
+}
+
+function LocalPanel({
+  start,
+  close,
+  add,
+  remove,
+  open,
+  checkouts,
+}: RepositoryActions & {
+  start: 'manage' | 'browse'
+}) {
+  const [browsing, setBrowsing] = useState(start === 'browse')
+  const [forget, setForget] = useState<AnyCheckout>()
+  const { busy, error, run } = useTask()
+  const heading = useRef<HTMLHeadingElement>(null)
+  const local = checkouts.filter((item) => item.host === 'local')
+
+  function changePage(next: boolean) {
+    setForget(undefined)
+    setBrowsing(next)
+    heading.current?.focus()
+  }
+
+  function forgetCheckout(item: AnyCheckout) {
+    void run(async (signal) => {
+      const { host, repo, worktree } = item
+      await forgetRegistration({ host, repo, worktree }, signal)
+      if (signal.aborted) return
+      await remove(item)
+      if (!signal.aborted) {
+        setForget(undefined)
+        heading.current?.focus()
+      }
+    })
+  }
+
+  const target = local.find((item) => forget && identity(item) === identity(forget))
+  return (
+    <>
+      <div className="lan-heading">
+        {browsing && (
+          <Button
+            variant="outline"
+            aria-label="Back to local repositories"
+            onClick={() => changePage(false)}
+          >
+            <Icon name="left" />
+          </Button>
+        )}
+        <DialogTitle className="lan-title" ref={heading} tabIndex={-1}>
+          {browsing ? 'Browse folders' : 'Local repositories'}
+        </DialogTitle>
+        <DialogClose asChild>
+          <Button aria-label="Close" size="icon">
+            <Icon name="close" />
+          </Button>
+        </DialogClose>
+      </div>
+      <div className="lan-panel">
+        {browsing ? (
+          <FolderBrowser
+            hostId="local"
+            add={async (item) => {
+              await add(item)
+              close()
+            }}
+          />
+        ) : (
+          <>
+            <Button variant="default" onClick={() => changePage(true)} disabled={busy}>
+              <Icon name="folder" /> Browse folders
+            </Button>
+            {target && (
+              <RemovalConfirmation
+                busy={busy}
+                text={forgetWarning(target)}
+                action="Forget checkout"
+                confirm={() => forgetCheckout(target)}
+                cancel={() => setForget(undefined)}
+              />
+            )}
+            {error && (
+              <p className="lan-error" role="alert">
+                {error}
+              </p>
+            )}
+            <CheckoutRows registered={local} busy={busy} open={open} onForget={setForget} />
+          </>
+        )}
+      </div>
+    </>
   )
 }
 
@@ -278,7 +386,9 @@ function HostsPanel({ account, hosts, checkouts, close, add, remove, open }: Hos
         {page === 'browse' && host && (
           <FolderBrowser
             key={host.id}
-            {...{ account, host }}
+            hostId={host.id}
+            host={host}
+            csrf={account.csrfToken}
             add={async (item) => {
               await add(item)
               close()
@@ -296,6 +406,94 @@ function HostStatus({ host }: { host: Host }) {
       <span className={'dot' + (host.online ? '' : ' offline')} />
       {host.online ? 'Connected' : 'Offline'}
     </Badge>
+  )
+}
+
+const forgetWarning = (item: AnyCheckout) =>
+  'Forget ' + item.path + ' and close its tab? Files on the host are kept.'
+
+async function forgetRegistration(target: Target, signal: AbortSignal, csrf?: string) {
+  await request(hostPath(target.host) + '/forget', z.unknown(), {
+    method: 'POST',
+    csrf,
+    body: JSON.stringify({ target }),
+    signal,
+  })
+}
+
+function RemovalConfirmation({
+  busy,
+  text,
+  action,
+  confirm,
+  cancel,
+}: {
+  busy: boolean
+  text: string
+  action: string
+  confirm: () => void
+  cancel: () => void
+}) {
+  const group = useRef<HTMLDivElement>(null)
+  useEffect(() => group.current?.focus(), [])
+  return (
+    <div
+      ref={group}
+      className="lan-confirm"
+      role="group"
+      aria-label="Confirm removal"
+      tabIndex={-1}
+    >
+      <p>{text}</p>
+      <div className="lan-actions">
+        <Button variant="destructive" disabled={busy} onClick={confirm}>
+          {action}
+        </Button>
+        <Button variant="outline" disabled={busy} onClick={cancel}>
+          Cancel
+        </Button>
+      </div>
+    </div>
+  )
+}
+
+function CheckoutRows({
+  registered,
+  busy,
+  open,
+  onForget,
+}: {
+  registered: AnyCheckout[]
+  busy: boolean
+  open: RepositoryActions['open']
+  onForget: (item: AnyCheckout) => void
+}) {
+  return (
+    <>
+      <h3>Registered checkouts</h3>
+      {registered.length === 0 && <p>No checkouts registered.</p>}
+      <Rows>
+        {registered.map((item) => (
+          <li key={identity(item)} className="lan-row-actions">
+            <button className="lan-list-button" onClick={() => open(item)} disabled={busy}>
+              <Icon name="open" />
+              <div>
+                <strong>{item.name}</strong>
+                <small>{item.path}</small>
+              </div>
+            </button>
+            <Button
+              variant="outline"
+              disabled={busy}
+              aria-label={'Forget ' + item.path}
+              onClick={() => onForget(item)}
+            >
+              Forget
+            </Button>
+          </li>
+        ))}
+      </Rows>
+    </>
   )
 }
 
@@ -337,25 +535,20 @@ function HostDetail({
     })
   }
 
-  function removeRegistration() {
+  function confirmRemoval() {
     if (!confirm) return
     const target = confirm.checkout
     void run(async (signal) => {
-      if (target)
-        await request(hostPath(host.id) + '/forget', z.unknown(), {
-          method: 'POST',
-          csrf: account.csrfToken,
-          body: JSON.stringify({
-            target: { host: target.host, repo: target.repo, worktree: target.worktree },
-          }),
-          signal,
-        })
-      else
+      if (target) {
+        const { host, repo, worktree } = target
+        await forgetRegistration({ host, repo, worktree }, signal, account.csrfToken)
+      } else {
         await request(hostPath(host.id), z.unknown(), {
           method: 'DELETE',
           csrf: account.csrfToken,
           signal,
         })
+      }
       if (signal.aborted) return
       await remove(target ?? host.id)
       if (!signal.aborted) setConfirm(undefined)
@@ -414,83 +607,68 @@ function HostDetail({
         </form>
       )}
       {confirm && (
-        <div className="lan-confirm" role="group" aria-label="Confirm removal">
-          <p>
-            {confirm.checkout
-              ? 'Forget ' +
-                confirm.checkout.path +
-                ' and close its tab? Files on the host are kept.'
+        <RemovalConfirmation
+          busy={busy}
+          text={
+            confirm.checkout
+              ? forgetWarning(confirm.checkout)
               : 'Revoke access for ' +
                 host.name +
-                ' and close its tabs? The agent must pair again before it can reconnect.'}
-          </p>
-          <div className="lan-actions">
-            <Button variant="destructive" disabled={busy} onClick={removeRegistration}>
-              {confirm.checkout ? 'Forget checkout' : 'Confirm revoke'}
-            </Button>
-            <Button variant="outline" disabled={busy} onClick={() => setConfirm(undefined)}>
-              Cancel
-            </Button>
-          </div>
-        </div>
+                ' and close its tabs? The agent must pair again before it can reconnect.'
+          }
+          action={confirm.checkout ? 'Forget checkout' : 'Confirm revoke'}
+          confirm={confirmRemoval}
+          cancel={() => setConfirm(undefined)}
+        />
       )}
       {error && (
         <p className="lan-error" role="alert">
           {error}
         </p>
       )}
-      <h3>Registered checkouts</h3>
-      {registered.length === 0 && <p>No checkouts registered.</p>}
-      <Rows>
-        {registered.map((item) => (
-          <li key={identity(item)} className="lan-row-actions">
-            <button className="lan-list-button" onClick={() => open(item)}>
-              <Icon name="open" />
-              <div>
-                <strong>{item.name}</strong>
-                <small>{item.path}</small>
-              </div>
-            </button>
-            <Button
-              variant="outline"
-              disabled={busy}
-              aria-label={'Forget ' + item.path}
-              onClick={() => {
-                setConfirm({ checkout: item })
-                setRename(false)
-              }}
-            >
-              Forget
-            </Button>
-          </li>
-        ))}
-      </Rows>
+      <CheckoutRows
+        {...{ registered, busy, open }}
+        onForget={(item) => {
+          setConfirm({ checkout: item })
+          setRename(false)
+        }}
+      />
     </>
   )
 }
 
 function FolderBrowser({
-  account,
+  hostId,
   host,
+  csrf,
   add,
 }: {
-  account: Account
-  host: Host
+  hostId: string
+  host?: Host
+  csrf?: string
   add: HostsProps['add']
 }) {
   const { busy, error, run } = useTask()
   const [roots, setRoots] = useState<DirectoryLocation[]>()
   const [dir, setDir] = useState<Directory>()
   const [hidden, setHidden] = useState(false)
-  const [inspected, setInspected] = useState<{ item: Inspection; handle: string }>()
-  const path = hostPath(host.id)
-  const csrf = account.csrfToken
+  const [inspected, setInspected] = useState<{
+    item: Inspection
+    handle: string
+  }>()
+  const inspection = useRef<HTMLDivElement>(null)
+  const path = hostPath(hostId)
+  useEffect(() => {
+    if (inspected) inspection.current?.focus()
+  }, [inspected])
 
   function loadLocations() {
     setDir(undefined)
     setInspected(undefined)
     void run(async (signal) => {
-      const { data } = await request(path + '/locations', locationsSchema, { signal })
+      const { data } = await request(path + '/locations', locationsSchema, {
+        signal,
+      })
       if (!signal.aborted) setRoots(data.items)
     })
   }
@@ -539,28 +717,34 @@ function FolderBrowser({
         body: JSON.stringify({ handle: inspected.handle }),
         signal,
       })
-      if (data.target.host !== host.id) throw new Error('Unexpected host')
+      if (data.target.host !== hostId) throw new Error('Unexpected host')
       if (!signal.aborted) await add(data)
     })
   }
 
-  const listingDisabled = busy || !host.online
+  const listingDisabled = busy || host?.online === false
   return (
     <>
       <div className="lan-actions">
-        <span>{host.name}</span>
-        <HostStatus host={host} />
+        {host && (
+          <>
+            <span>{host.name}</span>
+            <HostStatus host={host} />
+          </>
+        )}
         <Button variant="outline" onClick={loadLocations} disabled={listingDisabled}>
           Locations
         </Button>
       </div>
-      {!host.online && <p role="status">This host is offline. Reconnect to browse its folders.</p>}
+      {host?.online === false && (
+        <p role="status">This host is offline. Reconnect to browse its folders.</p>
+      )}
       {error && (
         <p className="lan-error" role="alert">
           {error}
         </p>
       )}
-      {busy && <p role="status">Reading {host.name}…</p>}
+      {busy && <p role="status">{host ? 'Reading ' + host.name + '…' : 'Reading folders…'}</p>}
       {dir ? (
         <>
           <nav className="lan-actions" aria-label="Folder path">
@@ -606,7 +790,7 @@ function FolderBrowser({
             </label>
           </div>
           {inspected && (
-            <div className="lan-confirm">
+            <div className="lan-confirm" ref={inspection} tabIndex={-1}>
               <strong>{inspected.item.checkout.name}</strong>
               <p>{inspected.item.checkout.displayPath}</p>
               <p>{inspected.item.checkout.bare ? 'Bare repository' : 'Working checkout'}</p>
@@ -671,6 +855,8 @@ function FolderBrowser({
             </Button>
           )}
         </>
+      ) : roots?.length === 0 ? (
+        <p>No folder locations available.</p>
       ) : (
         <Rows>
           {roots?.map((location) => (

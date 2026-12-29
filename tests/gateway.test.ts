@@ -290,16 +290,23 @@ async function folderHandle(
     expect(handle, `directory entry ${name} in ${path}`).toBeDefined()
     let cursor: string | undefined
     let next: string | null | undefined
+    let restarts = 0
     do {
       const response = await fixture.send(base + '/browse', {
         method: 'POST',
         data: { handle, hidden: true, cursor },
       })
+      // Parallel fixtures can change the system temp directory between pages.
+      if (cursor && response.status === 410 && restarts++ < 3) {
+        cursor = undefined
+        continue
+      }
       expect(response.status).toBe(200)
       const listing = envelopeSchema(directorySchema).parse(response.body).data
       next = listing.items.find((entry) => entry.name.toLowerCase() === name.toLowerCase())?.handle
       cursor = listing.nextCursor ?? undefined
-    } while (cursor && !next)
+      if (!cursor) break
+    } while (!next)
     expect(next, `missing folder ${name} under ${root} while navigating ${path}`).toBeTruthy()
     handle = next ?? undefined
   }

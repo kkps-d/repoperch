@@ -4,7 +4,11 @@
 
 ## Deployment and identity
 
-Run one [same-origin gateway](lan.md) and a Node.js agent on each computer. The gateway can also run its own agent. Agents invoke the host's Git installation through restricted read workers. Use TypeScript for the service, browser and shared request and event types. An optional [clone group](clone-comparison.md) associates repositories for comparison while preserving their independent identities.
+Standalone mode serves a single local host on loopback. **Open → Browse folders** navigates that computer’s filesystem using the shared folder browser. Inspect a candidate, choose a worktree and select **Add and open**. Offer the same path from the empty workspace. Show registered checkouts under **Local repositories**. Omit host pairing, owner and remote management actions in this mode.
+
+Persist local registrations outside Git. Seed from the current directory on first launch only. Add explicitly supplied directories without replacing the saved inventory. Registration is idempotent for the same checkout. Forgetting one worktree closes its subscriptions and removes its tabs, including in other open windows. Preserve comparisons with that repository until its last registered worktree is gone. Closing a tab alone leaves the registration intact.
+
+For LAN access, run one [same-origin gateway](lan.md) and a Node.js agent on each computer. The gateway can also run its own agent. Agents invoke the host's Git installation through restricted read workers. Use TypeScript for the service, browser and shared request and event types. An optional [clone group](clone-comparison.md) associates repositories for comparison while preserving their independent identities.
 
 | Entity | Identity and scope |
 | --- | --- |

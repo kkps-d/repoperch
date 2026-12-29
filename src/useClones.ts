@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
+import { type QueryClient, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   cloneGroupsSchema,
   cloneRepoKey,
@@ -36,6 +36,36 @@ function initialGroups(key: string, demo: boolean): CloneGroups {
         })),
       },
     ],
+  }
+}
+
+// A standalone registration belongs to a worktree. Links belong to its repository,
+// so keep them until the final registered worktree for that repository is gone.
+export function pruneLocalClones(client: QueryClient, namespace: string, checkouts: AnyCheckout[]) {
+  const key = ['clone-groups', namespace]
+  const pref = 'forkette.' + namespace + '.clones'
+  const state = client.getQueryData<CloneGroups>(key) ?? initialGroups(pref, false)
+  const active = new Set(checkouts.map(cloneRepoKey))
+  const registered = (item: Pick<AnyCheckout, 'host' | 'repo'>) => active.has(cloneRepoKey(item))
+  const groups = state.groups
+    .map((group) => ({
+      ...group,
+      members: group.members.filter(registered),
+    }))
+    .filter((group) => group.members.length >= 2)
+  const dismissed = state.dismissed.filter((pair) => pair.every(registered))
+  if (
+    groups.length === state.groups.length &&
+    dismissed.length === state.dismissed.length &&
+    groups.every((group, i) => group.members.length === state.groups[i].members.length)
+  )
+    return
+  const updated = { revision: state.revision + 1, groups, dismissed }
+  client.setQueryData(key, updated)
+  try {
+    localStorage.setItem(pref, JSON.stringify(updated))
+  } catch {
+    // Browser storage may be unavailable. The current tab still drops missing links.
   }
 }
 

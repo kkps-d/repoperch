@@ -8,7 +8,7 @@ import {
   type DirectoryEntry,
   type Target,
 } from '@forkette/contracts'
-import { createGitService } from '../server/index.ts'
+import type { createGitService as gitService } from '../server/index.ts'
 import {
   directoryIdentity,
   missing,
@@ -24,7 +24,6 @@ const handleLife = 10 * 60_000
 const maxHandles = 16_000
 const directoryPage = 125
 const maxRegistrations = 1000
-const registrationFile = 'registrations.json'
 const registrySchema = z
   .array(
     z.strictObject({
@@ -40,7 +39,8 @@ const gone = () =>
   new ReadError(410, 'CURSOR_EXPIRED', 'Open the folder again to refresh its location.')
 const removed = () =>
   new ReadError(409, 'TARGET_MISSING', 'The folder changed. Browse to it again.')
-const denied = () => new ReadError(403, 'FORBIDDEN', 'The agent account cannot access this folder.')
+const denied = () =>
+  new ReadError(403, 'FORBIDDEN', 'The service account cannot access this folder.')
 
 type Folder = {
   scope: string
@@ -55,18 +55,113 @@ export async function createAgentService(
   hostId: string,
   volumes = localLocations(),
 ) {
+  const { createGitService } = await import('../server/index.ts')
   const server = await createGitService({
     hostId,
     repositories: [],
     scope: volumes.scope,
     exactSafeDirectory: true,
   })
-  const saved = await readState(stateDirectory, registrationFile, registrySchema)
+  const discovery = await createDiscovery(server, stateDirectory, hostId, volumes)
+  return {
+    inventory: discovery.inventory,
+    subscribe: server.subscribe,
+    close: () => server.server.close(),
+    async dispatch(request: AgentRequest, signal: AbortSignal) {
+      const { scope } = request
+      switch (request.operation) {
+        case 'read':
+          return server.read(request.input, signal)
+        case 'roots':
+          return { status: 200, body: await discovery.locations(scope) }
+        case 'browse':
+          return {
+            status: 200,
+            body: await discovery.browse(scope, request.input, signal),
+          }
+        case 'inspect':
+          return {
+            status: 200,
+            body: await discovery.inspect(scope, request.input.handle, signal),
+          }
+        case 'add':
+          return {
+            status: 200,
+            body: await discovery.add(scope, request.input.handle, signal),
+          }
+        case 'forget':
+          return {
+            status: 200,
+            body: await discovery.forget(request.input.target, signal),
+          }
+      }
+    },
+  }
+}
+
+function filesystemIssue(error: unknown) {
+  const code = (error as NodeJS.ErrnoException).code
+  if (code === 'ENOENT' || code === 'ENOTDIR') return removed()
+  if (code === 'EACCES' || code === 'EPERM') return denied()
+  return error
+}
+
+function withFilesystemErrors<Args extends unknown[], Result>(
+  run: (...args: Args) => Promise<Result>,
+) {
+  return async (...args: Args) => {
+    try {
+      return await run(...args)
+    } catch (error) {
+      throw filesystemIssue(error)
+    }
+  }
+}
+
+export async function createDiscovery(
+  server: Pick<
+    Awaited<ReturnType<typeof gitService>>,
+    'inspect' | 'worktrees' | 'registerCheckout' | 'forget'
+  >,
+  stateDirectory: string,
+  hostId: string,
+  volumes: ReturnType<typeof localLocations>,
+  startup?: {
+    registryFile: string
+    paths: string[]
+    addToSaved?: boolean
+    onSkipped?: (path: string, error: unknown) => void
+  },
+) {
+  const registryFile = startup?.registryFile ?? 'registrations.json'
+  const saved = await readState(stateDirectory, registryFile, registrySchema)
   const registrations = new Map<string, Repository>()
   for (const repo of saved ?? []) {
-    server.registerCheckout(repo)
+    if (repo.checkout.target.host !== hostId) throw missing()
     registrations.set(repo.checkout.target.worktree, repo)
   }
+  if (startup && (saved === null || startup.addToSaved)) {
+    let changed = saved === null
+    for (const path of startup.paths) {
+      try {
+        const repo = await server.inspect(path)
+        const key = repo.checkout.target.worktree
+        const prior = registrations.get(key)
+        if (prior?.identity === repo.identity) continue
+        if (prior && !samePath(prior.root, repo.root)) throw removed()
+        if (!prior && registrations.size >= maxRegistrations)
+          throw new ReadError(409, 'BUSY', 'The registration limit has been reached.')
+        registrations.set(key, repo)
+        changed = true
+      } catch (error) {
+        const issue = filesystemIssue(error)
+        if (!(issue instanceof ReadError)) throw issue
+        startup.onSkipped?.(path, issue)
+      }
+    }
+    if (changed) await writeState(stateDirectory, registryFile, [...registrations.values()])
+  }
+  for (const repo of registrations.values()) server.registerCheckout(repo)
   const handles = new Map<string, Folder>()
   const cursors = new Map<string, Cursor>()
   let mutation = Promise.resolve()
@@ -85,6 +180,25 @@ export async function createAgentService(
       identity: identity ?? (await directoryIdentity(path)),
     })
     return { name: basename(path) || path, handle, displayPath: path }
+  }
+
+  async function locations(scope: string, shortcuts: string[] = []) {
+    const paths = (await volumes.roots()).slice(0, 256)
+    const items = await Promise.all(paths.map((path) => location(scope, path)))
+    for (const path of shortcuts) {
+      if (paths.length >= 256) break
+      try {
+        if (!(await volumes.allows(path))) continue
+        const canonical = await realpath(path)
+        if (!(await volumes.allows(canonical))) continue
+        if (paths.some((existing) => samePath(existing, canonical))) continue
+        items.push(await location(scope, canonical))
+        paths.push(canonical)
+      } catch (error) {
+        if (!(filesystemIssue(error) instanceof ReadError)) throw error
+      }
+    }
+    return { items }
   }
 
   async function validated(scope: string, handle: string) {
@@ -123,7 +237,11 @@ export async function createAgentService(
     )
       throw gone()
     const crumbs = [await location(scope, path, folder.identity)]
-    for (let parent = dirname(path); parent !== crumbs[0].displayPath; parent = dirname(parent)) {
+    for (
+      let parent = dirname(path);
+      parent !== crumbs[0].displayPath;
+      parent = dirname(parent)
+    ) {
       if (!(await volumes.allows(parent))) break
       crumbs.unshift(await location(scope, parent))
     }
@@ -240,8 +358,8 @@ export async function createAgentService(
       if (prior?.identity === repo.identity) return prior.checkout
       if (prior && prior.root !== repo.root) throw removed()
       if (!prior && registrations.size >= maxRegistrations)
-        throw new ReadError(409, 'BUSY', 'The agent registration limit has been reached.')
-      await writeState(stateDirectory, registrationFile, [
+        throw new ReadError(409, 'BUSY', 'The registration limit has been reached.')
+      await writeState(stateDirectory, registryFile, [
         ...[...registrations.values()].filter((saved) => saved !== prior),
         repo,
       ])
@@ -262,7 +380,7 @@ export async function createAgentService(
       if (target.host !== hostId || repo.checkout.target.repo !== target.repo) throw missing()
       await writeState(
         stateDirectory,
-        registrationFile,
+        registryFile,
         [...registrations.values()].filter((saved) => saved !== repo),
       )
       server.forget(target)
@@ -273,50 +391,10 @@ export async function createAgentService(
 
   return {
     inventory: () => [...registrations.values()].map((repo) => repo.checkout),
-    subscribe: server.subscribe,
-    close: () => server.server.close(),
-    async dispatch(request: AgentRequest, signal: AbortSignal) {
-      const { scope } = request
-      try {
-        switch (request.operation) {
-          case 'read':
-            return server.read(request.input, signal)
-          case 'roots':
-            return {
-              status: 200,
-              body: {
-                items: await Promise.all(
-                  (await volumes.roots()).map((path) => location(scope, path)),
-                ),
-              },
-            }
-          case 'browse':
-            return {
-              status: 200,
-              body: await browse(scope, request.input, signal),
-            }
-          case 'inspect':
-            return {
-              status: 200,
-              body: await inspectWithWorktrees(scope, request.input.handle, signal),
-            }
-          case 'add':
-            return {
-              status: 200,
-              body: await add(scope, request.input.handle, signal),
-            }
-          case 'forget':
-            return {
-              status: 200,
-              body: await forget(request.input.target, signal),
-            }
-        }
-      } catch (error) {
-        const code = (error as NodeJS.ErrnoException).code
-        if (code === 'ENOENT' || code === 'ENOTDIR') throw removed()
-        if (code === 'EACCES' || code === 'EPERM') throw denied()
-        throw error
-      }
-    },
+    locations: withFilesystemErrors(locations),
+    browse: withFilesystemErrors(browse),
+    inspect: withFilesystemErrors(inspectWithWorktrees),
+    add: withFilesystemErrors(add),
+    forget: withFilesystemErrors(forget),
   }
 }

@@ -1,10 +1,12 @@
 import { createServer } from '@forkette/server'
 import { existsSync } from 'node:fs'
-import { resolve } from 'node:path'
+import { homedir } from 'node:os'
+import { join, resolve } from 'node:path'
 import { z } from 'zod'
 
 const dev = process.argv[2] === 'dev'
 const args = process.argv.slice(3)
+const configuredRepositories = process.env.FORKETTE_REPOSITORIES
 const port = z.coerce
   .number()
   .int()
@@ -13,12 +15,24 @@ const port = z.coerce
   .parse(process.env.FORKETTE_PORT ?? (dev ? 5173 : 4317))
 const repositories = z
   .array(z.string().trim().min(1))
+  .parse(args.length ? args : JSON.parse(configuredRepositories ?? '["."]'))
+const localDataDirectory = z
+  .string()
+  .trim()
   .min(1)
-  .parse(args.length ? args : JSON.parse(process.env.FORKETTE_REPOSITORIES ?? '["."]'))
+  .parse(process.env.FORKETTE_LOCAL_DATA ?? join(homedir(), '.forkette', 'local'))
 const host = '127.0.0.1'
 const app = await createServer({
-  repositories: repositories.map((path) => resolve(path)),
+  repositories,
   gitPath: process.env.FORKETTE_GIT,
+  localDataDirectory,
+  addStartupRepositories: args.length > 0 || configuredRepositories !== undefined,
+  onSkippedStartupRepository(path, error) {
+    if (args.length || configuredRepositories !== undefined)
+      console.warn(
+        `Skipping checkout ${path}. ${error instanceof Error ? error.message : error}`,
+      )
+  },
 })
 let stopUI: (() => Promise<void>) | undefined
 
