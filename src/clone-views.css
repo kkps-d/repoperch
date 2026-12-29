@@ -603,6 +603,12 @@
   }
 }
 
+@media (min-width: 1000px) {
+  .clone-ui .clone-refresh {
+    display: none;
+  }
+}
+
 @media (max-width: 999px) {
   .toolbar .clone-trigger {
     padding: 0 6px;

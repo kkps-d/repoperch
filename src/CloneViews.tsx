@@ -296,7 +296,11 @@ function Refresh({ props, times }: { props: CloneProps; times: number[] }) {
       <span role="status">
         {props.loading ? 'Checking…' : times.length ? 'Checked ' + age(Math.min(...times)) : ''}
       </span>
-      <Button className="clone-button" disabled={props.loading} onClick={props.refresh}>
+      <Button
+        className="clone-button clone-refresh"
+        disabled={props.loading}
+        onClick={props.refresh}
+      >
         <RefreshCw size={14} />
         Refresh
       </Button>

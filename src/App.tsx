@@ -1357,7 +1357,7 @@ function Workspace({
                 connecting: 'Connecting',
                 live: working.isFetching && working.data ? 'Updating…' : 'Connected',
               }[events.state]}
-        {live ? (
+        {live && (
           <Button
             aria-live="polite"
             title="Pause simulated updates"
@@ -1365,8 +1365,6 @@ function Workspace({
           >
             Live demo · {observed || 'Waiting'}
           </Button>
-        ) : (
-          <span>{hostName(target.host)}</span>
         )}
       </footer>
     </aside>

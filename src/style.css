@@ -485,9 +485,6 @@ footer {
   font-size: 12px;
   color: var(--muted-foreground);
 }
-footer span:last-child {
-  margin-left: auto;
-}
 .dot.offline {
   background: var(--diff-removed);
 }

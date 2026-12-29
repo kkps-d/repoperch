@@ -194,7 +194,7 @@ function CommitFiles({
           {files.length} changed {files.length === 1 ? 'file' : 'files'}
         </span>
         {comparison}
-        {files.length > 0 && (
+        {visible.length > 1 && (
           <div className="commit-files-actions">
             {files.length > visible.length && (
               <Button onClick={() => open(files[0])}>View all changes</Button>
@@ -1149,6 +1149,11 @@ export function LiveInspector({
 }) {
   const { state, update } = props
   const commit = detail.data ?? fallback
+  const showCommitter =
+    detail.data &&
+    (detail.data.author !== detail.data.committer ||
+      detail.data.authoredAt !== detail.data.committedAt ||
+      detail.data.authorOffsetMinutes !== detail.data.committerOffsetMinutes)
   const match = search?.matches.has(oid) ? search : undefined
   const messageQuery = match?.mode === 'message' ? match.query : undefined
   const message = detail.data?.message.trimEnd()
@@ -1341,7 +1346,7 @@ export function LiveInspector({
                       ? gitTime(detail.data.authoredAt, detail.data.authorOffsetMinutes)
                       : commit.authoredAt}
                   </div>
-                  {detail.data && (
+                  {showCommitter && (
                     <>
                       <span>Committer</span>
                       <div>

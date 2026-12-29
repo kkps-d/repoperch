@@ -14,6 +14,8 @@ test('quick status opens branch comparison, swaps and reveals an exclusive commi
   await menu.getByRole('button', { name: 'Compare branches' }).click()
   const detail = page.locator('.clone-compare')
   await expect(detail).toContainText('Branches have diverged')
+  await expect(page.getByRole('button', { name: 'Refresh', exact: true })).toHaveCount(1)
+  await expect(page.locator('aside footer')).toHaveText('Connected')
   await detail.getByRole('button', { name: 'Swap sides' }).click()
   await detail.getByLabel('Left branch').selectOption('topic')
   await expect(detail.getByLabel('Right branch')).toHaveValue('main')
@@ -29,6 +31,7 @@ test('overview filters groups, remembers startup, unlinks and confirms suggested
   const overview = page.getByRole('button', { name: 'Repositories', exact: true })
   await overview.click()
   await expect(page.locator('.clone-table')).toContainText('Diverged')
+  await expect(page.getByRole('button', { name: 'Refresh', exact: true })).toHaveCount(1)
   await page.getByPlaceholder('Filter repositories').fill('unknown')
   await expect(page.getByText('No matching repositories.')).toBeVisible()
   await page.getByPlaceholder('Filter repositories').clear()
@@ -52,11 +55,13 @@ test('mobile can open comparison and return to the overview', async ({ page }) =
   await page.locator('.clone-menu').getByRole('button', { name: 'Compare branches' }).click()
   await expect(page.locator('.clone-compare')).toContainText('Branches have diverged')
   await expect(page.locator('.clone-compare')).toBeVisible()
+  await page.locator('.clone-compare').getByRole('button', { name: 'Refresh' }).click()
   expect(
     await page.locator('.clone-compare').evaluate((e) => e.scrollWidth - e.clientWidth),
   ).toBeLessThan(3)
   await page.getByRole('button', { name: 'Repositories', exact: true }).click()
   await expect(page.locator('.clone-table')).toContainText('Diverged')
+  await page.locator('.clone-overview').getByRole('button', { name: 'Refresh' }).click()
   expect(
     await page.locator('.clone-overview').evaluate((e) => e.scrollWidth - e.clientWidth),
   ).toBeLessThan(3)
