@@ -12,6 +12,9 @@
   padding: 0 7px 14px;
   scrollbar-width: thin;
 }
+.live-navigator .tree > .ref-group:not(:last-child) {
+  margin-bottom: 6px;
+}
 .live-navigator .tree-row {
   height: 26px;
   gap: 6px;
