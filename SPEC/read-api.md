@@ -31,6 +31,7 @@ Subscribe to T/events with the same API header. The stream emits a `watch` frame
 | T/status | Optional If-None-Match | Status including counts and snapshot ID. Return 304 only for an unchanged authorized representation. |
 | T/changes | snapshot, side, optional filter and cursor | Page of Change records. Side is staged, unstaged or conflict. |
 | T/history | Optional cursor and limit | Page of GraphRow records. First response binds the roots and ref generation. |
+| T/compare | generation, from, to, mode, optional auto, base, limit and cursor | Ordered endpoints, merge bases, status and page of Change records. |
 | T/search | History generation, mode, scope, query, optional cursor and limit | Matching commits with up to ten paths each, nextCursor, scanned and total. |
 | T/tree | generation, oid, optional pathId, cursor and limit | One directory of TreeEntry records at a pinned revision. Omit pathId for the root. |
 | T/blob | generation, oid, pathId | RevisionBlob with object ID, mode, size when known, content classification and optional text. |
@@ -148,6 +149,12 @@ Return `{ error: { code, message, retryable, requestId } }`. Avoid leaking host 
 | 410 | CURSOR_EXPIRED | Restart from a fresh snapshot, preserving the selected ID. |
 | 422 | OBJECT_UNAVAILABLE / UNSUPPORTED | Explain a missing local object, unsupported conversion or bare checkout limitation. |
 | 503 / 504 | HOST_OFFLINE / READ_TIMEOUT | Keep the last view visibly stale and offer Retry. |
+
+## Revision comparisons
+
+Require the host's `compare` capability. Resolve both full OIDs in the same authorized history generation. Use `mode=direct` for endpoint trees. With `auto=1` put a known ancestor first, then use commit time and full ID for independent tips. Omit auto for an explicit order, including Swap. The response reports the resolved from and to. Direct mode leaves base null.
+
+For `mode=merge-base`, use `git merge-base --all` and validate candidates against the traversal. Return `multiple` and all best bases until the user supplies a candidate as base. Distinguish `none` from `shallow` when missing ancestry could affect the result. Only `ready` has reviewable files. Compare the effective left tree with to using the existing raw change reader. Paginate with the same request and opaque cursor, at most 100 paths per page. Read patches with the issued comparison IDs through T/diff. The gateway forwards only to the target agent. Older agents keep existing reads.
 
 ## Commit search
 

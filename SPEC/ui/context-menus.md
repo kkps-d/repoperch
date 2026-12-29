@@ -24,6 +24,8 @@ The inspection did not establish submenu contents, clipboard formatting, or exac
 
 ## Forkette read-only commands
 
+On a live checkout advertising `compare`, right-click a branch to compare HEAD to that tip, compare the selected graph commit to the tip, or review the branch from its merge base with HEAD. Hide choices with identical endpoints. On a single graph commit, Compare with HEAD instead shows what changed from that commit to HEAD. Right-click inside a pair to swap or copy the IDs without changing the selection. For three or more rows copy IDs in graph order. Comparing a commit with uncommitted local changes is still a demo workflow.
+
 Groups below define the browser prototype. Only show actions that can run on the target. Never launch host programs or offer repository mutations. In particular, comparison with HEAD and comparison with local changes have different endpoints. Compare to Local Changes overlays staged and then unstaged content on HEAD and compares that working snapshot against the selected commit. Hide it for bare repositories.
 
 | Target | Menu order and result |

@@ -63,7 +63,13 @@ function waitForReply(signal: AbortSignal, callback: (pending: Pending) => () =>
   })
 }
 
-function channel(socket: WebSocket, clones: boolean, search: boolean, files: boolean) {
+function channel(
+  socket: WebSocket,
+  clones: boolean,
+  search: boolean,
+  files: boolean,
+  compare: boolean,
+) {
   const pending = new Map<string, Pending>()
   const subscriptions = new Map<string, Subscription>()
   return {
@@ -71,6 +77,7 @@ function channel(socket: WebSocket, clones: boolean, search: boolean, files: boo
     clones,
     search,
     files,
+    compare,
     send(data: GatewayMessage | Result) {
       if (socket.readyState !== WebSocket.OPEN || socket.bufferedAmount > agentMessageLimit) {
         socket.terminate()
@@ -190,6 +197,7 @@ export function createAgentListener(store: Store, certificates: Certificates) {
         request.headers['x-forkette-reads'] === 'clones',
         request.headers['x-forkette-search'] === '1',
         request.headers['x-forkette-files'] === '1',
+        request.headers['x-forkette-compare'] === '1',
       )
       let ready = false
       let renewing = false
@@ -299,6 +307,9 @@ export function createAgentListener(store: Store, certificates: Certificates) {
     supportsSearch(host: string) {
       return connections.get(host)?.search === true
     },
+    supportsCompare(host: string) {
+      return connections.get(host)?.compare === true
+    },
     supportsFiles(host: string) {
       return connections.get(host)?.files === true
     },
@@ -310,6 +321,13 @@ export function createAgentListener(store: Store, certificates: Certificates) {
       signal: AbortSignal,
     ) {
       const connection = agent(host)
+      if (
+        operation === 'read' &&
+        'resource' in input &&
+        input.resource === 'compare' &&
+        !connection.compare
+      )
+        throw new GatewayError(422, 'UNSUPPORTED', 'Update this agent to compare revisions.')
       if (
         operation === 'read' &&
         'resource' in input &&

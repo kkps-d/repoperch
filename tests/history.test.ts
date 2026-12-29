@@ -5,6 +5,7 @@ import {
   changeSchema,
   checkoutSchema,
   commitDetailSchema,
+  comparePageSchema,
   diffSchema,
   envelopeSchema,
   historyPageSchema,
@@ -64,8 +65,236 @@ async function serve(...repositories: string[]) {
     )
   const diff = async (comparisonId: string) =>
     envelopeSchema(diffSchema).parse(await get(base + '/diff?comparisonId=' + comparisonId))
-  return { base, bases, request, history, detail, changes, diff }
+  const compareUrl = (query: Record<string, string>, target = base) =>
+    target + '/compare?' + new URLSearchParams({ mode: 'direct', ...query })
+  const compare = async (query: Record<string, string>) =>
+    envelopeSchema(comparePageSchema).parse(await get(compareUrl(query)))
+  return {
+    base,
+    bases,
+    request,
+    history,
+    detail,
+    changes,
+    diff,
+    compareUrl,
+    compare,
+  }
 }
+
+test(
+  'compares pinned endpoint trees, pages changes and reverses the native diff',
+  { timeout: 30000 },
+  async () => {
+    const repo = fixture()
+    const foreign = fixture()
+    const from = repo.commit('before', {
+      'old.txt': 'rename me\n',
+      'file.txt': 'original\n',
+    })
+    repo.git('mv', '--', 'old.txt', 'new.txt')
+    const to = repo.commit('after', {
+      'file.txt': 'replacement\n',
+      'added.txt': 'addition\n',
+    })
+    const foreignOid = foreign.commit('other repository', {
+      'foreign.txt': 'foreign\n',
+    })
+    const api = await serve(repo.path, foreign.path)
+    const generation = (await api.history()).generation!
+    const query = { generation, from, to }
+    const first = await api.compare({ ...query, limit: '1' })
+    expect(first.data).toMatchObject({
+      from,
+      to,
+      status: 'ready',
+      base: null,
+      bases: [],
+    })
+    expect(first.data.nextCursor).toBeTruthy()
+    expect(first.data.items).toMatchObject([{ displayPath: 'added.txt', kind: 'add' }])
+    expect((await api.request(api.compareUrl({ ...query, to: foreignOid }))).statusCode).toBe(404)
+    expect((await api.request(api.compareUrl(query, api.bases[1]))).statusCode).toBe(410)
+    expect((await api.request(api.compareUrl({ ...query, from: 'HEAD' }))).statusCode).toBe(400)
+
+    repo.commit('advance HEAD', { 'file.txt': 'later\n' })
+    const indexPath = join(repo.path, '.git', 'index')
+    const index = readFileSync(indexPath)
+    const head = repo.git('rev-parse', 'HEAD')
+    const nextPage = { ...query, limit: '1', cursor: first.data.nextCursor! }
+    expect(
+      (await api.request(api.compareUrl({ ...nextPage, from: to, to: from }))).statusCode,
+    ).toBe(410)
+    const second = await api.compare(nextPage)
+    expect(second.data.items).toMatchObject([{ displayPath: 'file.txt', kind: 'modify' }])
+    expect((await api.diff(second.data.items[0].comparisonId)).data).toMatchObject({
+      before: 'original\n',
+      after: 'replacement\n',
+    })
+    const swapped = await api.compare({ ...query, from: to, to: from })
+    expect(swapped.data.items).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          displayPath: 'old.txt',
+          previousPath: 'new.txt',
+          kind: 'rename',
+        }),
+        expect.objectContaining({ displayPath: 'added.txt', kind: 'delete' }),
+      ]),
+    )
+    const modified = swapped.data.items.find((item) => item.displayPath === 'file.txt')!
+    expect((await api.diff(modified.comparisonId)).data).toMatchObject({
+      before: 'replacement\n',
+      after: 'original\n',
+    })
+    expect(
+      (await api.request(api.bases[1] + '/diff?comparisonId=' + modified.comparisonId)).statusCode,
+    ).toBe(400)
+    expect((await api.compare({ ...query, from: to, to: from, auto: '1' })).data).toMatchObject({
+      from,
+      to,
+    })
+    expect((await api.compare({ ...query, to: from })).data.items).toEqual([])
+    expect(readFileSync(indexPath)).toEqual(index)
+    expect(repo.git('rev-parse', 'HEAD')).toBe(head)
+    expect(repo.git('status', '--porcelain')).toBe('')
+  },
+)
+
+test(
+  'orders non-ancestral endpoints by committer time and full OID, and reviews the common base',
+  { timeout: 30000 },
+  async () => {
+    const repo = fixture()
+    const root = repo.commit('root', { 'file.txt': 'root\n' })
+    const tree = repo.git('rev-parse', 'HEAD^{tree}')
+    function branch(name: string, seconds: number, parent: string) {
+      repo.write(
+        'commit-object',
+        [
+          'tree ' + tree,
+          'parent ' + parent,
+          'author Fixture <test@example.invalid> 1700000000 +0000',
+          'committer Fixture <test@example.invalid> ' + seconds + ' +0000',
+          '',
+          name,
+          '',
+        ].join('\n'),
+      )
+      const oid = repo.git('hash-object', '-t', 'commit', '-w', 'commit-object')
+      repo.git('update-ref', 'refs/heads/' + name, oid)
+      return oid
+    }
+    const early = branch('early', 1700000000, root)
+    const late = branch('late', 1700000010, root)
+    const sameTime = branch('also-early', 1700000000, root)
+    const api = await serve(repo.path)
+    const generation = (await api.history()).generation!
+    const query = { generation, from: late, to: early, auto: '1' }
+    expect((await api.compare(query)).data).toMatchObject({
+      from: early,
+      to: late,
+    })
+    const [first, second] = [early, sameTime].sort()
+    expect((await api.compare({ ...query, from: second, to: first })).data).toMatchObject({
+      from: first,
+      to: second,
+    })
+    expect((await api.compare({ ...query, from: early, to: root })).data).toMatchObject({
+      from: root,
+      to: early,
+    })
+    expect(
+      (
+        await api.compare({
+          generation,
+          from: late,
+          to: early,
+          mode: 'merge-base',
+        })
+      ).data,
+    ).toMatchObject({
+      from: late,
+      to: early,
+      base: root,
+      bases: [root],
+      status: 'ready',
+      items: [],
+    })
+  },
+)
+
+test(
+  'distinguishes ambiguous, unrelated and incomplete ancestry in branch review',
+  { timeout: 30000 },
+  async () => {
+    const repo = fixture()
+    const root = repo.commit('root', { 'file.txt': 'root\n' })
+    repo.git('branch', 'topic')
+    const a = repo.commit('a', { 'file.txt': 'a\n' })
+    repo.git('checkout', 'topic')
+    const b = repo.commit('b', { 'file.txt': 'b\n' })
+    const tree = repo.git('rev-parse', b + '^{tree}')
+    const left = repo.git('commit-tree', tree, '-p', a, '-p', b, '-m', 'left merge')
+    const right = repo.git('commit-tree', tree, '-p', b, '-p', a, '-m', 'right merge')
+    const unrelated = repo.git('commit-tree', tree, '-m', 'unrelated')
+    repo.git('update-ref', 'refs/heads/left', left)
+    repo.git('update-ref', 'refs/heads/right', right)
+    repo.git('update-ref', 'refs/heads/unrelated', unrelated)
+    const api = await serve(repo.path)
+    const generation = (await api.history()).generation!
+    const query = { generation, from: left, to: right, mode: 'merge-base' }
+    expect((await api.compare(query)).data).toMatchObject({
+      status: 'multiple',
+      base: null,
+      bases: [a, b].sort(),
+      items: [],
+    })
+    const chosen = (await api.compare({ ...query, base: a })).data
+    expect(chosen).toMatchObject({
+      status: 'ready',
+      base: a,
+      items: [{ displayPath: 'file.txt' }],
+    })
+    expect((await api.diff(chosen.items[0].comparisonId)).data).toMatchObject({
+      before: 'a\n',
+      after: 'b\n',
+    })
+    expect((await api.request(api.compareUrl({ ...query, base: root }))).statusCode).toBe(400)
+    expect((await api.compare({ ...query, to: unrelated })).data).toMatchObject({
+      status: 'none',
+      base: null,
+      bases: [],
+      items: [],
+    })
+    repo.write('.git/shallow', a + '\n' + b + '\n')
+    expect((await api.request(api.compareUrl(query))).statusCode).toBe(410)
+    const shallow = {
+      ...query,
+      generation: (await api.history()).generation!,
+      from: a,
+      to: b,
+    }
+    expect((await api.compare(shallow)).data).toMatchObject({
+      status: 'shallow',
+      base: null,
+      bases: [],
+      items: [],
+    })
+    expect((await api.compare({ ...shallow, mode: 'direct' })).data).toMatchObject({
+      status: 'ready',
+      items: [{ displayPath: 'file.txt' }],
+    })
+    expect((await api.compare({ ...shallow, from: left, to: a })).data).toMatchObject({
+      status: 'ready',
+      base: a,
+    })
+    expect((await api.compare({ ...shallow, from: left, to: right })).data).toMatchObject({
+      status: 'multiple',
+      bases: [a, b].sort(),
+    })
+  },
+)
 
 test(
   'searches frozen graph roots with query-bound cursors and literal matches',

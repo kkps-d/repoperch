@@ -32,13 +32,26 @@ type Props = {
   offline: boolean
   add: (item: Checkout) => Promise<void>
   reveal: (oid: string, generation?: string, stash?: boolean) => void
+  compare?: (base: string, tip: string, mode: 'direct' | 'merge-base', generation?: string) => void
+  comparisonRevisions: () => { head?: string; selected?: string }
   filter: string
   update: (filter: string) => void
 }
 const order = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' })
 type Ref = NavigatorData['refs'][number]
 
-export function Navigator({ target, status, csrf, offline, add, reveal, filter, update }: Props) {
+export function Navigator({
+  target,
+  status,
+  csrf,
+  offline,
+  add,
+  reveal,
+  compare,
+  comparisonRevisions,
+  filter,
+  update,
+}: Props) {
   const menu = useMenu()
   const [closed, setClosed] = useState(new Set<string>())
   const [selected, setSelected] = useState('')
@@ -181,10 +194,29 @@ export function Navigator({ target, status, csrf, offline, add, reveal, filter, 
         aria-current={active || undefined}
         onClick={jump}
         onContextMenu={(event) => {
-          if (ref.oid) jump()
+          const revisions = comparisonRevisions()
+          const base =
+            trees.find((tree) => tree.current)?.oid ??
+            (head && head.kind !== 'unborn' ? head.oid : revisions.head)
+          const selected = revisions.selected
+          const tip = ref.oid
+          const compareBranch = kind === 'branch' && compare
+          const generation = query.data?.generation
           menu(event, [
             !!ref.oid && [kind === 'stash' ? 'Show stash changes' : 'Reveal in All Commits', jump],
             !!tree?.handle && ['Open Worktree', () => void open(tree)],
+            !!compareBranch && !!base && !!tip && base !== tip && [
+              'Compare with HEAD',
+              () => compareBranch(base, tip, 'direct', generation),
+            ],
+            !!compareBranch && !!selected && !!tip && selected !== tip && [
+              'Compare with Selected Commit',
+              () => compareBranch(selected, tip, 'direct', generation),
+            ],
+            !!compareBranch && !!base && !!tip && base !== tip && [
+              'Review from Merge Base with HEAD',
+              () => compareBranch(base, tip, 'merge-base', generation),
+            ],
             null,
             [kind === 'branch' ? 'Copy Branch Name' : 'Copy Name', () => copy(short)],
             !!ref.oid && ['Copy Commit ID', () => copy(ref.oid!)],

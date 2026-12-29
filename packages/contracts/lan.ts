@@ -77,6 +77,7 @@ export const readResourceSchema = z.enum([
   'changes',
   'history',
   'search',
+  'compare',
   'tree',
   'blob',
   'file-history',

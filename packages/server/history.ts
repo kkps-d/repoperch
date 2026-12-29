@@ -6,6 +6,8 @@ import { relatedHistory } from './navigator.ts'
 import {
   oidSchema,
   type Change,
+  type ComparePage,
+  type CompareQuery,
   type Commit,
   type CommitDetail,
   type GraphRow,
@@ -179,6 +181,14 @@ export async function readRefs(
 }
 
 type RefState = Omit<Awaited<ReturnType<typeof readRefs>>, 'names' | 'worktrees' | 'stashes'>
+type TreeComparison = Omit<ComparePage, 'items' | 'nextCursor'>
+type ChangeList = {
+  traversal: Traversal
+  key: string
+  items: Change[]
+  pairs: Map<string, Pair>
+  rawPaths: Map<string, { path: Buffer; previous?: Buffer }>
+}
 type Lane = { oid: string; color: number }
 type Checkpoint = { offset: number; lanes: Lane[]; color: number }
 type Cursor = Checkpoint & { limit: number }
@@ -490,16 +500,7 @@ export function historyReader(git: Git) {
   const comparisons = new Map<string, { traversal: Traversal; pair: Pair }>()
   const paths = new Map<string, { target: string; path: Buffer }>()
   let pathBytes = 0
-  const changeLists = new Map<
-    string,
-    {
-      traversal: Traversal
-      key: string
-      items: Change[]
-      pairs: Map<string, Pair>
-      rawPaths: Map<string, { path: Buffer; previous?: Buffer }>
-    }
-  >()
+  const changeLists = new Map<string, ChangeList>()
 
   function discard(traversal: Traversal) {
     traversals.delete(traversal.generation)
@@ -795,17 +796,28 @@ export function historyReader(git: Git) {
     return traversal
   }
 
-  function fileChange(
+  function fileChange(traversal: Traversal, parentKey: string, record: RawChange, remember = true) {
+    return treeChange(
+      traversal,
+      hash('commit comparison', record.oid, parentKey),
+      ['Parent ' + (parentKey || '1'), 'Commit'],
+      record,
+      remember,
+    )
+  }
+
+  function treeChange(
     traversal: Traversal,
-    parentKey: string,
-    { oid, oldMode, newMode, oldId, newId, kind, path, previous }: RawChange,
+    key: string,
+    [left, right]: readonly [string, string],
+    { oldMode, newMode, oldId, newId, kind, path, previous }: RawChange,
     remember = true,
   ) {
     const info = pathInfo(traversal.target, path, remember)
-    const comparisonId = hash(traversal.nonce, 'commit comparison', oid, parentKey, info.pathId)
+    const comparisonId = hash(traversal.nonce, key, info.pathId)
     const pair = {
-      left: blob('Parent ' + (parentKey || '1'), oldMode, oldId),
-      right: blob('Commit', newMode, newId),
+      left: blob(left, oldMode, oldId),
+      right: blob(right, newMode, newId),
     }
     const change: Change = {
       ...info,
@@ -828,12 +840,8 @@ export function historyReader(git: Git) {
   ) {
     const traversal = await current(repo, signal, generation)
     const cacheKey = hash(traversal.nonce, oid, String(parent ?? 'default'))
-    const cached = changeLists.get(cacheKey)
-    if (cached) {
-      changeLists.delete(cacheKey)
-      changeLists.set(cacheKey, cached)
-      return cached
-    }
+    const cached = cachedChanges(cacheKey)
+    if (cached) return cached
     const parents = await commitParents(git, repo, traversal, oid, signal)
     if (parent !== undefined && parent > parents.length) throw invalidParent()
     const base = parents[(parent ?? 1) - 1]
@@ -841,6 +849,42 @@ export function historyReader(git: Git) {
     // left in the local store outside this traversal is not a readable base.
     if (base && !traversal.positions.has(base)) throw unavailable()
     const parentKey = base ? String(parent ?? 1) : ''
+    const key = hash(traversal.nonce, oid, parentKey)
+    return readChanges(
+      repo,
+      { traversal, oid, base, cacheKey, key },
+      (record) => fileChange(traversal, parentKey, record, false),
+      signal,
+    )
+  }
+
+  function cachedChanges(cacheKey: string) {
+    const cached = changeLists.get(cacheKey)
+    if (cached) {
+      changeLists.delete(cacheKey)
+      changeLists.set(cacheKey, cached)
+    }
+    return cached
+  }
+
+  async function readChanges(
+    repo: Repository,
+    {
+      traversal,
+      oid,
+      base,
+      cacheKey,
+      key,
+    }: {
+      traversal: Traversal
+      oid: string
+      base?: string
+      cacheKey: string
+      key: string
+    },
+    describe: (record: RawChange) => ReturnType<typeof fileChange>,
+    signal: AbortSignal,
+  ): Promise<ChangeList> {
     const width = repo.checkout.objectFormat === 'sha1' ? 40 : 64
     const output = await git(
       repo.root,
@@ -867,14 +911,17 @@ export function historyReader(git: Git) {
     const rawPaths = new Map<string, { path: Buffer; previous?: Buffer }>()
     for (const record of rawChanges(output, width, oid)) {
       if (items.length >= 50000) throw unsupported()
-      const { change, pair } = fileChange(traversal, parentKey, record, false)
+      const { change, pair } = describe(record)
       items.push(change)
       pairs.set(change.comparisonId, pair)
-      rawPaths.set(change.comparisonId, { path: record.path, previous: record.previous })
+      rawPaths.set(change.comparisonId, {
+        path: record.path,
+        previous: record.previous,
+      })
     }
     const list = {
       traversal,
-      key: hash(traversal.nonce, oid, parentKey),
+      key,
       items,
       pairs,
       rawPaths,
@@ -883,6 +930,122 @@ export function historyReader(git: Git) {
     if (changeLists.size >= 8) changeLists.delete(changeLists.keys().next().value!)
     changeLists.set(cacheKey, list)
     return list
+  }
+
+  async function checkShallow(repo: Repository, traversal: Traversal) {
+    const shallow = new Set(lines(await shallowFile(repo)))
+    if (
+      shallow.size !== traversal.shallow.size ||
+      [...shallow].some((oid) => !traversal.shallow.has(oid))
+    )
+      throw cursorExpired()
+  }
+
+  async function timestampOrder(repo: Repository, from: string, to: string, signal: AbortSignal) {
+    const output = await git(
+      repo.root,
+      ['rev-list', '--no-walk=unsorted', '--timestamp', from, to, '--'],
+      256,
+      signal,
+    )
+    const timestamps = new Map(
+      lines(output).map((line) => {
+        const [timestamp, oid] = line.split(' ')
+        return [oid, Number(timestamp)]
+      }),
+    )
+    const first = timestamps.get(from)
+    const second = timestamps.get(to)
+    if (
+      first === undefined ||
+      second === undefined ||
+      !Number.isSafeInteger(first) ||
+      !Number.isSafeInteger(second)
+    )
+      throw unavailable()
+    return first < second || (first === second && from < to) ? [from, to] : [to, from]
+  }
+
+  async function compare(
+    repo: Repository,
+    query: CompareQuery,
+    signal: AbortSignal,
+  ): Promise<ChangeList & { comparison: TreeComparison }> {
+    const { mode, generation, auto } = query
+    let { from, to } = query
+    const invalidBase = () =>
+      new ReadError(400, 'INVALID_QUERY', 'The selected merge base is invalid.')
+    if (mode === 'direct' && query.base) throw invalidBase()
+    if (mode === 'merge-base' && auto)
+      throw new ReadError(400, 'INVALID_QUERY', 'Automatic ordering requires direct mode.')
+    const traversal = await current(repo, signal, generation)
+    if (!traversal.positions.has(from) || !traversal.positions.has(to)) throw revisionMissing()
+    const key = hash(traversal.nonce, 'compare page', from, to, mode, query.base ?? '', auto ?? '')
+    let status: TreeComparison['status'] = 'ready'
+    let bases: string[] = []
+    let base: string | null = null
+    if (mode === 'merge-base' || auto) {
+      await checkShallow(repo, traversal)
+      const candidates =
+        from === to
+          ? [from]
+          : lines(
+              await git(repo.root, ['merge-base', '--all', from, to], 1024 * 65, signal, {
+                allowedExitCodes: [1],
+              }),
+            )
+      if (candidates.length > 1024) throw unsupported()
+      if (candidates.some((oid) => !traversal.positions.has(oid))) throw unavailable()
+      if (auto) {
+        if (candidates.includes(to)) [from, to] = [to, from]
+        else if (!candidates.includes(from))
+          [from, to] = await timestampOrder(repo, from, to, signal)
+      } else {
+        // Boundaries behind a known base cannot change the result. A boundary
+        // in the remaining history may hide another best common ancestor.
+        let incomplete = false
+        if (traversal.shallow.size && !candidates.includes(from) && !candidates.includes(to)) {
+          const roots = [from, to, ...candidates.map((oid) => '^' + oid)]
+          const remaining = await git(repo.root, ['rev-list', '--stdin', '--'], 16 * MiB, signal, {
+            input: roots.join('\n') + '\n',
+          })
+          incomplete = lines(remaining).some((oid) => traversal.shallow.has(oid))
+        }
+        if (incomplete) status = 'shallow'
+        else if (!candidates.length) status = 'none'
+        else {
+          bases = candidates.sort()
+          if (query.base && !bases.includes(query.base)) throw invalidBase()
+          base = query.base ?? (bases.length === 1 ? bases[0] : null)
+          if (!base) status = 'multiple'
+        }
+        if (query.base && !base) throw invalidBase()
+      }
+      await checkShallow(repo, traversal)
+    }
+    const comparison = { from, to, mode, base, bases, status }
+    if (status !== 'ready')
+      return {
+        comparison,
+        traversal,
+        key,
+        items: [],
+        pairs: new Map(),
+        rawPaths: new Map(),
+      }
+    const source = base ?? from
+    const cacheKey = hash(traversal.nonce, 'compare trees', mode, source, to)
+    const sourceLabel = (base ? 'Merge base ' : 'From ') + source.slice(0, 8)
+    const list =
+      cachedChanges(cacheKey) ??
+      (await readChanges(
+        repo,
+        { traversal, oid: to, base: source, key, cacheKey },
+        (record) =>
+          treeChange(traversal, cacheKey, [sourceLabel, 'To ' + to.slice(0, 8)], record, false),
+        signal,
+      ))
+    return { ...list, key, comparison }
   }
 
   function issue(
@@ -919,6 +1082,7 @@ export function historyReader(git: Git) {
   return {
     page,
     search,
+    compare,
     detail,
     changes,
     issue,

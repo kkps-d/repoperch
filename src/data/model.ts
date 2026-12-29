@@ -4,6 +4,8 @@ import type {
   Diff,
   GraphRow as ApiGraphRow,
   NavigatorData,
+  CompareQuery,
+  ComparePage,
   SearchPage,
   SearchQuery,
   TreePage,
@@ -94,6 +96,8 @@ type FilePage = FilePin & { cursor?: string; limit?: number }
 export interface LiveCheckout extends Repository {
   live: true
   filesEnabled: boolean
+  compareEnabled: boolean
+  compare(input: CompareQuery, signal: AbortSignal): Promise<ComparePage>
   tree(
     input: Omit<FilePage, 'pathId'> & { pathId?: string },
     signal: AbortSignal,

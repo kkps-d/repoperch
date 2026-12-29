@@ -1,5 +1,6 @@
 import { infiniteQueryOptions, QueryClient, queryOptions, skipToken } from '@tanstack/react-query'
 import type { SearchQuery } from '@forkette/contracts'
+import type { Page } from '../workspace'
 import {
   identity,
   type AnyCheckout,
@@ -93,6 +94,39 @@ export function commitChangesQuery(
   return queryOptions({
     queryKey: [...targetKey(t), 'commit-changes', generation, oid, renewal, parent],
     queryFn: ({ signal }) => t.commitChanges(oid, generation, parent, signal),
+  })
+}
+
+export function compareQuery(
+  t: LiveCheckout,
+  generation: string,
+  renewal: number,
+  comparison: NonNullable<Page['comparison']>,
+) {
+  const mode = comparison.mode ?? 'direct'
+  const input = {
+    generation,
+    from: comparison.base,
+    to: comparison.tip,
+    mode,
+    auto: mode === 'direct' && comparison.auto ? ('1' as const) : undefined,
+    base: mode === 'merge-base' ? comparison.mergeBase : undefined,
+  }
+  return infiniteQueryOptions({
+    queryKey: [...targetKey(t), 'compare', renewal, input],
+    initialPageParam: undefined as string | undefined,
+    queryFn: async ({ pageParam, signal }) => {
+      const page = await t.compare({ ...input, cursor: pageParam }, signal)
+      const ordered = page.from === input.from && page.to === input.to
+      const reversed = page.from === input.to && page.to === input.from
+      if (page.mode !== mode || (!ordered && !(input.auto && reversed)))
+        throw new Error('Unexpected comparison endpoints')
+      if (page.nextCursor && page.nextCursor === pageParam)
+        throw new Error('Repeated comparison cursor')
+      return page
+    },
+    getNextPageParam: (page, _pages, _param, params) =>
+      page.nextCursor && !params.includes(page.nextCursor) ? page.nextCursor : undefined,
   })
 }
 

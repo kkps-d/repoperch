@@ -1,0 +1,111 @@
+.comparison-header {
+  container-type: inline-size;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 14px;
+  border-bottom: 1px solid var(--border);
+}
+
+.comparison-endpoints {
+  display: grid;
+  grid-template-columns: 24px 32px fit-content(22%) max-content max-content minmax(0, 1fr);
+  gap: 6px 8px;
+  flex: 1;
+  min-width: 0;
+}
+
+.comparison-commit {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font-size: 12px;
+}
+
+.comparison-avatar {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--muted);
+  color: var(--foreground);
+  font-weight: 600;
+}
+
+.comparison-from,
+.comparison-to {
+  font-weight: 600;
+}
+
+.comparison-from,
+.comparison-from-id {
+  color: var(--status-deleted);
+}
+
+.comparison-to,
+.comparison-to-id {
+  color: var(--status-added);
+}
+
+.comparison-commit time {
+  color: var(--muted-foreground);
+}
+
+.comparison-commit code,
+.comparison-commit time {
+  flex-shrink: 0;
+}
+
+.comparison-options {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 6px 14px;
+  border-bottom: 1px solid var(--border);
+  font-size: 12px;
+}
+
+.comparison-options select {
+  max-width: 100%;
+  text-overflow: ellipsis;
+}
+
+.comparison-selection {
+  display: grid;
+  flex: 1;
+  place-content: center;
+  gap: 4px;
+}
+
+.comparison-selection strong {
+  color: var(--foreground);
+}
+
+.comparison-selection button {
+  justify-self: center;
+}
+
+.comparison-more {
+  padding: 6px 12px;
+}
+
+@container (max-width: 580px) {
+  .comparison-endpoints {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .comparison-commit {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 6px;
+  }
+
+  .comparison-subject {
+    flex: 1 0 100%;
+  }
+}

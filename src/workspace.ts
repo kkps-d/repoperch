@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { oidSchema, type ComparePage } from '@forkette/contracts'
 import { identity, type AnyCheckout } from './data/model'
 
 export const inspectorTabs = ['Commit', 'Changes', 'File Tree'] as const
@@ -43,15 +44,20 @@ const pageSchema = z.object({
   treeDirectoryPathIds: z.array(z.string()).optional(),
   side: z.string(),
   file: z.string(),
-  historyOid: z
-    .string()
-    .regex(/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/)
+  historyOid: oidSchema.optional(),
+  historySelection: z.array(oidSchema).min(3).optional(),
+  comparison: z
+    .object({
+      base: oidSchema,
+      tip: oidSchema,
+      auto: z.boolean().optional(),
+      mode: z.enum(['direct', 'merge-base']).optional(),
+      mergeBase: oidSchema.optional(),
+      pathId: z.string().optional(),
+    })
     .optional(),
   historyPath: z.string().optional(),
-  stashOid: z
-    .string()
-    .regex(/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/)
-    .optional(),
+  stashOid: oidSchema.optional(),
   filter: z.string(),
   search: z.string(),
   mode: z.enum(['Refs', ...searchModes]),
@@ -59,6 +65,19 @@ const pageSchema = z.object({
   collapsed: z.boolean(),
   pins: z.array(z.string()),
 })
+export function swapComparison(
+  comparison: NonNullable<Page['comparison']>,
+  direction?: Pick<ComparePage, 'from' | 'to'>,
+): NonNullable<Page['comparison']> {
+  return {
+    ...comparison,
+    base: direction?.to ?? comparison.tip,
+    tip: direction?.from ?? comparison.base,
+    auto: undefined,
+    mergeBase: undefined,
+  }
+}
+
 const settings = z.object({
   width: z.number().min(200).max(400),
   height: z.number().min(0).max(1),
@@ -126,6 +145,21 @@ export function restore(
           filter: value.filter,
           file: value.file,
           historyOid: value.historyOid,
+          historySelection:
+            t.compareEnabled &&
+            !value.stashOid &&
+            value.historyOid &&
+            value.historySelection?.includes(value.historyOid)
+              ? value.historySelection
+              : undefined,
+          comparison:
+            t.compareEnabled &&
+            !value.stashOid &&
+            value.comparison &&
+            value.comparison.base !== value.comparison.tip &&
+            (value.comparison.base === value.historyOid || value.comparison.tip === value.historyOid)
+              ? value.comparison
+              : undefined,
           stashOid: value.stashOid,
           historyPath: value.historyPath,
           view: t.bare || !value.initialized ? 'All Commits' : value.view,

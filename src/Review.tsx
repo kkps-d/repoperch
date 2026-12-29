@@ -13,17 +13,19 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { useVirtualizer } from '@tanstack/react-virtual'
-import { useQuery, type UseQueryResult } from '@tanstack/react-query'
+import { useInfiniteQuery, useQuery, type UseQueryResult } from '@tanstack/react-query'
+import { ArrowUpDown } from 'lucide-react'
 import type {
+  Commit,
   CommitDetail,
   GraphRow as ApiGraphRow,
   Status as ApiStatus,
 } from '@forkette/contracts'
-import { commitChangesQuery, inspectionQuery } from './data/queries'
-import { ApiError } from './data/live'
+import { commitChangesQuery, commitQuery, compareQuery, inspectionQuery } from './data/queries'
+import { ApiError, fileChange } from './data/live'
 import { ReadState } from './ReadState'
 import { RevisionTree } from './RevisionTree'
-import { useContext, useMemo } from 'react'
+import { useContext, useEffect, useMemo } from 'react'
 import { saveFile } from './saveFile'
 import { Diff, RemoteDiff, lines, sourceLine } from './Diff'
 import { InspectFile, Status, type FileRevision } from './Timeline'
@@ -32,8 +34,9 @@ import { useMenu, copy } from './Menu'
 import { useState, useLayoutEffect, useRef, type Dispatch, type SetStateAction } from 'react'
 import { Action, Divider, Filter, Icon } from './controls'
 import type { AnyCheckout, Change, Checkout, LiveCheckout } from './data/model'
-import { inspectorTabs, type Page } from './workspace'
+import { inspectorTabs, swapComparison, type Page } from './workspace'
 import './commit-files.css'
+import './comparison.css'
 
 export type Props = {
   state: Page
@@ -320,6 +323,7 @@ function Files({
   children,
   review,
   revision,
+  more,
 }: {
   root: string
   reveal?: (file: Change) => void
@@ -331,6 +335,7 @@ function Files({
   children: (file: Change, side: string) => React.ReactNode
   review?: boolean
   revision?: FileRevision
+  more?: React.ReactNode
 }) {
   const [filter, setFilter] = useState('')
   const [folded, setFolded] = useState<string[]>([])
@@ -586,6 +591,7 @@ function Files({
                     {!visible.length && (
                       <p className="empty">{filter || hide ? 'No matching files' : 'No changes'}</p>
                     )}
+                    {more}
                   </div>
                 )}
                 {index === 0 && names.length === 2 && folded.length === 0 && (
@@ -724,11 +730,249 @@ function gitTime(time: string, offset: number) {
   )
 }
 
+function ComparisonCommit({
+  side,
+  oid,
+  target,
+  generation,
+  renewal,
+  row,
+}: {
+  side: 'From' | 'To'
+  oid: string
+  target: LiveCheckout
+  generation: string
+  renewal: number
+  row?: Commit
+}) {
+  const detail = useQuery({
+    ...commitQuery(target, generation, oid, renewal),
+    enabled: !row,
+  })
+  const commit = detail.data ?? row
+  const initials = commit?.author
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((part) => Array.from(part)[0])
+    .join('')
+    .toLocaleUpperCase()
+  return (
+    <div className="comparison-commit" role="group" aria-label={side + ' commit'}>
+      <span className="comparison-avatar" aria-hidden="true">
+        {initials || '·'}
+      </span>
+      <span className={'comparison-' + side.toLowerCase()}>{side}</span>
+      <span className="truncate" title={commit?.author}>
+        {commit?.author}
+      </span>
+      <code className={'comparison-' + side.toLowerCase() + '-id'} title={oid}>
+        {oid.slice(0, 12)}
+      </code>
+      {commit && (
+        <>
+          <time dateTime={commit.authoredAt} title={commit.authoredAt}>
+            {commit.authoredAt.slice(0, 16).replace('T', ' ')}
+          </time>
+          <strong className="comparison-subject truncate" title={commit.subject}>
+            {commit.subject}
+          </strong>
+        </>
+      )}
+    </div>
+  )
+}
+
+function LiveComparison({
+  pair,
+  target,
+  generation,
+  renewal,
+  restart,
+  rows,
+  update,
+  ...props
+}: Omit<Props, 'target'> & {
+  pair: NonNullable<Page['comparison']>
+  target: LiveCheckout
+  generation: string
+  renewal: number
+  restart: () => void
+  rows: readonly Commit[]
+}) {
+  const result = useInfiniteQuery(compareQuery(target, generation, renewal, pair))
+  const page = result.data?.pages[0]
+  const mode = pair.mode ?? 'direct'
+  const from = page?.from ?? pair.base
+  const to = page?.to ?? pair.tip
+  const files = useMemo(
+    () => result.data?.pages.flatMap((page) => page.items.map(fileChange)) ?? [],
+    [result.data],
+  )
+  const selected =
+    files.find((file) => file.remote?.pathId === pair.pathId) ??
+    files.find((file) => file.remote?.previousPathId && file.remote.previousPathId === pair.pathId)
+  const chosen = selected ?? files[0]
+  const seeking = !!pair.pathId && !selected && result.hasNextPage
+  const { fetchNextPage, isFetching, isError } = result
+  useEffect(() => {
+    if (seeking && !isFetching && !isError) void fetchNextPage()
+  }, [seeking, isFetching, isError, fetchNextPage])
+  const expired = result.error instanceof ApiError && result.error.code === 'CURSOR_EXPIRED'
+  const pagination = result.hasNextPage && !result.isFetchNextPageError && (
+    <div className="comparison-more">
+      <Button disabled={result.isFetching} onClick={() => void fetchNextPage()}>
+        {result.isFetchingNextPage ? 'Loading more files…' : 'Load more files'}
+      </Button>
+    </div>
+  )
+  const endpointProps = { target, generation, renewal }
+  return (
+    <>
+      <div className="comparison-header">
+        <div className="comparison-endpoints">
+          <ComparisonCommit
+            {...endpointProps}
+            side="From"
+            oid={from}
+            row={rows.find((row) => row.oid === from)}
+          />
+          <ComparisonCommit
+            {...endpointProps}
+            side="To"
+            oid={to}
+            row={rows.find((row) => row.oid === to)}
+          />
+        </div>
+        <Button
+          className="comparison-swap"
+          aria-label="Swap"
+          title="Swap comparison endpoints"
+          disabled={!!pair.auto && !page}
+          onClick={() => {
+            update({
+              comparison: swapComparison(
+                { ...pair, pathId: pair.pathId ?? chosen?.remote?.pathId },
+                page,
+              ),
+            })
+            props.setPreview(false)
+          }}
+        >
+          <ArrowUpDown aria-hidden="true" />
+        </Button>
+      </div>
+      <div className="comparison-options">
+        <NativeSelect
+          aria-label="Comparison mode"
+          value={mode}
+          disabled={!!pair.auto && !page}
+          onChange={(event) =>
+            update({
+              comparison: {
+                ...pair,
+                base: from,
+                tip: to,
+                auto: undefined,
+                mode: event.target.value === 'merge-base' ? 'merge-base' : 'direct',
+                mergeBase: undefined,
+              },
+            })
+          }
+        >
+          <option value="direct">Direct comparison</option>
+          <option value="merge-base">Merge-base review</option>
+        </NativeSelect>
+        {page && page.bases.length > 1 ? (
+          <NativeSelect
+            aria-label="Merge base"
+            value={page.base ?? ''}
+            onChange={(event) => update({ comparison: { ...pair, mergeBase: event.target.value } })}
+          >
+            <option value="" disabled>
+              Choose a merge base
+            </option>
+            {page.bases.map((base) => (
+              <option key={base} value={base}>
+                {base}
+              </option>
+            ))}
+          </NativeSelect>
+        ) : (
+          page?.base && (
+            <span>
+              Merge base <code title={page.base}>{page.base.slice(0, 12)}</code>
+            </span>
+          )
+        )}
+      </div>
+      {(!page || result.isError) && (
+        <ReadState
+          result={result}
+          label={result.isFetchNextPageError ? 'more comparison files' : 'comparison'}
+          retry={
+            expired ? restart : result.isFetchNextPageError ? () => void fetchNextPage() : undefined
+          }
+        />
+      )}
+      {page?.status === 'none' && (
+        <div className="empty" role="status">
+          No common history found.
+        </div>
+      )}
+      {page?.status === 'shallow' && (
+        <div className="empty" role="status">
+          The shallow checkout has insufficient history to find a merge base.
+        </div>
+      )}
+      {page?.status === 'multiple' && (
+        <div className="empty" role="status">
+          Multiple merge bases found. Choose a merge base to review changes.
+        </div>
+      )}
+      {page?.status === 'ready' && (
+        <Files
+          root={target.path}
+          sections={{ Changes: files }}
+          chosen={chosen}
+          revision={{ oid: to, parent: page.base ?? from, generation }}
+          choose={(file) => update({ comparison: { ...pair, pathId: file.remote?.pathId } })}
+          preview={props.preview}
+          show={() => props.setPreview(true)}
+          more={pagination}
+        >
+          {(file) =>
+            seeking && !isError ? (
+              <div className="empty" role="status">
+                Locating selected file…
+              </div>
+            ) : (
+              file.remote && (
+                <RemoteDiff
+                  {...props}
+                  key={file.remote.comparisonId}
+                  target={target}
+                  file={file.remote}
+                  side={mode === 'direct' ? 'Direct comparison' : 'Merge-base review'}
+                  revision={[mode, from, to, page.base].join(':')}
+                  snapshot={generation}
+                  refreshComparison={restart}
+                />
+              )
+            )
+          }
+        </Files>
+      )}
+    </>
+  )
+}
+
 export function LiveInspector({
   search,
   target,
   oid,
   fallback,
+  comparisonRows = [],
   detail,
   generation,
   renewal,
@@ -742,6 +986,7 @@ export function LiveInspector({
   target: LiveCheckout
   oid: string
   fallback?: ApiGraphRow
+  comparisonRows?: readonly ApiGraphRow[]
   search?: SearchHighlights
   detail: UseQueryResult<CommitDetail>
   generation: string
@@ -763,7 +1008,14 @@ export function LiveInspector({
       : message?.startsWith(commit?.subject + '\n')
         ? message.slice((commit?.subject ?? '').length).trimStart()
         : message
-  const tab = state.tab === 'File Tree' && !target.filesEnabled ? 'Commit' : state.tab
+  const pair = target.compareEnabled && !state.stashOid ? state.comparison : undefined
+  const count = target.compareEnabled && !state.stashOid ? (state.historySelection?.length ?? 0) : 0
+  const tab =
+    pair || count > 2
+      ? 'Changes'
+      : state.tab === 'File Tree' && !target.filesEnabled
+        ? 'Commit'
+        : state.tab
   const parents = commit?.parents ?? []
   const parent = Math.min(state.parent, Math.max(0, parents.length - 1))
   const revision = { oid, parent: parents[parent], generation }
@@ -785,7 +1037,7 @@ export function LiveInspector({
       renewal,
       parents.length ? parent + 1 : undefined,
     ),
-    enabled: !!commit && !state.collapsed && tab !== 'File Tree',
+    enabled: !!commit && !state.collapsed && tab !== 'File Tree' && !pair && count <= 2,
   })
   const files = paths.data ?? []
   const detailsScroll = useRef<HTMLDivElement>(null)
@@ -827,9 +1079,23 @@ export function LiveInspector({
         <div className="tabs">
           {back && <Action icon="left" label="Back to previous commit" click={back} />}
           <TabsList aria-label="Commit inspector" className="h-full">
-            <TabsTrigger value="Commit">Commit</TabsTrigger>
-            <TabsTrigger value="Changes">Changes</TabsTrigger>
-            {target.filesEnabled && <TabsTrigger value="File Tree">File Tree</TabsTrigger>}
+            {inspectorTabs
+              .filter((name) => target.filesEnabled || name !== 'File Tree')
+              .map((name) => {
+                const disabled = count > 2 || (!!pair && name !== 'Changes')
+                const title =
+                  count > 2 ? 'Select two commits or a single commit' : 'Select a single commit'
+                return (
+                  <TabsTrigger
+                    key={name}
+                    value={name}
+                    disabled={disabled}
+                    title={disabled ? title : undefined}
+                  >
+                    {name}
+                  </TabsTrigger>
+                )
+              })}
           </TabsList>
           <div className="actions">
             <Action
@@ -846,7 +1112,27 @@ export function LiveInspector({
         </div>
         <TabsContent value={tab} className="inspector-tab-content">
           {!state.collapsed &&
-            (tab === 'File Tree' ? (
+            (count > 2 ? (
+              <div className="comparison-selection empty">
+                <strong>Select two commits to see difference between them</strong>
+                <span>{count} commits selected</span>
+                <Button onClick={() => void copy(state.historySelection?.join('\n') ?? '')}>
+                  Copy IDs
+                </Button>
+              </div>
+            ) : pair ? (
+              <LiveComparison
+                {...props}
+                key={[pair.base, pair.tip].sort().join(':')}
+                update={update}
+                target={target}
+                pair={pair}
+                generation={generation}
+                renewal={renewal}
+                restart={restart}
+                rows={comparisonRows}
+              />
+            ) : tab === 'File Tree' ? (
               <>
                 <div className="revisions">
                   <div>

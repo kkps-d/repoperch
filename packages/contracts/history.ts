@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { changeSchema } from './changes.ts'
 
 export const oidSchema = z.string().regex(/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/)
 const column = z.int().nonnegative()
@@ -102,6 +103,31 @@ export const searchPageSchema = z.object({
 })
 export type SearchQuery = z.infer<typeof searchQuerySchema>
 export type SearchPage = z.infer<typeof searchPageSchema>
+
+const handle = z.string().regex(/^[a-f0-9]{64}$/)
+const comparison = {
+  from: oidSchema,
+  to: oidSchema,
+  mode: z.enum(['direct', 'merge-base']),
+}
+export const compareQuerySchema = z.strictObject({
+  ...comparison,
+  generation: handle,
+  base: oidSchema.optional(),
+  auto: z.literal('1').optional(),
+  cursor: handle.optional(),
+  limit: z.int().min(1).max(100).optional(),
+})
+export const comparePageSchema = z.object({
+  ...comparison,
+  base: oidSchema.nullable(),
+  bases: z.array(oidSchema).max(1024),
+  status: z.enum(['ready', 'multiple', 'none', 'shallow']),
+  items: z.array(changeSchema).max(100),
+  nextCursor: handle.nullable(),
+})
+export type CompareQuery = z.infer<typeof compareQuerySchema>
+export type ComparePage = z.infer<typeof comparePageSchema>
 
 export type Commit = z.infer<typeof commitSchema>
 export type GraphRow = z.infer<typeof graphRowSchema>

@@ -1,6 +1,6 @@
 # Forkette roadmap
 
-**Implemented through 4C. Next feature is 4D comparisons. 3F platform and LAN verification remains open.**
+**Implemented through 4D. 3F platform and LAN verification remains open.**
 
 Forkette lets one person review work by coding agents across headless computers from a browser on their LAN. The first release is read-only. A typical review starts with an agent's checkout, follows edits as they arrive, then traces a changed line back through Git history.
 
@@ -8,11 +8,15 @@ Forkette lets one person review work by coding agents across headless computers 
 
 ## Where to resume
 
+**4D implemented.** Compare two commits or branch tips in one checkout on standalone and compare-capable LAN agents. Swap reverses the direct diff. Merge-base review shows what one side introduced and asks for a choice when several bases qualify. This is separate from comparing clones across machines. Local working snapshot versus an arbitrary commit remains demo-only.
+
+**4D verification.** The production build passed with a bundle-size warning. All 68 Vitest and 42 Chrome tests passed across runs. Three native tests and two browser tests needed isolated reruns after timeouts. Coverage includes two agents through the gateway, selection and reload, reversed renames, paging, shallow history and multiple best bases. The two-agent test now allows 60 seconds for the additional Git reads. Verified the offline roadmap at 390 and 1440 pixels. The previously packaged agent predates 4D.
+
+**Next step.** Resume 3F by connecting a second physical device to the gateway over HTTPS by IP and checking discovery, comparison and reconnect. Keep writes deferred.
+
 **4B and 4C implemented.** Browse a commit's File Tree, reveal a changed path, inspect an earlier file version and follow line attribution back to its commit. Reads use native Git in standalone mode and on agents advertising file support. The browser restores the selected path through paged directories. Source and blame previews are limited to 1 MiB. The tree identifies symlinks, submodules and LFS pointers without fetching external content.
 
 **4B and 4C verification.** The production build and 65 Vitest tests passed, including two native agents on one machine. All 40 Chrome checks passed across runs. A working-copy diff timed out during overlapping suites and passed in isolation alongside the three new file workflows. Verified rename tracking across a clean merge, pinned attribution after HEAD advances and restoring a nested snapshot after an API restart. Rebuilt the Windows x64 agent, verified its checksum and startup, and checked the production File Tree on loopback. The offline roadmap fits both desktop and mobile widths.
-
-**Next feature.** For 4D, start with two selected commits in one graph. Reuse the file list and diff viewer, allow swapping endpoints and distinguish a direct comparison from reviewing a branch against its merge base. Arbitrary revision comparisons remain demo-only.
 
 **4A implemented.** The sidebar searches real Git history on standalone and search-capable LAN agents. Enter reveals the first match in the full graph. The Commit tab loads unified patches as they come into view, with a separate button for each path in Changes. The summary lists up to 100 paths. Changed-text searches compare merges to their first parent and use ASCII case folding.
 
@@ -75,7 +79,7 @@ The packaged Windows x64 agent paired with a Docker gateway using the same compu
 | 4A · [Commit search](SPEC/ui/sidebar.md#searching) | Implemented | Search real history by message, ID, author, path or diff. Expand inline changes or jump directly to a file in Changes. |
 | 4B · [File history and blame](SPEC/ui/commit-inspector.md#history-and-line-attribution) | Implemented | Follow detected renames and trace a line to its original revision. |
 | 4C · [Revision trees](SPEC/ui/commit-inspector.md#revision-tree) | Implemented | Browse files at a selected commit. |
-| 4D · Arbitrary comparisons | Next feature | Compare two commits or branches and swap endpoints. |
+| 4D · [Revision comparisons](SPEC/ui/commit-inspector.md#two-revisions) | Implemented | Select commits or branches, swap endpoints and inspect a merge-base diff. |
 | Later · P2 | Image comparisons, statistics and reflog browsing. | Prioritize independently based on actual review workflows. |
 
 **Writes are deferred.** Staging, committing, branch changes, remote operations and running project tools require a separate decision and an explicitly enabled write service. Keep the [interaction design](SPEC/future/interactions.md), [execution rules](SPEC/future/execution.md), [API](SPEC/future/service.md) and [acceptance tests](SPEC/future/acceptance.md) for that work.

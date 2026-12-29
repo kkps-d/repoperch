@@ -20,9 +20,15 @@ Select a root commit against the empty tree. A merge offers numbered parent IDs 
 
 ## Two revisions
 
+**Observed in Fork for Windows.** Extending a selection with Shift+Down from File Tree highlights both rows and activates Changes. The two stacked revision summaries use contrasting red and green IDs. The vertical arrow swaps revisions while keeping the selected file visible. Three selected rows disable all inspector tabs and show the count with “Select two commits to see difference between them”. Returning to one row keeps Changes active.
+
+**Forkette behavior.** Ctrl/Cmd-click toggles individual rows. Shift extends a contiguous selection. Only compare commits from the same checkout and history generation. Branch shortcuts resolve to full commit IDs. Compare with HEAD uses committed trees and excludes local modifications. These branch shortcuts and the explicit mode control are Forkette additions.
+
 Show Changes with stacked **From** and **To** headers containing author, short ID, date and subject. Disable Commit and File Tree with a single-selection explanation. Default to ancestor → descendant where known. For unrelated tips place the earlier commit timestamp first, breaking ties by full ID. Compute the endpoint tree comparison. Swap reverses the two IDs, file status, path direction and line signs as one update. Preserve the path when possible.
 
 Returning to a single selection keeps Changes active, restores its parent baseline and removes Swap. Clear any pair-specific filter when switching target. A failed comparison retains both headers with Retry and the error reason. A late diff can populate only the matching ordered pair, parent and path.
+
+Direct mode compares From to To. Merge-base mode keeps both endpoint headers and compares their best common ancestor to To. Identify the effective base. Request a choice when there are multiple best bases. If history is shallow or unrelated, explain why and let the user switch back to Direct. Never silently change modes. Swapping in merge-base mode reviews the other side of the divergence.
 
 ## History and line attribution
 

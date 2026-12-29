@@ -7,6 +7,7 @@ import {
   historyPageSchema,
   navigatorSchema,
   pageSchema,
+  comparePageSchema,
   searchPageSchema,
   treePageSchema,
   revisionBlobSchema,
@@ -36,7 +37,7 @@ const badges = {
   conflict: '!',
   untracked: '?',
 }
-const fileChange = (remote: z.output<typeof changeSchema>): Change => ({
+export const fileChange = (remote: z.output<typeof changeSchema>): Change => ({
   path: remote.displayPath,
   status: badges[remote.kind],
   remote,
@@ -81,7 +82,11 @@ async function pages<T extends z.ZodType>(
   return items
 }
 
-export function checkout(item: Checkout, filesEnabled = false): LiveCheckout {
+export function checkout(
+  item: Checkout,
+  filesEnabled = false,
+  compareEnabled = false,
+): LiveCheckout {
   const { target } = item
   const url =
     '/hosts/' +
@@ -102,6 +107,7 @@ export function checkout(item: Checkout, filesEnabled = false): LiveCheckout {
     ...target,
     live: true,
     filesEnabled,
+    compareEnabled,
     async tree(input, signal) {
       return (await read(fileUrl('tree', input), treePageSchema, signal, target, input.generation))
         .data
@@ -194,6 +200,15 @@ export function checkout(item: Checkout, filesEnabled = false): LiveCheckout {
       if (!generation) throw new Error('Missing history generation')
       return { ...data, generation }
     },
+    async compare(input, signal) {
+      const params = new URLSearchParams()
+      for (const [key, value] of Object.entries(input)) {
+        if (value !== undefined) params.set(key, String(value))
+      }
+      return (
+        await read(url + '/compare?' + params, comparePageSchema, signal, target, input.generation)
+      ).data
+    },
     async search(input, signal) {
       const { generation, query, mode, scope, cursor } = input
       const params = new URLSearchParams({ generation, query, mode, scope })
@@ -252,7 +267,11 @@ export function liveProvider(): Provider<LiveCheckout> {
       const items = repositories.flat()
       return items.map((item) => {
         const host = hosts.find((host) => host.id === item.target.host)
-        const target = checkout(item, host?.capabilities.includes('files'))
+        const target = checkout(
+          item,
+          host?.capabilities.includes('files'),
+          host?.capabilities.includes('compare'),
+        )
         if (
           items.some(
             (other) =>

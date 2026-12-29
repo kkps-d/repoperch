@@ -5,12 +5,12 @@ import { Button } from '@/components/ui/button'
 import { Action, Divider } from './controls'
 import { ApiError } from './data/live'
 import type { HistoryPage, LiveCheckout } from './data/model'
-import { commitQuery, historyHeadQuery, historyQuery, targetKey } from './data/queries'
+import { compareQuery, commitQuery, historyHeadQuery, historyQuery, targetKey } from './data/queries'
 import { copy, useMenu } from './Menu'
 import { ReadState } from './ReadState'
 import { highlight, type SearchHighlights } from './Search'
 import { HistoryRefs, LiveInspector, type Props } from './Review'
-import type { Page } from './workspace'
+import { swapComparison, type Page } from './workspace'
 
 const rowHeight = 32
 const headerHeight = 40
@@ -86,6 +86,12 @@ export function History({
   const rows = useMemo(() => browse.data?.pages.flatMap((page) => page.items) ?? [], [browse.data])
   const head = first?.head.kind === 'unborn' ? undefined : first?.head.oid
   const oid = state.historyOid ?? first?.items.find((row) => row.oid === head)?.oid ?? rows[0]?.oid
+  const canCompare = target.compareEnabled && !state.stashOid
+  const comparison = canCompare ? state.comparison : undefined
+  const historySelection = canCompare ? state.historySelection : undefined
+  const members = comparison
+    ? [comparison.base, comparison.tip]
+    : (historySelection ?? (oid ? [oid] : []))
   const selected = rows.findIndex((row) => row.oid === oid)
   const detail = useQuery({
     ...commitQuery(target, first?.generation ?? '', oid ?? '', position.renewal),
@@ -133,7 +139,7 @@ export function History({
         const kind = query.queryKey[3]
         return (
           error instanceof ApiError &&
-          ((['history', 'commit', 'commit-changes'].includes(String(kind)) &&
+          ((['history', 'commit', 'commit-changes', 'compare'].includes(String(kind)) &&
             error.code === 'CURSOR_EXPIRED') ||
             (kind === 'diff' &&
               query.queryKey[4] === first?.generation &&
@@ -164,13 +170,49 @@ export function History({
     rows.length,
   ])
 
-  function choose(next: string) {
-    if (oid !== next) {
+  function choose(next: string, selection = [next]) {
+    if (oid !== next || comparison || historySelection || selection.length > 1) {
       setInspectorRestore(undefined)
-      update({ historyOid: next, parent: 0, historyPath: undefined, collapsed: false })
+      update({
+        historyOid: next,
+        parent: 0,
+        historyPath: undefined,
+        collapsed: false,
+        historySelection: selection.length > 2 ? selection : undefined,
+        comparison:
+          selection.length === 2
+            ? { base: selection[1], tip: selection[0], auto: true, mode: 'direct' }
+            : undefined,
+        tab: selection.length > 1 ? 'Changes' : state.tab,
+      })
       props.setPreview(false)
     }
     setReveal({ oid: next })
+  }
+
+  function compareHead(next: string) {
+    if (!head || head === next) return
+    choose(next)
+    update({
+      comparison: { base: next, tip: head, mode: 'direct' },
+      historySelection: undefined,
+      tab: 'Changes',
+      collapsed: false,
+    })
+  }
+
+  function comparisonActions() {
+    if (!first || !comparison) return
+    const query = compareQuery(target, first.generation, position.renewal, comparison)
+    const direction = client.getQueryData(query.queryKey)?.pages[0]
+    const pathId = comparison.pathId ?? direction?.items[0]?.pathId
+    return {
+      swap:
+        direction || !comparison.auto
+          ? () => update({ comparison: swapComparison({ ...comparison, pathId }, direction) })
+          : undefined,
+      copy: () => copy((direction ? [direction.from, direction.to] : members).join('\n')),
+    }
   }
 
   function follow(next: string, inspectorTop: number) {
@@ -184,6 +226,8 @@ export function History({
         treeDirectoryPathIds: state.treeDirectoryPathIds,
         parent: state.parent,
         tab: state.tab,
+        historySelection,
+        comparison,
       },
       position: { top: position.top, left: position.left },
       inspectorTop,
@@ -265,6 +309,10 @@ export function History({
             first={first}
             head={head}
             oid={oid}
+            members={members}
+            canCompare={canCompare}
+            compareHead={compareHead}
+            comparisonActions={comparisonActions}
             position={position}
             reveal={reveal}
             revealed={setReveal}
@@ -291,6 +339,7 @@ export function History({
           )}
           <LiveInspector
             {...props}
+            comparisonRows={rows}
             search={search}
             target={target}
             oid={oid}
@@ -317,6 +366,10 @@ function HistoryGraph({
   first,
   head,
   oid,
+  members,
+  canCompare,
+  compareHead,
+  comparisonActions,
   position,
   reveal,
   revealed,
@@ -333,10 +386,14 @@ function HistoryGraph({
   first: HistoryPage
   head?: string
   oid?: string
+  members: string[]
+  canCompare: boolean
+  compareHead: (oid: string) => void
+  comparisonActions: () => { swap?: () => void; copy: () => Promise<void> } | undefined
   position: HistoryPosition
   reveal?: { oid: string; position?: Position }
   revealed: (reveal: undefined) => void
-  choose: (oid: string) => void
+  choose: (oid: string, selection?: string[]) => void
   visible: (end: number) => void
   inspect: (tab: 'Commit' | 'Changes' | 'File Tree') => void
   expand: () => void
@@ -344,6 +401,7 @@ function HistoryGraph({
   hasNext: boolean
 }) {
   const list = useRef<HTMLDivElement>(null)
+  const anchor = useRef(oid)
   const menu = useMenu()
   const [scrollRow, setScrollRow] = useState(Math.floor(position.top / rowHeight))
   const [visibleCount, setVisibleCount] = useState(0)
@@ -351,6 +409,7 @@ function HistoryGraph({
   const start = Math.max(0, visibleStart - overscan)
   const end = Math.min(rows.length, visibleStart + visibleCount + overscan)
   const selected = rows.findIndex((row) => row.oid === oid)
+  const selection = useMemo(() => new Set(members), [members])
   const width = useMemo(() => {
     let lanes = 0
     for (const row of rows) {
@@ -391,7 +450,49 @@ function HistoryGraph({
     if (visibleCount) visible(visibleStart + visibleCount)
   }, [visible, visibleCount, visibleStart])
 
+  useLayoutEffect(() => {
+    if (members.length === 1) anchor.current = oid
+  }, [members.length, oid])
+
+  function select(next: GraphRow, offset: number, range: boolean, toggle: boolean) {
+    if (canCompare && range) {
+      const index = rows.findIndex((row) => row.oid === anchor.current)
+      if (index >= 0) {
+        const from = Math.min(index, offset)
+        const to = Math.max(index, offset)
+        choose(next.oid, rows.slice(from, to + 1).map((row) => row.oid))
+        return
+      }
+    }
+    anchor.current = next.oid
+    if (canCompare && toggle) {
+      const ids = new Set(selection)
+      if (ids.has(next.oid)) {
+        if (ids.size === 1) return
+        ids.delete(next.oid)
+      } else ids.add(next.oid)
+      const ordered = rows.filter((row) => ids.delete(row.oid)).map((row) => row.oid)
+      ordered.push(...ids)
+      const focused = ordered.includes(next.oid) ? next.oid : ordered[0]
+      anchor.current = focused
+      choose(focused, ordered)
+    } else choose(next.oid)
+  }
+
   function context(event: React.MouseEvent, row: GraphRow) {
+    if (selection.has(row.oid) && members.length > 1) {
+      const actions = comparisonActions()
+      const swap = actions?.swap
+      menu(
+        event,
+        [
+          !!swap && ['Swap', swap],
+          ['Copy Commit SHAs', actions?.copy ?? (() => copy(members.join('\n')))],
+        ],
+        list.current!,
+      )
+      return
+    }
     choose(row.oid)
     menu(
       event,
@@ -399,6 +500,7 @@ function HistoryGraph({
         ['Open Commit', () => inspect('Commit')],
         ['Show Changes', () => inspect('Changes')],
         filesEnabled && ['Show File Tree', () => inspect('File Tree')],
+        canCompare && !!head && head !== row.oid && ['Compare with HEAD', () => compareHead(row.oid)],
         null,
         ['Copy Subject', () => copy(row.subject)],
         ['Copy Commit SHA', () => copy(row.oid)],
@@ -421,6 +523,7 @@ function HistoryGraph({
         tabIndex={0}
         role="listbox"
         aria-label="Commit history"
+        aria-multiselectable={canCompare || undefined}
         aria-busy={loading}
         aria-activedescendant={
           oid && selected >= start && selected < end ? 'commit-' + oid : undefined
@@ -466,7 +569,7 @@ function HistoryGraph({
                     : undefined
           if (offset !== undefined) {
             event.preventDefault()
-            if (rows[offset]) choose(rows[offset].oid)
+            if (rows[offset]) select(rows[offset], offset, event.shiftKey, false)
           }
         }}
       >
@@ -496,13 +599,13 @@ function HistoryGraph({
                 role="option"
                 className="columns commit-row"
                 data-search-match={match || undefined}
-                aria-selected={row.oid === oid}
+                aria-selected={selection.has(row.oid)}
                 aria-setsize={hasNext ? -1 : rows.length}
                 aria-posinset={start + index + 1}
                 title={row.subject + ' · ' + row.author + ' · ' + row.oid}
-                onClick={() => {
+                onClick={(event) => {
                   list.current?.focus()
-                  choose(row.oid)
+                  select(row, start + index, event.shiftKey, event.ctrlKey || event.metaKey)
                 }}
                 onContextMenu={(event) => context(event, row)}
               >

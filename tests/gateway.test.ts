@@ -14,6 +14,7 @@ import {
   directorySchema,
   envelopeSchema,
   historyPageSchema,
+  comparePageSchema,
   searchPageSchema,
   treePageSchema,
   revisionBlobSchema,
@@ -328,6 +329,7 @@ test('routes two real Git agents independently and persists offline registration
     await fixture.login()
     const targets: Target[] = []
     for (const [index, repo] of repos.entries()) {
+      repo.git('commit', '--allow-empty', '-m', 'Empty root')
       const subject = 'initial change on host ' + index
       repo.write('app.txt', subject)
       repo.git('add', '.')
@@ -389,6 +391,23 @@ test('routes two real Git agents independently and persists offline registration
       ])
       const pin = new URLSearchParams({ generation: generation!, oid: data.items[0].oid })
       const base = api + targetPath(targets[index])
+      const comparison = new URLSearchParams({
+        generation: generation!,
+        from: data.items[1].oid,
+        to: data.items[0].oid,
+        mode: 'direct',
+      })
+      const response = await fixture.send(base + '/compare?' + comparison)
+      const compared = envelopeSchema(comparePageSchema).parse(response.body).data
+      expect(compared.status).toBe('ready')
+      expect(compared.items).toHaveLength(1)
+      expect(compared.items[0]).toMatchObject({
+        displayPath: 'app.txt',
+        kind: 'add',
+      })
+      const diff = await fixture.send(base + '/diff?comparisonId=' + compared.items[0].comparisonId)
+      expect(diff.status).toBe(200)
+      expect(JSON.stringify(diff.body)).toContain(data.items[0].subject)
       const tree = await fixture.send(base + '/tree?' + pin)
       const entry = envelopeSchema(treePageSchema).parse(tree.body).data.items[0]
       expect(entry.name).toBe('app.txt')
@@ -406,6 +425,7 @@ test('routes two real Git agents independently and persists offline registration
         data.items[0].subject,
       )
       const other = api + targetPath(targets[1 - index])
+      expect((await fixture.send(other + '/compare?' + comparison)).status).toBe(410)
       expect((await fixture.send(other + '/blob?' + pin)).status).toBe(410)
     }
     const wrong = { ...first, host: second.host }
@@ -498,4 +518,4 @@ test('routes two real Git agents independently and persists offline registration
     await fixture.close()
     for (const repo of repos) repo.dispose()
   }
-}, 40_000)
+}, 60_000)

@@ -57,7 +57,9 @@ Select **File Tree** to browse a commit's snapshot. Right-click a changed file a
 
 Right-click a tracked file and choose **History…** or **Blame/Timeline…**. Switch between the revision diff, source and attribution. Click a line's attribution to follow its origin, press **Alt+Left** to go back, or choose **Reveal in Forkette** to select the commit in the graph. From Local Changes, history starts at committed HEAD. Update both the gateway and native agents to use these reads on the LAN.
 
-For simulated revision comparisons and scenario controls, open [demo mode](http://127.0.0.1:5173/?demo=1). Demo fixtures do not access the repositories.
+To compare revisions in **All Commits**, Ctrl-click (Cmd-click on macOS) a second commit. Use Swap to reverse the diff. Switch to merge-base review to see only changes on the destination side since the branches diverged. Both revisions must belong to one checkout. On the LAN, update the gateway and agent to enable comparisons.
+
+For simulated edits and scenario controls, open [demo mode](http://127.0.0.1:5173/?demo=1). Demo fixtures do not access the repositories.
 
 ## Compare clones
 

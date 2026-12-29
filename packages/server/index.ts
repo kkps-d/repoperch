@@ -5,6 +5,7 @@ import { dirname, resolve } from 'node:path'
 import { z } from 'zod'
 import {
   browseInputSchema,
+  compareQuerySchema,
   eventId,
   forgetInputSchema,
   inspectInputSchema,
@@ -315,6 +316,7 @@ export async function createGitService(options: Options & LocalOptions) {
         'diff',
         'history',
         'search',
+        'compare',
         'files',
         'navigator',
         'events',
@@ -404,6 +406,20 @@ export async function createGitService(options: Options & LocalOptions) {
       return result
     })
     return envelope(data, repo.checkout.target, query.generation)
+  })
+  server.get(targetPath + '/compare', async (request, reply) => {
+    const query = compareQuerySchema
+      .extend({ limit: integer(1, 100).default(100) })
+      .parse(request.query)
+    const repo = registeredRequest(request)
+    return whileConnected(reply, async (signal) => {
+      await authorized(repo, signal)
+      const result = await history.compare(repo, query, signal)
+      await authorized(repo, signal)
+      const data = page(result.items, query, result.key)
+      history.issue(result.traversal, data.items, result.pairs, result.rawPaths)
+      return envelope({ ...result.comparison, ...data }, repo.checkout.target, query.generation)
+    })
   })
   server.get(targetPath + '/commits/:oid', async (request, reply) => {
     const { oid } = commitParams.parse(request.params)

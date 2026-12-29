@@ -59,7 +59,12 @@ function attach(
   return new Promise<{ connected: boolean; identity: Identity }>((resolve) => {
     const socket = new WebSocket(identity.agentUrl, {
       // Advertise optional v1 reads on the authenticated upgrade. Older gateways ignore this.
-      headers: { 'X-Forkette-Reads': 'clones', 'X-Forkette-Search': '1', 'X-Forkette-Files': '1' },
+      headers: {
+        'X-Forkette-Reads': 'clones',
+        'X-Forkette-Search': '1',
+        'X-Forkette-Files': '1',
+        'X-Forkette-Compare': '1',
+      },
       ca: identity.issuer,
       cert: identity.certificate,
       key: identity.key,

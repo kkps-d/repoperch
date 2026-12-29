@@ -18,6 +18,7 @@ import {
   forgetInputSchema,
   historyPageSchema,
   searchPageSchema,
+  comparePageSchema,
   treePageSchema,
   revisionBlobSchema,
   fileHistoryPageSchema,
@@ -80,6 +81,7 @@ const resources = {
   changes: pageSchema(changeSchema),
   history: historyPageSchema,
   search: searchPageSchema,
+  compare: comparePageSchema,
   tree: treePageSchema,
   blob: revisionBlobSchema,
   'file-history': fileHistoryPageSchema,
@@ -95,6 +97,7 @@ const readRoutes = {
   changes: '/changes',
   history: '/history',
   search: '/search',
+  compare: '/compare',
   tree: '/tree',
   blob: '/blob',
   'file-history': '/file-history',
@@ -201,6 +204,7 @@ export function createGateway(options: Options) {
       capabilities: [
         ...capabilities,
         ...(agents.supportsSearch(device.id) ? ['search'] : []),
+        ...(agents.supportsCompare(device.id) ? ['compare'] : []),
         ...(agents.supportsFiles(device.id) ? ['files'] : []),
       ],
     }

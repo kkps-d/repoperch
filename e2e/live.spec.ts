@@ -113,6 +113,72 @@ async function openHistory(page: Page) {
   return graph
 }
 
+test('compares revisions ancestor first, swaps the patch and handles a longer range', async ({
+  page,
+}) => {
+  const graph = await openHistory(page)
+  const merge = graph.getByText('Merge topic for review', { exact: true })
+  await merge.click()
+  await page.getByRole('tab', { name: 'File Tree', exact: true }).click()
+  await graph.getByText('Main change', { exact: true }).click({ modifiers: ['Control'] })
+  const rows = graph.locator('[aria-selected=true]')
+  await expect(rows).toHaveCount(2)
+  const changes = page.getByRole('tab', { name: 'Changes', exact: true })
+  await expect(changes).toHaveAttribute('aria-selected', 'true')
+  await expect(page.getByRole('tab', { name: 'Commit', exact: true })).toBeDisabled()
+  await expect(page.getByRole('tab', { name: 'File Tree', exact: true })).toBeDisabled()
+  const from = page.getByRole('group', { name: 'From commit' })
+  await expect(from).toContainText('Main change')
+  await expect(page.locator('main .diff .line.add')).toContainText('from topic branch')
+  await page.getByRole('button', { name: 'Swap', exact: true }).click()
+  await expect(from).toContainText('Merge topic for review')
+  await expect(page.locator('main .diff .line.remove')).toContainText('from topic branch')
+  await page.reload()
+  await expect(rows).toHaveCount(2)
+  await expect(from).toContainText('Merge topic for review')
+  await expect(page.locator('main .diff .line.remove')).toContainText('from topic branch')
+  await merge.click({ button: 'right' })
+  await page.getByRole('menuitem', { name: 'Swap', exact: true }).click()
+  await expect(page.locator('main .diff .line.add')).toContainText('from topic branch')
+  await merge.click()
+  await expect(changes).toHaveAttribute('aria-selected', 'true')
+  await page.keyboard.press('Shift+ArrowDown')
+  await expect(rows).toHaveCount(2)
+  await page.keyboard.press('Shift+ArrowDown')
+  await expect(rows).toHaveCount(3)
+  await expect(page.getByText('3 commits selected')).toBeVisible()
+  await expect(changes).toBeDisabled()
+  await merge.click()
+  await expect(rows).toHaveCount(1)
+  await expect(changes).toBeEnabled()
+  await expect(from).toHaveCount(0)
+})
+
+test('compares a branch with the selected revision and reviews either side of its merge base', async ({
+  page,
+}) => {
+  const graph = await openHistory(page)
+  await graph.getByText('Main change', { exact: true }).click()
+  const topic = page.locator('.live-navigator').getByText('topic', { exact: true })
+  await topic.click({ button: 'right' })
+  await page.getByRole('menuitem', { name: 'Compare with Selected Commit' }).click()
+  const inspector = page.locator('.inspector')
+  await expect(inspector).toContainText('main.txt')
+  await expect(inspector).toContainText('feature.txt')
+  await page.getByRole('combobox', { name: 'Comparison mode' }).selectOption('merge-base')
+  await expect(inspector).not.toContainText('main.txt')
+  await expect(page.locator('main .diff .line.add')).toContainText('from topic branch')
+  await page.getByRole('button', { name: 'Swap', exact: true }).click()
+  await expect(page.locator('main .diff .line.add')).toContainText('from main branch')
+  await expect(inspector).not.toContainText('feature.txt')
+  await topic.click({ button: 'right' })
+  await page.getByRole('menuitem', { name: 'Compare with HEAD' }).click()
+  await expect(page.getByRole('group', { name: 'From commit' })).toContainText(
+    'Merge topic for review',
+  )
+  await expect(page.locator('main .diff .line.remove')).toContainText('from main branch')
+})
+
 test('reveals the origin of a line from a merged snapshot in the full graph', async ({ page }) => {
   const graph = await openHistory(page)
   await graph.getByText('Merge topic for review').click({ button: 'right' })

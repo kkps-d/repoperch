@@ -188,16 +188,14 @@ export function App({
   }
 
   async function add(item: RegisteredCheckout) {
+    const capabilities = hosts.data?.find((host) => host.id === item.target.host)?.capabilities
     await client.cancelQueries({ queryKey: inventory })
     client.setQueryData<AnyCheckout[]>(inventory, (current = []) =>
       current.some((entry) => identity(entry) === identity(item.target))
         ? current
         : [
             ...current,
-            checkout(
-              item,
-              hosts.data?.find((h) => h.id === item.target.host)?.capabilities.includes('files'),
-            ),
+            checkout(item, capabilities?.includes('files'), capabilities?.includes('compare')),
           ],
     )
     openManagedCheckout(item.target)
@@ -402,12 +400,19 @@ function Workspace({
   const agent = hosts?.find((host) => host.id === current.host)
   // A reconnected agent may have upgraded while its checkout stayed open.
   const filesEnabled = agent?.online ? agent.capabilities.includes('files') : undefined
+  const compareEnabled = agent?.online ? agent.capabilities.includes('compare') : undefined
   const target = useMemo(
     () =>
-      current.live && filesEnabled !== undefined && current.filesEnabled !== filesEnabled
-        ? { ...current, filesEnabled }
+      current.live &&
+      (current.filesEnabled !== (filesEnabled ?? current.filesEnabled) ||
+        current.compareEnabled !== (compareEnabled ?? current.compareEnabled))
+        ? {
+            ...current,
+            filesEnabled: filesEnabled ?? current.filesEnabled,
+            compareEnabled: compareEnabled ?? current.compareEnabled,
+          }
         : current,
-    [current, filesEnabled],
+    [current, filesEnabled, compareEnabled],
   )
   function tabName(item: AnyCheckout) {
     const peers = targets.filter((t) => t.host === item.host && t.name === item.name)
@@ -696,6 +701,8 @@ function Workspace({
       historyOid: oid,
       historyScroll: undefined,
       historyPath: undefined,
+      historySelection: undefined,
+      comparison: undefined,
       parent: 0,
       collapsed: false,
       expanded: false,
@@ -735,6 +742,8 @@ function Workspace({
         updateAt(index, {
           ...patch,
           historyOid: oid,
+          historySelection: undefined,
+          comparison: undefined,
           stashOid: undefined,
           historyScroll: undefined,
         })
@@ -748,6 +757,29 @@ function Workspace({
   })
   const overview = clones.view === 'overview'
   const comparing = clones.view === 'compare'
+  function comparisonRevisions() {
+    const first = target.live
+      ? client.getQueryData(historyQuery(target).queryKey)?.pages[0]
+      : undefined
+    const head = first?.head && first.head.kind !== 'unborn' ? first.head.oid : undefined
+    const selected =
+      state.view === 'All Commits' && !state.stashOid && !state.comparison && !state.historySelection
+        ? (state.historyOid ??
+          first?.items.find((row) => row.oid === head)?.oid ??
+          first?.items[0]?.oid)
+        : undefined
+    return { head, selected }
+  }
+  function compareRef(
+    base: string,
+    tip: string,
+    mode: NonNullable<Page['comparison']>['mode'],
+    generation?: string,
+  ) {
+    if (!target.live || !target.compareEnabled || base === tip) return
+    revealCommit(tip, generation)
+    update({ comparison: { base, tip, mode }, tab: 'Changes' })
+  }
   const searchable = target.live && hostFor(target.host)?.capabilities.includes('search')
   const canFind =
     visible &&
@@ -823,7 +855,14 @@ function Workspace({
       view: name,
       initialized: true,
       ...(name === 'All Commits' && state.stashOid
-        ? { stashOid: undefined, historyOid: undefined, historyPath: undefined, parent: 0 }
+        ? {
+            stashOid: undefined,
+            historyOid: undefined,
+            historyPath: undefined,
+            historySelection: undefined,
+            comparison: undefined,
+            parent: 0,
+          }
         : {}),
     })
     setDrawer(false)
@@ -1155,6 +1194,8 @@ function Workspace({
               offline={disconnected}
               add={add}
               reveal={revealCommit}
+              compare={target.compareEnabled ? compareRef : undefined}
+              comparisonRevisions={comparisonRevisions}
               filter={state.filter}
               update={(filter) => update({ filter })}
             />
