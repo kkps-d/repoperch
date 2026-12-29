@@ -18,6 +18,7 @@ export const hostSchema = z.object({
 })
 export const checkoutSchema = z.object({
   target: targetSchema,
+  linked: z.boolean().optional(),
   name: z.string(),
   displayPath: z.string(),
   bare: z.boolean(),

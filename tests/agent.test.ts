@@ -11,7 +11,7 @@ import {
 } from 'node:fs'
 import { join, relative } from 'node:path'
 import { expect, test, vi } from 'vitest'
-import { directorySchema, inspectionSchema, locationsSchema } from '@forkette/contracts'
+import { directorySchema, inspectionSchema, locationsSchema, envelopeSchema, navigatorSchema } from '@forkette/contracts'
 import type {
   AgentRequest,
   Checkout,
@@ -121,6 +121,14 @@ test('scopes discovery, persists linked worktrees and forwards real Git events',
     expect(other.target.host).toBe(hostId)
     expect(other.target.repo).toBe(checkout.target.repo)
     expect(other.target.worktree).not.toBe(checkout.target.worktree)
+    const nav = await request({target: checkout.target, resource:'navigator',query:''},'read')
+    const tree = envelopeSchema(navigatorSchema).parse(nav.body).data
+    expect(tree.remotes).toEqual(['origin'])
+    expect(JSON.stringify(tree)).not.toContain('secret')
+    const sibling = tree.worktrees.find(item => item.branch === 'agent')!
+    expect(sibling.handle).toBeTruthy()
+    await expect(request({handle:sibling.handle!},'add','another-session')).rejects.toMatchObject({code:'CURSOR_EXPIRED'})
+    expect((await request({handle:sibling.handle!},'add')).body).toEqual(other)
     const status = await request({ target: checkout.target, resource: 'status', query: '' }, 'read')
     expect(status).toMatchObject({
       status: 200,

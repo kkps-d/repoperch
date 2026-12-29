@@ -23,7 +23,7 @@ describe('workspace persistence', () => {
       height: 0.52,
     })
     expect(initial.pages[0]).toMatchObject({
-      view: 'Local Changes',
+      view: 'All Commits',
       selected: [0],
       file: 'src/options.ts',
     })
@@ -32,7 +32,7 @@ describe('workspace persistence', () => {
       selected: [1],
     })
     expect(initial.pages[4]).toMatchObject({
-      view: 'Local Changes',
+      view: 'All Commits',
       selected: [],
       expanded: false,
     })

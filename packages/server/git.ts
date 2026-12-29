@@ -2,7 +2,7 @@ import { spawn } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { access, lstat, realpath, readFile } from 'node:fs/promises'
 import { constants } from 'node:fs'
-import { basename, delimiter, dirname, isAbsolute, join, resolve } from 'node:path'
+import { basename, delimiter, dirname, isAbsolute, join, relative, resolve } from 'node:path'
 import type { Checkout } from '@forkette/contracts'
 
 export class ReadError extends Error {
@@ -212,6 +212,12 @@ export async function gitReader(path?: string, exactSafeDirectory = false) {
     )
   }
   return Object.assign(run, {
+    worktreePaths: (file: string) =>
+      run(
+        bin,
+        ['config', '--no-includes', '--file', file, '--null', '--get-all', 'core.worktree'],
+        65536,
+      ),
     configKeys: (file: string) =>
       run(bin, ['config', '--no-includes', '--file', file, '--name-only', '--null', '--list']),
   })
@@ -253,7 +259,7 @@ async function canonicalDirectory(path: string) {
   return path
 }
 
-// Only standard Git worktree links are accepted. Verify the backlink before reading shared objects.
+// Verify both directions of a worktree or submodule link before reading objects.
 async function directories(root: string, scope?: ReadGuard) {
   const marker = join(root, '.git')
   const entry = await stat(marker)
@@ -266,6 +272,15 @@ async function directories(root: string, scope?: ReadGuard) {
   const linked = resolve(root, link.slice(8))
   await scope?.([linked])
   const gitDir = await canonicalDirectory(linked)
+  if (!(await stat(join(gitDir, 'commondir')))) {
+    // A standard initialized submodule uses <parent>/.git/modules/<relative path>.
+    for (let parent = dirname(root); parent !== dirname(parent); parent = dirname(parent)) {
+      if (samePath(gitDir, join(parent, '.git', 'modules', relative(parent, root)))) {
+        return { gitDir, common: gitDir, moduleRoot: root }
+      }
+    }
+    throw unsupported()
+  }
   const shared = resolve(gitDir, await metadata(join(gitDir, 'commondir')))
   await scope?.([shared])
   const common = await canonicalDirectory(shared)
@@ -277,25 +292,26 @@ async function directories(root: string, scope?: ReadGuard) {
   return { gitDir, common }
 }
 
-async function checkConfig(git: Git, gitDir: string, common: string) {
+async function checkConfig(git: Git, gitDir: string, common: string, moduleRoot?: string) {
+  let verified = false
   for (const path of [join(common, 'config'), join(gitDir, 'config.worktree')]) {
     const info = await stat(path)
     if (!info) continue
     if (!info.isFile()) throw unsupported()
     // Inspect config before status can run an attribute-selected clean or process filter.
     const keys = await git.configKeys(path)
-    if (
-      keys
-        .toString()
-        .split('\0')
-        .some((key) =>
-          /^(?:filter\..+\.(?:clean|process)|include\.path|includeif\..+\.path|core\.worktree)$/i.test(
-            key,
-          ),
-        )
-    )
-      throw unsupported()
+    for (const key of keys.toString().split('\0')) {
+      if (/^(?:filter\..+\.(?:clean|process)|include\.path|includeif\..+\.path)$/i.test(key))
+        throw unsupported()
+      if (key.toLowerCase() !== 'core.worktree') continue
+      if (!moduleRoot || path !== join(common, 'config') || verified) throw unsupported()
+      const values = (await git.worktreePaths(path)).toString().split('\0')
+      if (values.length !== 2 || !values[0] || !samePath(resolve(common, values[0]), moduleRoot))
+        throw unsupported()
+      verified = true
+    }
   }
+  if (moduleRoot && !verified) throw unsupported()
   for (const path of [
     join(common, 'objects'),
     join(common, 'objects', 'info'),
@@ -331,10 +347,10 @@ export async function discover(
     if (dirname(root) === root) throw missing()
     root = dirname(root)
   }
-  const { gitDir, common } = await directories(root, options.scope)
+  const { gitDir, common, moduleRoot } = await directories(root, options.scope)
   await options.scope?.([gitDir, common, join(common, 'objects')])
   const identity = (await Promise.all([root, gitDir, common].map(directoryIdentity))).join('/')
-  await checkConfig(git, gitDir, common)
+  await checkConfig(git, gitDir, common, moduleRoot)
   const details = await git(
     root,
     [
@@ -366,6 +382,7 @@ export async function discover(
   }
   const checkout: Checkout = {
     target,
+    linked: !samePath(gitDir, common),
     name: basename(root),
     displayPath: root,
     bare: bare === 'true',

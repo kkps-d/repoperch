@@ -8,6 +8,7 @@ import {
   diffSchema,
   envelopeSchema,
   historyPageSchema,
+  navigatorSchema,
   pageSchema,
   type GraphRow,
 } from '@forkette/contracts'
@@ -121,6 +122,10 @@ test('freezes ref labels and graph lanes across page sizes and a moving branch',
     'refs/tags/v1',
   ])
   expect((await api.request(api.base + '/commits/' + stash)).statusCode).toBe(404)
+  expect((await api.request(api.base + '/history?stash=' + main)).statusCode).toBe(404)
+  const comparison = await api.history({stash})
+  expect(comparison.data.items.find(item => item.oid === stash)?.parents[0]).toBe(merge)
+  expect(comparison.generation).not.toBe(generation)
   expect(readFileSync(indexFile)).toEqual(baseline)
 
   const first = await api.history({ limit: '1' })
@@ -144,6 +149,29 @@ test('freezes ref labels and graph lanes across page sizes and a moving branch',
   expect(fresh.generation).not.toBe(generation)
   expect(fresh.data.items[0].oid).toBe(next)
 })
+
+test('navigates detached worktrees and initialized submodules without opening arbitrary gitfiles', async () => {
+  const parent = fixture()
+  const child = fixture()
+  const first = parent.commit('parent', {readme:'parent'})
+  const pin = child.commit('module', {readme:'module'})
+  parent.git('-c','protocol.file.allow=always','submodule','add','--',child.path,'deps/child')
+  parent.git('commit','-m','Track child')
+  const path = join(parent.root,'detached')
+  parent.git('worktree','add','--detach',path,first)
+  parent.git('-C',path,'commit','--allow-empty','-m','Detached review')
+  const tip = parent.git('-C',path,'rev-parse','HEAD')
+  const modulePath = join(parent.path,'deps','child')
+  const api = await serve(parent.path,modulePath)
+  const result = await api.request(api.base + '/navigator')
+  const nav = envelopeSchema(navigatorSchema).parse(result.json()).data
+  expect(nav.worktrees).toContainEqual(expect.objectContaining({branch:null,oid:tip,current:false}))
+  expect(nav.submodules).toContainEqual(expect.objectContaining({name:'deps/child',oid:pin}))
+  expect((await api.history()).data.items.some(row => row.oid === tip)).toBe(true)
+  expect((await api.request(api.bases[1] + '/history')).statusCode).toBe(200)
+  parent.git('-C',modulePath,'config','core.worktree',parent.path)
+  expect((await api.request(api.bases[1] + '/history')).statusCode).not.toBe(200)
+}, 15000)
 
 test('returns parent-specific immutable comparisons and supports roots, renames and file paging', { timeout: 15000 }, async () => {
   const repo = fixture()

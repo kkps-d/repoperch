@@ -6,6 +6,10 @@ All endpoints use authenticated GET requests under `/api/v1`. Authorize before r
 
 ## Implemented local subset
 
+`GET T/navigator` reads the registered checkout's local branches, remote names and tracking refs, tags, stash identities, worktrees and indexed submodule gitlinks. Use the same endpoint through the gateway. Only eligible directories carry a host- and session-scoped handle for the existing registration flow. Recheck directory identity and Git configuration when opening. No remote URLs or commands are accepted. Missing or unsupported locations remain unavailable.
+
+`GET T/history?stash=<oid>` verifies membership in the current stash list before including the selected stash as an extra traversal root. Use the returned generation for first-parent changes and diffs. Use only the cursor on subsequent pages. Default history excludes stash-only commits.
+
 Directory entries can include UTC `modifiedAt` and regular files can include `size` in bytes. A file's opaque selection ID is only a client-side selection key. It grants no access to file contents and cannot be used in place of a directory handle. Repository inspection can include `branch` and `remote` (a configured name, never a URL). Older hosts may omit this metadata.
 
 The standalone service supports folder discovery, dynamic registration, inventory, status, changes, history, clone comparisons, commit details, parent comparisons, diffs and events on IPv4 loopback. Use the same origin and send the X-Forkette header with value 1. The service checks the Host and Origin headers. These checks do not authenticate a user. Keep the service private until the deployment requirements in [Git reads](git-reads.md) and [workspace](workspace.md) are met.

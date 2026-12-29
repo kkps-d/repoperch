@@ -18,7 +18,7 @@ For LAN access, run one [same-origin gateway](lan.md) and a Node.js agent on eac
 | Workspace | User-owned collection of tabs and groups. A tab targets one worktree. Store its selection, layout, filters and scroll position under the user and worktree IDs. |
 | Operation | Unique request ID, actor, target IDs, expected state, action, progress and outcome. Keep an operation addressable after tab closure or reconnect. |
 
-Use the host's Git discovery commands to resolve the checkout root, Git directory and common directory. Support a linked worktree whose `.git` is a file. The owner can browse local volumes readable by the agent and register repositories on demand. A bare repository can support history and refs with worktree actions disabled. An empty repository opens to Local Changes with an unborn branch and an empty history.
+Use the host's Git discovery commands to resolve the checkout root, Git directory and common directory. Support a linked worktree whose `.git` is a file. The owner can browse local volumes readable by the agent and register repositories on demand. A bare repository can support history and refs with worktree actions disabled. An empty repository opens to All Commits with an unborn branch and an empty history. Local Changes remains available.
 
 [Git worktree semantics](https://git-scm.com/docs/git-worktree) · [Git status and branch state](https://git-scm.com/docs/git-status)
 

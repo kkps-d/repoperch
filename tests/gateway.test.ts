@@ -359,6 +359,12 @@ test('routes two real Git agents independently and persists offline registration
     }
     const [first, second] = targets
     expect(first.host).not.toBe(second.host)
+    const navigator = await fixture.send(api + targetPath(first) + '/navigator')
+    expect(navigator.status).toBe(200)
+    expect(navigator.body).toMatchObject({
+      target: first,
+      data: { worktrees: [expect.objectContaining({ main: true, current: true })] },
+    })
     const chapters = await Promise.all(
       targets.map((target) => fixture.send(api + targetPath(target) + '/history')),
     )

@@ -48,12 +48,12 @@ export function diffQuery(t: LiveCheckout, options: DiffOptions) {
   })
 }
 
-export function historyQuery(t: LiveCheckout) {
+export function historyQuery(t: LiveCheckout, stash?: string) {
   return infiniteQueryOptions({
-    queryKey: [...targetKey(t), 'history'],
+    queryKey: [...targetKey(t), 'history', stash],
     initialPageParam: null as { cursor: string; generation: string } | null,
     queryFn: async ({ pageParam, signal }) => {
-      const page = await t.history(pageParam?.cursor ?? null, signal)
+      const page = await t.history(pageParam?.cursor ?? null, signal, stash)
       if (pageParam && page.generation !== pageParam.generation)
         throw new Error('History changed between pages')
       return page
@@ -67,10 +67,10 @@ export function historyQuery(t: LiveCheckout) {
   })
 }
 
-export function historyHeadQuery(t: LiveCheckout) {
+export function historyHeadQuery(t: LiveCheckout, stash?: string) {
   return queryOptions({
-    queryKey: [...targetKey(t), 'history-head'],
-    queryFn: ({ signal }) => t.history(null, signal),
+    queryKey: [...targetKey(t), 'history-head', stash],
+    queryFn: ({ signal }) => t.history(null, signal, stash),
     staleTime: 0,
   })
 }

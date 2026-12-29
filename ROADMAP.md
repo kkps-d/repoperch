@@ -26,6 +26,8 @@ Standalone mode serves trusted checkouts on loopback. Keep its unauthenticated p
 
 See [history traversal](SPEC/history.md), [read contracts](SPEC/read-api.md) and [Git execution](SPEC/git-reads.md).
 
+**Live sidebar.** New checkouts start in All Commits. The [navigator](SPEC/ui/sidebar.md) reads Git worktrees, branches, remotes, tags, stashes and submodule gitlinks. Click a worktree to reveal its tip, then double-click or use Open for a separate tab. Stash comparisons use a separate traversal. Worktree creation and deletion remain outside read-only review. The production build, 61 Vitest tests and 33 Chrome tests passed, including detached worktrees, two native agents, cross-session handle rejection and submodule path validation. Verified the restarted loopback app and offline roadmap. Next, exercise large groups of linked checkouts on the two physical hosts during 3F.
+
 - [x] Add typed, paged history reads across `packages/contracts`, `packages/server` and `src/data/live.ts`. Adapt `src/data/model.ts` and `src/data/queries.ts` so the live UI can load pages without a complete in-memory demo index.
 - [x] Resolve HEAD, local branches, remote-tracking refs and tags from local objects. Freeze roots per traversal, preserve full object IDs and ordered parents, and return the first 100 rows in topological order. Cover unborn and detached HEAD.
 - [x] Connect `src/History.tsx` to paged rows. Preserve graph lanes, colors and joins across pages. Keep selection anchored by object ID and offer new history separately when refs move.

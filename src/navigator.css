@@ -1,0 +1,60 @@
+.live-navigator {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  flex: 1;
+}
+.live-navigator .filter {
+  margin: 8px 12px;
+  flex: none;
+}
+.live-navigator .tree {
+  padding: 0 7px 14px;
+  scrollbar-width: thin;
+}
+.live-navigator .tree-row {
+  height: 26px;
+  gap: 6px;
+  padding-inline: 6px;
+  font-size: 13px;
+}
+.live-navigator .tree-row svg,
+.live-navigator .ref-space {
+  flex: 0 0 14px;
+  width: 14px;
+  height: 14px;
+  color: var(--muted-foreground);
+}
+.live-navigator .ref-heading {
+  font-weight: 600;
+  color: var(--foreground);
+  height: 29px;
+}
+.live-navigator .ref-heading:disabled {
+  opacity: 1;
+}
+.ref-children .ref-children,
+.ref-linked {
+  padding-left: 13px;
+}
+.live-navigator .ref-item {
+  padding-left: 26px;
+}
+.live-navigator .ref-item[aria-current] {
+  font-weight: 650;
+}
+.live-navigator .ref-item small {
+  flex: none;
+  margin-left: auto;
+  color: var(--muted-foreground);
+  font-variant-numeric: tabular-nums;
+}
+.live-navigator .ref-item.chosen {
+  background: var(--accent);
+  color: var(--accent-foreground);
+}
+@media (pointer: coarse) {
+  .live-navigator .tree-row {
+    height: 35px;
+  }
+}

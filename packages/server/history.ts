@@ -2,6 +2,7 @@ import { isUtf8 } from 'node:buffer'
 import { randomUUID } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
+import { relatedHistory } from './navigator.ts'
 import {
   oidSchema,
   type Change,
@@ -155,15 +156,27 @@ export async function readRefs(
     else refs.set(tip, [name])
   }
   const shallow = await shallowFile(repo)
+  const related = branchesOnly
+    ? { worktrees: [], stashes: [] }
+    : await relatedHistory(git, repo, signal)
+  for (const { oid } of related.worktrees) if (oid && !refs.has(oid)) refs.set(oid, [])
   const generation = hash(
     repo.checkout.target.worktree,
     JSON.stringify([head, upstream, [...refs]]),
     shallow,
   )
-  return { generation, refs, head, upstream, shallow: new Set(lines(shallow)) }
+  return {
+    generation,
+    refs,
+    head,
+    upstream,
+    shallow: new Set(lines(shallow)),
+    ...related,
+    names: entries.map(([, , name]) => name),
+  }
 }
 
-type RefState = Awaited<ReturnType<typeof readRefs>>
+type RefState = Omit<Awaited<ReturnType<typeof readRefs>>, 'names' | 'worktrees' | 'stashes'>
 type Lane = { oid: string; color: number }
 type Checkpoint = { offset: number; lanes: Lane[]; color: number }
 type Cursor = Checkpoint & { limit: number }
@@ -320,7 +333,7 @@ function graphRow(
   }
 }
 
-type CursorQuery = { limit: number; cursor?: string }
+type CursorQuery = { limit: number; cursor?: string; stash?: string }
 
 export function historyReader(git: Git) {
   const traversals = new Map<string, Traversal>()
@@ -355,7 +368,12 @@ export function historyReader(git: Git) {
     }
   }
 
-  async function current(repo: Repository, signal: AbortSignal, generation?: string) {
+  async function current(
+    repo: Repository,
+    signal: AbortSignal,
+    generation?: string,
+    stash?: string,
+  ) {
     removeIdle()
     const target = repo.checkout.target.worktree
     if (generation) {
@@ -365,6 +383,12 @@ export function historyReader(git: Git) {
       return traversal
     }
     const refs = await readRefs(git, repo, signal)
+    if (stash) {
+      const index = refs.stashes.findIndex((item) => item.oid === stash)
+      if (index < 0) throw revisionMissing()
+      refs.refs.set(stash, ['stash@{' + index + '}'])
+      refs.generation = hash(refs.generation, stash, String(index))
+    }
     let traversal = traversals.get(refs.generation)
     if (!traversal) {
       const roots = [...refs.refs.keys()]
@@ -392,7 +416,11 @@ export function historyReader(git: Git) {
         const width = repo.checkout.objectFormat === 'sha1' ? 40 : 64
         const positions = new Map(order.map((row, position) => [row.slice(0, width), position]))
         traversal = {
-          ...refs,
+          generation: refs.generation,
+          refs: refs.refs,
+          head: refs.head,
+          upstream: refs.upstream,
+          shallow: refs.shallow,
           nonce: randomUUID(),
           target,
           order,
@@ -413,7 +441,9 @@ export function historyReader(git: Git) {
 
   async function page(repo: Repository, query: CursorQuery, signal: AbortSignal) {
     removeIdle()
-    const traversal = query.cursor ? cursors.get(query.cursor) : await current(repo, signal)
+    const traversal = query.cursor
+      ? cursors.get(query.cursor)
+      : await current(repo, signal, undefined, query.stash)
     const checkpoint = query.cursor && traversal?.cursors.get(query.cursor)
     if (
       !traversal ||

@@ -6,10 +6,7 @@ export const searchModes = ['Message', 'Author', 'Path', 'Changed text'] as cons
 export type Page = z.infer<typeof pageSchema>
 export function page(target: AnyCheckout): Page {
   return {
-    view:
-      !target.bare && (target.live || target.dirty || target.head < 0)
-        ? 'Local Changes'
-        : 'All Commits',
+    view: 'All Commits',
     selected: target.live || target.head < 0 ? [] : [target.head],
     tab: 'Commit',
     parent: 0,
@@ -49,6 +46,7 @@ const pageSchema = z.object({
     .regex(/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/)
     .optional(),
   historyPath: z.string().optional(),
+  stashOid: z.string().regex(/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/).optional(),
   filter: z.string(),
   search: z.string(),
   mode: z.enum(['Refs', ...searchModes]),
@@ -123,8 +121,9 @@ export function restore(
           filter: value.filter,
           file: value.file,
           historyOid: value.historyOid,
+          stashOid: value.stashOid,
           historyPath: value.historyPath,
-          view: t.bare ? 'All Commits' : value.view,
+          view: t.bare || !value.initialized ? 'All Commits' : value.view,
           tab: value.tab === 'File Tree' ? 'Commit' : value.tab,
           parent: value.parent,
           expanded: !!value.historyOid && value.expanded,

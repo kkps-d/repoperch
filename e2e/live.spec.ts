@@ -12,6 +12,7 @@ test('real checkout reads each comparison on demand and refreshes a selected pat
     if (url.pathname.endsWith('/diff')) diffs.push(url.searchParams.get('comparisonId')!)
   })
   await page.goto('/')
+  await page.getByRole('button', { name: /^Local Changes/ }).first().click()
   const diff = page.locator('main .diff .code')
   await expect(diff).toContainText('working version')
   await expect(diff).toContainText('index version')
@@ -45,6 +46,7 @@ test('demo is explicit and never contacts the Git service', async ({ page }) => 
     if (request.url().includes('/api/v1/')) requests.push(request.url())
   })
   await page.goto('/?demo=1')
+  await page.getByRole('button', { name: /^Local Changes/ }).first().click()
   await expect(page.locator('main')).toContainText('options.ts')
   await page.reload()
   await expect(page.locator('main')).toContainText('options.ts')
@@ -57,6 +59,7 @@ test('retries an expired comparison using fresh metadata and the selected side',
   // Exercise manual recovery without a watcher racing the deliberate stale read.
   await page.route('**/events', (route) => route.abort())
   await page.goto('/')
+  await page.getByRole('button', { name: /^Local Changes/ }).first().click()
   await expect(page.locator('main .diff .code')).toContainText('working version')
   const path = join(process.env.FORKETTE_TEST_REPO!, 'untracked.txt')
   try {
@@ -74,6 +77,7 @@ test('a same-length edit updates the active diff without moving the selection', 
   page,
 }) => {
   await page.goto('/')
+  await page.getByRole('button', { name: /^Local Changes/ }).first().click()
   const diff = page.locator('main .diff .code')
   await expect(diff).toContainText('working version')
   const path = join(process.env.FORKETTE_TEST_REPO!, 'file with spaces.txt')
@@ -175,6 +179,7 @@ test('switching checkouts while a history read is pending isolates the next view
     await received
     await page.getByRole('button', { name: 'Open', exact: true }).click()
     await page.getByRole('option', { name: /Local \/ demo/ }).click()
+    await page.getByRole('button', { name: /^Local Changes/ }).first().click()
     await expect(page.locator('main .diff .code')).toContainText('working version')
   } finally {
     release()
@@ -186,6 +191,7 @@ test('reconnect reconciles edits missed while the stream was offline', async ({ 
   let offline = true
   await page.route('**/events', (route) => (offline ? route.abort() : route.continue()))
   await page.goto('/')
+  await page.getByRole('button', { name: /^Local Changes/ }).first().click()
   const diff = page.locator('main .diff .code')
   await expect(diff).toContainText('working version')
   await expect(page.getByText(/Connection lost/)).toBeVisible()

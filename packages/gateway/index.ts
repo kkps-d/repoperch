@@ -5,6 +5,7 @@ import { resolve } from 'node:path'
 import { z } from 'zod'
 import {
   agentProtocolVersion,
+  navigatorSchema,
   browseInputSchema,
   changeSchema,
   checkoutSchema,
@@ -66,8 +67,9 @@ const inventoryQuery = z.strictObject({
   limit: z.string().regex(/^\d+$/).transform(Number).pipe(z.int().min(1).max(250)).default(100),
   cursor: z.string().regex(tokenFormat).optional(),
 })
-const capabilities = ['status', 'changes', 'diff', 'history', 'events', 'discovery', 'clones']
+const capabilities = ['status', 'changes', 'diff', 'history', 'navigator', 'events', 'discovery', 'clones']
 const resources = {
+  navigator: navigatorSchema,
   clones: cloneSchema,
   status: statusSchema,
   changes: pageSchema(changeSchema),
@@ -77,6 +79,7 @@ const resources = {
   diff: diffSchema,
 } as const
 const readRoutes = {
+  navigator: '/navigator',
   clones: '/clones',
   status: '/status',
   changes: '/changes',

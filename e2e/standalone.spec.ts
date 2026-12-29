@@ -3,7 +3,78 @@ import { createServer } from '@forkette/server'
 import { readFileSync, realpathSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { startUI } from '../scripts/vite'
-import { partiallyStaged } from '../tests/repository'
+import { partiallyStaged, repository } from '../tests/repository'
+
+test('navigator reveals a worktree tip, opens a separate tab and reviews a stash', async ({
+  page,
+}) => {
+  test.setTimeout(60000)
+  const repo = repository('app')
+  const linked = join(repo.root, 'task', 'app')
+  let server: Awaited<ReturnType<typeof createServer>> | undefined
+  let ui: Awaited<ReturnType<typeof startUI>> | undefined
+  try {
+    repo.write('file.txt', 'base\n')
+    repo.git('add', '.')
+    repo.git('commit', '-m', 'Initial version')
+    repo.git('tag', '-a', 'release', '-m', 'Release')
+    repo.git('update-ref', 'refs/remotes/origin/main', 'HEAD')
+    repo.git('worktree', 'add', '-b', 'feature/task', linked)
+    repo.git('-C', linked, 'commit', '--allow-empty', '-m', 'Worktree tip')
+    repo.write('file.txt', 'stashed edit\n')
+    repo.git('stash', 'push', '-m', 'saved work')
+    repo.write('dirty.txt', 'pending')
+    const refs = repo.git('show-ref')
+    server = await createServer({
+      repositories: [repo.path],
+      localDataDirectory: join(repo.root, 'registry'),
+    })
+    ui = await startUI(await server.listen({ host: '127.0.0.1', port: 0 }))
+    await page.goto(ui.resolvedUrls!.local[0])
+    const nav = page.locator('.live-navigator')
+    const graph = page.getByRole('listbox', { name: 'Commit history' })
+    const selected = graph.locator('[aria-selected=true]')
+    await expect(selected).toContainText('Initial version')
+    await expect(nav.locator('.ref-heading')).toHaveText([
+      'Worktrees',
+      'Branches',
+      'Remotes',
+      'Tags',
+      'Stashes',
+      'Submodules',
+    ])
+    const wt = nav.getByRole('button', { name: 'app (task)', exact: true })
+    await wt.click()
+    await expect(selected).toContainText('Worktree tip')
+    await expect(page.locator('.repo-tab:not(.overview-tab)')).toHaveCount(1)
+    await nav.getByRole('button', { name: 'release', exact: true }).click()
+    await expect(selected).toContainText('Initial version')
+    await nav.getByText(/saved work/).click()
+    await expect(page.locator('main .diff .code')).toContainText('stashed edit')
+    await page.getByText('Return to All Commits').click()
+    await wt.dblclick()
+    await expect(page.locator('.repo-tab:not(.overview-tab)')).toHaveCount(2)
+    await expect(page.locator('.repo-tab.active')).toContainText('app (task)')
+    await expect(selected).toContainText('Worktree tip')
+    await expect(nav.getByRole('button', { name: 'task', exact: true })).toHaveAttribute(
+      'aria-current',
+      'true',
+    )
+    await nav.getByRole('button', { name: 'app', exact: true }).click({ button: 'right' })
+    await page.getByRole('menuitem', { name: "Open 'app'" }).click()
+    await expect(page.locator('.repo-tab:not(.overview-tab)')).toHaveCount(2)
+    await expect(nav.getByRole('button', { name: 'main', exact: true }).first()).toHaveAttribute(
+      'aria-current',
+      'true',
+    )
+    expect(repo.git('show-ref')).toBe(refs)
+  } finally {
+    await page.close()
+    await ui?.close()
+    await server?.close()
+    repo.dispose()
+  }
+})
 
 test('standalone browses a local worktree, opens real changes and forgets without deleting files', async ({
   page,
@@ -25,6 +96,10 @@ test('standalone browses a local worktree, opens real changes and forgets withou
     ui = await startUI(api)
     const origin = ui.resolvedUrls!.local[0]
     await page.goto(origin)
+    await page
+      .getByRole('button', { name: /^Local Changes/ })
+      .first()
+      .click()
     await expect(page.locator('main')).toContainText('working version')
     await page.getByRole('button', { name: 'Repositories', exact: true }).click()
     await expect(page.locator('.overview-tab')).toHaveClass(/active/)
@@ -47,6 +122,10 @@ test('standalone browses a local worktree, opens real changes and forgets withou
     await dialog.getByRole('button', { name: 'linked checkout', exact: true }).click()
     await expect(dialog.getByText('linked', { exact: true })).toBeVisible()
     await dialog.getByRole('button', { name: 'Add and open' }).click()
+    await page
+      .getByRole('button', { name: /^Local Changes/ })
+      .first()
+      .click()
     await expect(page.locator('main')).toContainText('new content')
     await page.reload()
     await expect(page.locator('main')).toContainText('new content')

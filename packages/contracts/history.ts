@@ -2,6 +2,27 @@ import { z } from 'zod'
 
 export const oidSchema = z.string().regex(/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/)
 const column = z.int().nonnegative()
+const relatedCheckout = z.object({
+  path: z.string(),
+  name: z.string(),
+  handle: z.string().nullable(),
+  oid: oidSchema.nullable(),
+})
+export const navigatorSchema = z.object({
+  refs: z.array(z.object({ name: z.string(), oid: oidSchema.nullable() })),
+  remotes: z.array(z.string()),
+  stashes: z.array(z.object({ name: z.string(), oid: oidSchema })),
+  worktrees: z.array(
+    relatedCheckout.extend({
+      branch: z.string().nullable(),
+      current: z.boolean(),
+      main: z.boolean(),
+      locked: z.boolean(),
+    }),
+  ),
+  submodules: z.array(relatedCheckout),
+})
+export type NavigatorData = z.infer<typeof navigatorSchema>
 export const headSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('unborn'), branch: z.string().min(1) }),
   z.object({

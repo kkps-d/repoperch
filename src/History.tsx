@@ -77,8 +77,8 @@ export function History({
 }) {
   const { state, update } = props
   const client = useQueryClient()
-  const browse = useInfiniteQuery(historyQuery(target))
-  const tip = useQuery({ ...historyHeadQuery(target), enabled: false })
+  const browse = useInfiniteQuery(historyQuery(target, state.stashOid))
+  const tip = useQuery({ ...historyHeadQuery(target, state.stashOid), enabled: false })
   const first = browse.data?.pages[0]
   const rows = useMemo(() => browse.data?.pages.flatMap((page) => page.items) ?? [], [browse.data])
   const head = first?.head.kind === 'unborn' ? undefined : first?.head.oid
@@ -199,7 +199,7 @@ export function History({
     try {
       const next = page ?? (await tip.refetch({ throwOnError: true })).data
       if (!next || !mounted.current) return
-      const { queryKey } = historyQuery(target)
+      const { queryKey } = historyQuery(target, state.stashOid)
       await client.cancelQueries({ queryKey, exact: true })
       if (!mounted.current) return
       const selection = activeOid.current

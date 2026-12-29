@@ -28,6 +28,10 @@ For a built UI served by Fastify, run `pnpm build`, then `pnpm start` with the s
 3. Check the path, choose a linked worktree if needed, then select **Add and open**. Forkette remembers the checkout on this computer.
 4. Use **Local repositories** to reopen a checkout or **Forget** it. Closing a tab leaves the registration in place. Forgetting a checkout removes it from Forkette without changing the working files, Git data or other worktrees.
 
+New checkouts start in **All Commits**. Select **Local Changes** to review working files. Forkette remembers your choice for each checkout.
+
+When Git reports linked checkouts, **Worktrees** appears above **Branches**. Click a worktree to reveal its tip in the current graph. Double-click it or right-click and choose **Open** to review it in a separate tab. You can also use **Open Worktree** on a branch checked out elsewhere. Opening a worktree registers it locally on its host and leaves Git's branch and files untouched.
+
 Standalone mode uses your account’s local filesystem permissions. Keep the unauthenticated service on loopback. The folder browser can show names and paths anywhere the account can browse on supported local volumes. Register only trusted checkouts. No Docker, agent installation or sign-in is required.
 
 Explicit startup paths add to saved registrations each time you supply them. With no paths, a saved empty list stays empty. Use separate data directories if you run multiple independent instances.
@@ -63,7 +67,7 @@ The [comparison rules](SPEC/clone-comparison.md) use local Git data only. The ga
 - Each host reads its own local objects. Git network operations and Git writes are outside this milestone. The graph uses locally available objects, including remote-tracking refs. It never downloads missing objects.
 - History currently supports up to 250,000 reachable commits. The server freezes their order and returns graph pages of 100 rows. Idle traversals expire after five minutes. Refresh history if a comparison has expired.
 - Use trusted repositories in both modes. Forkette offers read-only review through its UI and API. The local service, native agent and Git run with your account's permissions and support ordinary writable checkouts. Keep the unauthenticated local ports private.
-- Register standard repositories and linked worktrees. The service rejects local config includes, clean/process filters, alternate object stores and non-UTF-8 filenames. It skips submodule changes. System and user Git settings are disabled, so ignored paths and line endings may differ from your terminal.
+- Register standard repositories, linked worktrees and initialized submodules using the standard .git/modules layout. The service rejects local config includes, clean/process filters, alternate object stores and non-UTF-8 filenames. It skips submodule changes. System and user Git settings are disabled, so ignored paths and line endings may differ from your terminal.
 - Binary files are identified without displaying their contents. The default preview limit is 2 MiB per side and 10,000 lines. **Load Diff** raises these limits to 8 MiB and 40,000 lines. Large or slow comparisons can remain unavailable.
 
 ## Verify

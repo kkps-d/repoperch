@@ -42,6 +42,7 @@ import { NativeSelect } from '@/components/ui/native-select'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Action, Divider, Filter, Icon } from './controls'
 import { Graph } from './Graph'
+import { Navigator } from './Navigator'
 import { History, type HistoryPosition } from './History'
 import { skipToken, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
@@ -275,6 +276,7 @@ export function App({
         ) : (
           <Workspace
             {...navigation}
+            add={add}
             provider={provider}
             targets={result.data}
             {...{
@@ -348,6 +350,7 @@ function BackgroundChanges({ target, open }: { target: LiveCheckout; open: () =>
 }
 
 function Workspace({
+  add,
   provider,
   targets,
   route,
@@ -360,6 +363,7 @@ function Workspace({
   browseFolders,
   managerSelection,
 }: Navigation & {
+  add: (item: RegisteredCheckout) => Promise<void>
   provider: Provider<AnyCheckout>
   targets: AnyCheckout[]
   namespace: string
@@ -388,6 +392,29 @@ function Workspace({
       ? requested
       : Math.max(0, tabs.includes(ids.indexOf(activeId)) ? ids.indexOf(activeId) : (tabs[0] ?? 0))
   const target = targets[active]
+  function tabName(item: AnyCheckout) {
+    const peers = targets.filter((t) => t.host === item.host && t.name === item.name)
+    if (!item.live || peers.length < 2)
+      return item.tabSuffix ? item.name + ' · ' + item.tabSuffix : item.name
+    if (
+      !item.linked &&
+      peers.every(
+        (other) => other === item || (other.live && other.linked && other.repo === item.repo),
+      )
+    )
+      return item.name
+    const parts = item.path.split(/[\\/]/)
+    for (let depth = 2; depth <= parts.length; depth++) {
+      const suffix = parts.slice(-depth, -1).join('/')
+      if (
+        !peers.some(
+          (t) => t !== item && t.path.split(/[\\/]/).slice(-depth, -1).join('/') === suffix,
+        )
+      )
+        return item.name + ' (' + suffix + ')'
+    }
+    return item.name
+  }
   const checkoutKey = ids[active]
   const unavailable = !!route && requested < 0
   const visible = !unavailable && (requested >= 0 || tabs.length > 0)
@@ -404,7 +431,14 @@ function Workspace({
           : [checkoutKey, ...current.filter((key) => key !== checkoutKey)],
       )
       setActiveId(checkoutKey)
-      setTabIds((current) => (current.includes(checkoutKey) ? current : [...current, checkoutKey]))
+      setTabIds((current) => {
+        if (current.includes(checkoutKey)) return current
+        const previous = targets[ids.indexOf(activeId)]
+        const index = current.indexOf(activeId)
+        if (index < 0 || previous?.host !== target.host || previous.repo !== target.repo)
+          return [...current, checkoutKey]
+        return [...current.slice(0, index + 1), checkoutKey, ...current.slice(index + 1)]
+      })
       setPanel((current) => (current === 'Open' ? '' : current))
     } else if (unavailable && standalone && tabIds.includes(identity(route))) {
       const next = tabs.at(-1)
@@ -630,15 +664,29 @@ function Workspace({
   function update(patch: Partial<Page>) {
     updateAt(active, patch)
   }
-  useEffect(() => {
-    if (!account || !visible || !status || state.initialized) return
+  const [referenceVisit, setReferenceVisit] = useState(0)
+  function revealCommit(oid: string, generation?: string, stash = false) {
+    if (!target.live) return
+    const { queryKey } = historyQuery(target)
+    const cached = client.getQueryData(queryKey)
+    if (generation && cached && cached.pages[0].generation !== generation)
+      client.removeQueries({ queryKey, exact: true })
+    positions.current.delete(positionKey)
+    setReferenceVisit((n) => n + 1)
+    view('All Commits')
+    setPreview(false)
     update({
-      initialized: true,
-      ...(dirty === 0 && head?.kind !== 'unborn' && state.view === 'Local Changes'
-        ? { view: 'All Commits' }
-        : {}),
+      historyOid: oid,
+      historyScroll: undefined,
+      historyPath: undefined,
+      parent: 0,
+      collapsed: false,
+      expanded: false,
+      compareLocal: false,
+      stashOid: stash ? oid : undefined,
+      tab: stash ? 'Changes' : 'Commit',
     })
-  }, [account?.userId, visible, status, state.initialized, checkoutKey])
+  }
   const clones = useClones({
     current: target,
     checkouts: targets,
@@ -670,6 +718,7 @@ function Workspace({
         updateAt(index, {
           ...patch,
           historyOid: oid,
+          stashOid: undefined,
           historyScroll: undefined,
         })
       } else {
@@ -738,7 +787,13 @@ function Workspace({
   function view(name: View) {
     clones.exit()
     if (state.view !== name) setPreview(false)
-    update({ view: name, initialized: true })
+    update({
+      view: name,
+      initialized: true,
+      ...(name === 'All Commits' && state.stashOid
+        ? { stashOid: undefined, historyOid: undefined, historyPath: undefined, parent: 0 }
+        : {}),
+    })
     setDrawer(false)
   }
   function show(name: string) {
@@ -764,6 +819,10 @@ function Workspace({
       queryKey: [...targetKey(checkout), 'clones'],
     })
     const refs = areas.includes('refs') || areas.includes('resync')
+    if (refs || areas.includes('paths'))
+      void client.invalidateQueries({
+        queryKey: [...targetKey(checkout), 'navigator'],
+      })
     const local = async () => {
       if (checkout.bare) return
       const query = snapshotQuery(checkout)
@@ -1029,42 +1088,17 @@ function Workspace({
         {operation && <Button onClick={() => view('Local Changes')}>{operation}</Button>}
       </div>
       {target.live ? (
-        <div className="scroll tree">
-          {head && (
-            <div className="tree-row" title={head.kind !== 'unborn' ? head.oid : branch}>
-              <Icon name="branch" />
-              <span className="truncate">{branch}</span>
-            </div>
-          )}
-          {status?.upstream && (
-            <div className="tree-row" title={status.upstream.ref}>
-              <Icon name="remote" />
-              <span className="truncate">{status.upstream.ref}</span>
-              {status.upstream.state === 'available' ? (
-                <span>
-                  ↑ {status.upstream.ahead} ↓ {status.upstream.behind}
-                </span>
-              ) : (
-                <span>{status.upstream.state}</span>
-              )}
-            </div>
-          )}
-          {linked.length > 0 &&
-            group(
-              'Worktrees',
-              linked.map((item) => (
-                <button
-                  key={item.index}
-                  className="tree-row"
-                  title={item.path}
-                  onClick={() => open(item.index)}
-                >
-                  <Icon name="folder" />
-                  <span className="truncate">{item.name}</span>
-                </button>
-              )),
-            )}
-        </div>
+        <Navigator
+          key={checkoutKey}
+          target={target}
+          status={status}
+          csrf={account?.csrfToken}
+          offline={disconnected}
+          add={add}
+          reveal={revealCommit}
+          filter={state.filter}
+          update={(filter) => update({ filter })}
+        />
       ) : (
         <Tabs
           value={state.mode === 'Refs' ? 'Refs' : 'Search'}
@@ -1366,8 +1400,7 @@ function Workspace({
                   <FolderGit2 size={15} aria-hidden />
                   {hostName(targets[index].host)}
                   <span>/</span>
-                  {targets[index].name}
-                  {targets[index].tabSuffix ? ' · ' + targets[index].tabSuffix : ''}
+                  {tabName(targets[index])}
                 </button>
                 {hostOffline(targets[index].host) ? (
                   <span className="dot offline" aria-label="Offline" title="Offline" />
@@ -1386,7 +1419,7 @@ function Workspace({
                 )}
                 <Action
                   icon="close"
-                  label={'Close ' + hostName(targets[index].host) + ' / ' + targets[index].name}
+                  label={'Close ' + hostName(targets[index].host) + ' / ' + tabName(targets[index])}
                   click={() => close(index)}
                 />
               </div>
@@ -1480,6 +1513,12 @@ function Workspace({
               <CompareClones {...clones.props} />
             ) : (
               <FileTools key={checkoutKey} target={target} state={state} update={update}>
+                {state.stashOid && state.view === 'All Commits' && (
+                  <div className="banner history-banner">
+                    Stash comparison{' '}
+                    <Button onClick={() => view('All Commits')}>Return to All Commits</Button>
+                  </div>
+                )}
                 {disconnected && (
                   <div className="banner" role="status">
                     {hostName(target.host)} offline · Showing cached results
@@ -1521,6 +1560,7 @@ function Workspace({
                   />
                 ) : target.live ? (
                   <History
+                    key={checkoutKey + ':' + referenceVisit}
                     {...props}
                     target={target}
                     position={historyPosition}

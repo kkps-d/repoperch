@@ -30,7 +30,7 @@ test('retries unstable index scans and bounds retries during sustained edits', a
       }
       return output
     },
-    { configKeys: git.configKeys },
+    { configKeys: git.configKeys, worktreePaths: git.worktreePaths },
   )
   const stable = await scan(concurrent, target)
   expect(scans).toBe(2)

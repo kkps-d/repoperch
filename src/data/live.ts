@@ -5,6 +5,7 @@ import {
   diffSchema,
   hostSchema,
   historyPageSchema,
+  navigatorSchema,
   pageSchema,
   statusSchema,
   type Checkout,
@@ -87,11 +88,15 @@ export function checkout(item: Checkout): LiveCheckout {
   return {
     ...target,
     live: true,
+    linked: item.linked,
     name: item.name,
     path: item.displayPath,
     bare: item.bare,
     generation: item.objectFormat,
     tabSuffix: item.displayPath.split(/[\\/]/).at(-1) === item.name ? undefined : item.displayPath,
+    navigator(signal) {
+      return read(url + '/navigator', navigatorSchema, signal, target)
+    },
     async snapshot(signal) {
       const { data: status, generation } = await read(url + '/status', statusSchema, signal, target)
       if (generation !== status.snapshot) throw new Error('Invalid status snapshot')
@@ -135,8 +140,12 @@ export function checkout(item: Checkout): LiveCheckout {
       if (data.comparisonId !== options.comparisonId) throw new Error('Unexpected comparison')
       return data
     },
-    async history(cursor, signal) {
-      const query = cursor ? '?' + new URLSearchParams({ cursor }) : ''
+    async history(cursor, signal, stash) {
+      const query = cursor
+        ? '?' + new URLSearchParams({ cursor })
+        : stash
+          ? '?' + new URLSearchParams({ stash })
+          : ''
       const { data, generation } = await read(
         url + '/history' + query,
         historyPageSchema,

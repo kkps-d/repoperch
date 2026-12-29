@@ -74,7 +74,7 @@ export async function createAgentService(
       const { scope } = request
       switch (request.operation) {
         case 'read':
-          return server.read(request.input, signal)
+          return server.read(request.input, signal, scope)
         case 'roots':
           return { status: 200, body: await discovery.locations(scope) }
         case 'browse':
@@ -124,7 +124,7 @@ function withFilesystemErrors<Args extends unknown[], Result>(
 export async function createDiscovery(
   server: Pick<
     Awaited<ReturnType<typeof gitService>>,
-    'inspect' | 'worktrees' | 'registerCheckout' | 'forget'
+    'inspect' | 'worktrees' | 'registerCheckout' | 'forget' | 'resolveLinks'
   >,
   stateDirectory: string,
   hostId: string,
@@ -141,6 +141,7 @@ export async function createDiscovery(
   const registrations = new Map<string, Repository>()
   for (const repo of saved ?? []) {
     if (repo.checkout.target.host !== hostId) throw missing()
+    repo.checkout.linked = !samePath(repo.gitDir, repo.common)
     registrations.set(repo.checkout.target.worktree, repo)
   }
   if (startup && (saved === null || startup.addToSaved)) {
@@ -184,6 +185,19 @@ export async function createDiscovery(
     })
     return { name: basename(path) || path, handle, displayPath: path }
   }
+
+  server.resolveLinks(async (scope, path) => {
+    try {
+      if (!(await volumes.allows(path)) || !samePath(await realpath(path), path)) return null
+      const marker = await stat(join(path, '.git'))
+      if (!marker?.isFile() && !marker?.isDirectory() &&
+          !((await stat(join(path, 'HEAD')))?.isFile() && (await stat(join(path, 'objects')))?.isDirectory())) return null
+      return (await location(scope, path)).handle
+    } catch (error) {
+      if (filesystemIssue(error) instanceof ReadError) return null
+      throw error
+    }
+  })
 
   async function locations(scope: string, shortcuts: string[] = []) {
     const paths = (await volumes.roots()).slice(0, 256)

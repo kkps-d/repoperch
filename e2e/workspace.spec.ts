@@ -34,6 +34,7 @@ test('loads inventory, retries an error, refreshes empty results', async ({ page
   await page.getByRole('button', { name: 'Retry' }).click()
   await expect(page.getByText('No repositories available')).toBeVisible()
   await page.getByRole('button', { name: 'Refresh' }).click()
+  await page.getByRole('button', { name: /^Local Changes/ }).first().click()
   await expect(page.locator('main')).toContainText('options.ts')
 })
 
@@ -57,6 +58,7 @@ test('a slow worktree never replaces another tab and browser back restores it', 
     }
   `,
   )
+  await page.getByRole('button', { name: /^Local Changes/ }).first().click()
   await expect(page.getByText('Loading local changes…')).toBeVisible()
   await page.locator('.repo-tab').filter({ hasText: 'studio' }).locator('button').first().click()
   await expect(page).toHaveURL(/host=studio/)
@@ -84,6 +86,7 @@ test('refresh failure keeps previous content and allows retry', async ({ page })
     }
   `,
   )
+  await page.getByRole('button', { name: /^Local Changes/ }).first().click()
   await expect(page.locator('main')).toContainText('options.ts')
   await page.getByRole('button', { name: 'Refresh', exact: true }).click()
   await expect(page.getByRole('alert')).toContainText('Showing cached data')
@@ -109,6 +112,7 @@ test('linked worktrees have separate state and file history opens from local cha
   page,
 }) => {
   await page.goto('/?demo=1')
+  await page.getByRole('button', { name: /^Local Changes/ }).first().click()
   const files = page.locator('main .file-row')
   await files.filter({ hasText: 'options.ts' }).first().click({ button: 'right' })
   await page.getByRole('menuitem', { name: 'History…', exact: true }).click()
@@ -119,6 +123,7 @@ test('linked worktrees have separate state and file history opens from local cha
   await page.keyboard.press('Escape')
   await page.getByRole('button', { name: 'atlas-docs', exact: true }).click()
   await expect(page).toHaveURL(/worktree=docs/)
+  await page.getByRole('button', { name: /^Local Changes/ }).first().click()
   await expect(page.locator('main')).toContainText('usage.md')
   await expect(page.locator('main')).not.toContainText('options.ts')
   await page.goBack()
@@ -153,6 +158,7 @@ test('failed inspector reads can be retried without leaving the selected commit'
 
 test('simulated staging updates the working files without switching targets', async ({ page }) => {
   await page.goto('/?demo=1')
+  await page.getByRole('button', { name: /^Local Changes/ }).first().click()
   const paths = page.locator('main .file-row').filter({ hasText: 'options.ts' })
   await expect(paths).toHaveCount(2)
   await page.getByRole('button', { name: 'View', exact: true }).click()
@@ -210,6 +216,7 @@ test('file menu, whitespace toggle and preview have independent keyboard state',
   page,
 }) => {
   await page.goto('/?demo=1')
+  await page.getByRole('button', { name: /^Local Changes/ }).first().click()
   await page.getByRole('button', { name: 'File view options' }).click()
   await page.getByRole('menuitemcheckbox', { name: 'Hide Untracked Files' }).click()
   await expect(page.locator('.file-row').filter({ hasText: 'notes.txt' })).toHaveCount(0)
@@ -233,6 +240,7 @@ test('file menu, whitespace toggle and preview have independent keyboard state',
 
 test('Escape dismisses a revision menu before its history dialog', async ({ page }) => {
   await page.goto('/?demo=1')
+  await page.getByRole('button', { name: /^Local Changes/ }).first().click()
   const row = page.locator('.file-row.chosen')
   await row.click({ button: 'right' })
   await page.getByRole('menuitem', { name: 'History…', exact: true }).click()
