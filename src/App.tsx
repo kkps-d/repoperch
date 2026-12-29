@@ -1907,27 +1907,40 @@ function Workspace({
             ))}
           {panel === 'More' && (
             <>
-              {commands.map((command) => (
+              {narrow && !standalone && <Button onClick={() => show('Open')}>Open</Button>}
+              {narrow && !overview && !comparing && (
                 <Button
-                  key={command.name}
                   onClick={() => {
                     setPanel('')
-                    command.run()
+                    void refresh()
                   }}
                 >
-                  {command.name}
+                  Refresh
                 </Button>
-              ))}
-              <Button
-                onClick={() => {
-                  if (openHosts) {
+              )}
+              {narrow && canFind && (
+                <Button
+                  onClick={() => {
                     setPanel('')
-                    openHosts()
-                  } else show('Hosts')
-                }}
-              >
-                {standalone ? 'Local repositories' : 'Hosts'}
-              </Button>
+                    find()
+                  }}
+                >
+                  Find
+                </Button>
+              )}
+              {narrow && !standalone && (
+                <Button
+                  onClick={() => {
+                    if (openHosts) {
+                      setPanel('')
+                      openHosts()
+                    } else show('Hosts')
+                  }}
+                >
+                  Hosts
+                </Button>
+              )}
+              <Button onClick={reset}>Reset layout</Button>
               {demo && <Button onClick={() => show('Scenarios')}>Mock scenarios</Button>}
             </>
           )}

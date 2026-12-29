@@ -269,6 +269,11 @@ test('panel toggles preserve the layout until reset from More', async ({ page })
   await expect(page.locator('.commit-detail')).toBeVisible()
   await tabs.getByRole('button', { name: 'Hide navigator' }).click()
   await page.getByRole('button', { name: 'More', exact: true }).click()
+  await expect(page.getByRole('dialog', { name: 'More' }).getByRole('button')).toHaveText([
+    '',
+    'Reset layout',
+    'Mock scenarios',
+  ])
   await page.getByRole('button', { name: 'Reset layout' }).click()
   await expect(page.locator('aside')).toBeVisible()
 })
@@ -276,6 +281,14 @@ test('panel toggles preserve the layout until reset from More', async ({ page })
 test('mobile navigator and inspector tabs work with a keyboard', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 800 })
   await page.goto('/?demo=1')
+  await page.getByRole('button', { name: 'More', exact: true }).click()
+  const more = page.getByRole('dialog', { name: 'More' })
+  await expect(more.getByRole('button', { name: 'Refresh' })).toBeVisible()
+  await expect(more.getByRole('button', { name: 'Find' })).toBeVisible()
+  await expect(more.getByRole('button', { name: 'Hosts' })).toBeVisible()
+  await more.getByRole('button', { name: 'Open' }).click()
+  await expect(page.getByRole('dialog', { name: 'Quick Launch' })).toBeVisible()
+  await page.keyboard.press('Escape')
   await page.getByRole('button', { name: 'Navigator' }).click()
   const sheet = page.getByRole('dialog', { name: 'Navigator' })
   await expect(sheet).toBeVisible()

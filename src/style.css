@@ -975,6 +975,9 @@ aside select {
 .popup.Open {
   width: min(510px, 95vw);
 }
+.popup.More {
+  width: min(240px, 95vw);
+}
 .quick-launch-actions {
   border-bottom: 1px solid var(--border);
   padding-block: 4px 8px;
