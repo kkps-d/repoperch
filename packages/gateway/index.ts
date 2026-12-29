@@ -17,6 +17,7 @@ import {
   eventId,
   forgetInputSchema,
   historyPageSchema,
+  searchPageSchema,
   hostNameSchema,
   inspectionSchema,
   inspectInputSchema,
@@ -74,6 +75,7 @@ const resources = {
   status: statusSchema,
   changes: pageSchema(changeSchema),
   history: historyPageSchema,
+  search: searchPageSchema,
   commit: commitDetailSchema,
   commitChanges: pageSchema(changeSchema),
   diff: diffSchema,
@@ -84,6 +86,7 @@ const readRoutes = {
   status: '/status',
   changes: '/changes',
   history: '/history',
+  search: '/search',
   commit: '/commits/:oid',
   commitChanges: '/commits/:oid/changes',
   diff: '/diff',
@@ -183,7 +186,7 @@ export function createGateway(options: Options) {
       name: device.name,
       online: agents.online(device.id),
       lastContact: new Date(device.last_contact).toISOString(),
-      capabilities,
+      capabilities: agents.supportsSearch(device.id) ? [...capabilities, 'search'] : capabilities,
     }
   }
 

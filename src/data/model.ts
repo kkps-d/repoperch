@@ -4,6 +4,8 @@ import type {
   Diff,
   GraphRow as ApiGraphRow,
   NavigatorData,
+  SearchPage,
+  SearchQuery,
   Status,
   Target,
 } from '@forkette/contracts'
@@ -90,6 +92,7 @@ export interface LiveCheckout extends Repository {
   snapshot(signal: AbortSignal): Promise<Snapshot>
   diff(options: DiffOptions, signal: AbortSignal): Promise<Diff>
   history(cursor: string | null, signal: AbortSignal, stash?: string): Promise<HistoryPage>
+  search(input: SearchQuery, signal: AbortSignal): Promise<SearchPage>
   commit(oid: string, generation: string, signal: AbortSignal): Promise<CommitDetail>
   commitChanges(
     oid: string,

@@ -43,6 +43,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Action, Divider, Filter, Icon } from './controls'
 import { Graph } from './Graph'
 import { Navigator } from './Navigator'
+import { CommitSearch, useCommitSearch } from './Search'
 import { History, type HistoryPosition } from './History'
 import { skipToken, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
@@ -119,10 +120,10 @@ export function App({
   const launchOpener = useRef<HTMLButtonElement>(null)
   const hosts = useQuery({
     queryKey: ['hosts', namespace],
-    queryFn: account ? ({ signal }) => readHosts(signal) : skipToken,
+    queryFn: canManage ? ({ signal }) => readHosts(signal) : skipToken,
     refetchInterval: account ? 8000 : false,
     refetchIntervalInBackground: true,
-    refetchOnWindowFocus: 'always',
+    refetchOnWindowFocus: account ? 'always' : false,
   })
   const result = useQuery({
     queryKey: inventory,
@@ -731,6 +732,21 @@ function Workspace({
   })
   const overview = clones.view === 'overview'
   const comparing = clones.view === 'compare'
+  const searchable = target.live && hostFor(target.host)?.capabilities.includes('search')
+  const canFind =
+    visible &&
+    !overview &&
+    !comparing &&
+    (!target.live || state.view !== 'All Commits' || searchable)
+  const commitSearch = useCommitSearch(
+    visible && !overview && target.live && searchable ? target : undefined,
+    ids,
+    disconnected,
+    (oid, generation, automatic) => {
+      revealCommit(oid, generation)
+      if (automatic && narrow && drawer) setDrawer(true)
+    },
+  )
   useLayoutEffect(() => {
     if (!managerSelection) return
     clones.exit()
@@ -801,9 +817,10 @@ function Workspace({
     setQuery('')
   }
   function find() {
-    if (target.live && state.view === 'All Commits') return
-    if (state.view === 'All Commits' && !target.live) {
-      update({ mode: 'Message' })
+    if (!canFind) return
+    if (state.view === 'All Commits') {
+      if (target.live) commitSearch.update({ open: true })
+      else update({ mode: 'Message' })
       setDrawer(true)
       setHidden(false)
     }
@@ -934,12 +951,23 @@ function Workspace({
         return
       if (event.key === 'Escape' && !panel) {
         if (preview) setPreview(false)
+        else if (searchable && commitSearch.session.open && !narrow && !hidden)
+          commitSearch.update({ open: false })
         else if (drawer) setDrawer(false)
         else if (state.expanded) update({ expanded: false })
       }
       if (launchShortcut(event)) {
         event.preventDefault()
         show('Open')
+      }
+      if (
+        (event.ctrlKey || event.metaKey) &&
+        event.key.toLowerCase() === 'f' &&
+        !panel &&
+        canFind
+      ) {
+        event.preventDefault()
+        find()
       }
     }
     window.addEventListener('keydown', keys)
@@ -951,13 +979,8 @@ function Workspace({
         { name: 'Repositories', run: clones.props.overview },
         { name: 'Compare clones', run: clones.showCompare },
         { name: 'Manage clones', run: clones.props.manage },
-        {
-          name: 'Refresh',
-          run: comparing || overview ? clones.props.refresh : refresh,
-        },
-        ...(overview || comparing || (target.live && state.view === 'All Commits')
-          ? []
-          : [{ name: 'Find', run: find }]),
+        { name: 'Refresh', run: comparing || overview ? clones.props.refresh : refresh },
+        ...(canFind ? [{ name: 'Find', run: find }] : []),
         { name: 'All Commits', run: () => view('All Commits') },
         ...(target.bare ? [] : [{ name: 'Local Changes', run: () => view('Local Changes') }]),
         { name: 'Reset layout', run: reset },
@@ -1088,17 +1111,39 @@ function Workspace({
         {operation && <Button onClick={() => view('Local Changes')}>{operation}</Button>}
       </div>
       {target.live ? (
-        <Navigator
-          key={checkoutKey}
-          target={target}
-          status={status}
-          csrf={account?.csrfToken}
-          offline={disconnected}
-          add={add}
-          reveal={revealCommit}
-          filter={state.filter}
-          update={(filter) => update({ filter })}
-        />
+        <Tabs
+          value={searchable && commitSearch.session.open ? 'Search' : 'Refs'}
+          onValueChange={(value) => commitSearch.update({ open: value === 'Search' })}
+        >
+          {searchable && (
+            <TabsList className="tabs" aria-label="Repository navigator">
+              <TabsTrigger value="Refs" aria-label="References" title="References">
+                <Icon name="branch" />
+              </TabsTrigger>
+              <TabsTrigger value="Search" aria-label="Search Commits" title="Search Commits">
+                <Icon name="find" />
+              </TabsTrigger>
+            </TabsList>
+          )}
+          {searchable && (
+            <TabsContent value="Search" className="nav-tab-content" tabIndex={-1}>
+              <CommitSearch key={checkoutKey} search={commitSearch} selected={state.historyOid} />
+            </TabsContent>
+          )}
+          <TabsContent value="Refs" className="nav-tab-content" tabIndex={-1}>
+            <Navigator
+              key={checkoutKey}
+              target={target}
+              status={status}
+              csrf={account?.csrfToken}
+              offline={disconnected}
+              add={add}
+              reveal={revealCommit}
+              filter={state.filter}
+              update={(filter) => update({ filter })}
+            />
+          </TabsContent>
+        </Tabs>
       ) : (
         <Tabs
           value={state.mode === 'Refs' ? 'Refs' : 'Search'}
@@ -1111,7 +1156,8 @@ function Workspace({
                 value={name}
                 className={(name === 'Refs') === (state.mode === 'Refs') ? 'active' : ''}
               >
-                {name}
+                <Icon name={name === 'Refs' ? 'branch' : 'find'} />
+                <span className="sr-only">{name}</span>
               </TabsTrigger>
             ))}
           </TabsList>
@@ -1297,14 +1343,7 @@ function Workspace({
             >
               Refresh
             </Action>
-            <Action
-              icon="find"
-              label="Find"
-              click={find}
-              disabled={
-                !visible || overview || comparing || (target.live && state.view === 'All Commits')
-              }
-            >
+            <Action icon="find" label="Find" click={find} disabled={!canFind}>
               Find
             </Action>
           </div>
@@ -1564,6 +1603,7 @@ function Workspace({
                     {...props}
                     target={target}
                     position={historyPosition}
+                    search={state.stashOid ? undefined : commitSearch.highlights}
                     manualRefresh={
                       manualHistoryRefresh?.key === checkoutKey ? manualHistoryRefresh.time : 0
                     }

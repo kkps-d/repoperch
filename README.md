@@ -51,7 +51,9 @@ Explicit startup paths add to saved registrations each time you supply them. Wit
 
 The browser uses a server-sent event stream and periodically checks for missed edits. **Polling** means native watching is unavailable. After a disconnect, visible results may be stale until the service reconnects. Switching checkouts starts a subscription for the newly active checkout.
 
-For simulated search, blame, file history and scenario controls, open [demo mode](http://127.0.0.1:5173/?demo=1). Demo fixtures do not access the repositories.
+In **All Commits**, select the sidebar magnifier, choose a search mode and press Enter. Commit Message also accepts a commit ID prefix. Search the whole repository or just the current branch. Click a changed path on **Commit** to expand its diff, or use its adjacent icon to open the same file in **Changes**.
+
+For simulated blame, file history and scenario controls, open [demo mode](http://127.0.0.1:5173/?demo=1). Demo fixtures do not access the repositories.
 
 ## Compare clones
 

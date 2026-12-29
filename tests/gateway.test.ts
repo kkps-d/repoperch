@@ -14,6 +14,7 @@ import {
   directorySchema,
   envelopeSchema,
   historyPageSchema,
+  searchPageSchema,
   locationsSchema,
   pairingSchema,
   sessionSchema,
@@ -370,9 +371,18 @@ test('routes two real Git agents independently and persists offline registration
     )
     for (const [index, chapter] of chapters.entries()) {
       expect(chapter.status).toBe(200)
-      expect(envelopeSchema(historyPageSchema).parse(chapter.body).data.items[0].subject).toBe(
-        'initial change on host ' + index,
-      )
+      const { generation, data } = envelopeSchema(historyPageSchema).parse(chapter.body)
+      expect(data.items[0].subject).toBe('initial change on host ' + index)
+      const query = new URLSearchParams({
+        generation: generation!,
+        mode: 'diff',
+        scope: 'repository',
+        query: 'host ' + index,
+      })
+      const search = await fixture.send(api + targetPath(targets[index]) + '/search?' + query)
+      expect(envelopeSchema(searchPageSchema).parse(search.body).data.items).toEqual([
+        expect.objectContaining({ subject: 'initial change on host ' + index, paths: ['app.txt'] }),
+      ])
     }
     const wrong = { ...first, host: second.host }
     expect((await fixture.send(api + targetPath(wrong) + '/status')).status).toBe(404)

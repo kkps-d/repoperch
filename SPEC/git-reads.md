@@ -24,8 +24,14 @@ Set `GIT_OPTIONAL_LOCKS=0` for background reads. Use literal pathspecs for file 
 5. Resolve checkout paths, gitfiles, common directories and alternate stores against approved roots. Reject paths escaping through links or junctions. Read symlink targets as text, never follow them to load working content. Authorize submodules independently. Read blobs via tree entries reachable from approved revisions. A supplied object ID alone grants no access.
 6. Report local tracking refs as last-known information. Count outgoing and incoming commits from local tips only. Distinguish no upstream, missing tracking ref and unavailable ancestry from zero divergence. Refresh rereads disk. A missing partial-clone object stays unavailable until another tool supplies it.
 
+## Commit search execution
+
+Use the selected traversal's ordered commit IDs. For Current Branch, retain commits reachable through HEAD's parent edges. Feed only validated IDs on stdin. Read at most 1,024 commits per metadata batch using `git log --no-walk=unsorted --stdin -z` with full messages or author email added to the summary fields. Compare the query as literal text. Never resolve it as a revision expression.
+
+For path and diff scans, feed up to 256 or 64 IDs respectively to `git diff-tree --stdin --root -r -m --first-parent --raw -z`. Compare merge commits to the first parent. Keep rename detection bounded, match either path and disable external diff and text conversion. For changed text, escape the literal operand of Git's `-G` and fold ASCII letters. Parse NUL-delimited filenames separately from object IDs. Skip unavailable first parents, flag incomplete coverage and never present a shallow boundary as a new file.
+
 ## Bounded execution
 
-Use one active status scan per checkout and share in-flight immutable reads within the same authorization scope. Start with four Git workers per host. Give interactive reads priority over background scans. Cancel obsolete work when the final subscriber leaves. Apply a 10-second interactive deadline and 30-second search deadline, then terminate the worker tree and report a retryable timeout. Never convert an interrupted stream into an empty result.
+Use one active status scan per checkout and share in-flight immutable reads within the same authorization scope. Start with four Git workers per host. Give interactive reads priority over background scans. Cancel obsolete work when the final subscriber leaves. Apply a 10-second deadline per Git invocation, including each bounded search read, then terminate the worker tree and report a retryable timeout. Never convert an interrupted stream into an empty result.
 
 [Git global options](https://git-scm.com/docs/git) · [Status behavior](https://git-scm.com/docs/git-status) · [Git configuration](https://git-scm.com/docs/git-config) · [Object reads](https://git-scm.com/docs/git-cat-file)

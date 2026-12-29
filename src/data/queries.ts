@@ -1,4 +1,5 @@
 import { infiniteQueryOptions, QueryClient, queryOptions, skipToken } from '@tanstack/react-query'
+import type { SearchQuery } from '@forkette/contracts'
 import {
   identity,
   type AnyCheckout,
@@ -100,6 +101,25 @@ export function searchQuery(t: AnyCheckout, mode: string, text: string) {
     queryKey: [...targetKey(t), 'search', mode, text],
     queryFn: t.live ? skipToken : ({ signal }) => t.search(mode, text, signal),
     enabled: !t.live && !!text && mode !== 'Refs' && t.head >= 0,
+    gcTime: 10_000,
+  })
+}
+
+export function commitSearchQuery(
+  t: LiveCheckout,
+  generation: string,
+  input: Pick<SearchQuery, 'mode' | 'scope' | 'query'>,
+) {
+  return infiniteQueryOptions({
+    queryKey: [...targetKey(t), 'search', generation, input],
+    initialPageParam: undefined as string | undefined,
+    queryFn: async ({ pageParam, signal }) => {
+      const page = await t.search({ ...input, generation, cursor: pageParam }, signal)
+      if (page.nextCursor && page.nextCursor === pageParam)
+        throw new Error('Repeated search cursor')
+      return page
+    },
+    getNextPageParam: (page) => page.nextCursor ?? undefined,
     gcTime: 10_000,
   })
 }

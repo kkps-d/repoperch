@@ -31,6 +31,7 @@ Subscribe to T/events with the same API header. The stream emits a `watch` frame
 | T/status | Optional If-None-Match | Status including counts and snapshot ID. Return 304 only for an unchanged authorized representation. |
 | T/changes | snapshot, side, optional filter and cursor | Page of Change records. Side is staged, unstaged or conflict. |
 | T/history | Optional cursor and limit | Page of GraphRow records. First response binds the roots and ref generation. |
+| T/search | History generation, mode, scope, query, optional cursor and limit | Matching commits with up to ten paths each, nextCursor, scanned and total. |
 | T/commits/{oid} | Reachable commit ID | CommitDetail with ordered parents, decorations and message |
 | T/commits/{oid}/changes | Optional one-based parent number and cursor | Page of Change records for this parent. Omit parent for a root. |
 | T/diff | comparisonId, optional context, whitespace and size | Diff with versioned endpoints. Context is 0–100 lines, whitespace is exact or ignore, size is normal or expanded. |
@@ -144,4 +145,12 @@ Return `{ error: { code, message, retryable, requestId } }`. Avoid leaking host 
 | 422 | OBJECT_UNAVAILABLE / UNSUPPORTED | Explain a missing local object, unsupported conversion or bare checkout limitation. |
 | 503 / 504 | HOST_OFFLINE / READ_TIMEOUT | Keep the last view visibly stale and offer Retry. |
 
-P1 adds paged target routes for refs, stashes, search, directory entries, path history and blame. Compare accepts two authorized revisions and an explicit endpoint or merge-base mode. Reuse Change and Diff for the result. Keep search input out of shared logs.
+## Commit search
+
+Require the search capability. Send the selected history generation, `mode=message|author|path|diff`, `scope=repository|branch` and a single-line literal query of 1–256 characters. Reject NUL. The page limit is 1–100. Reuse the same target, generation, criteria and limit with each opaque cursor. An expired or mismatched cursor requires a fresh search. Keep query text out of logs and browser navigation history.
+
+Scanned and total count commits examined and available in scope. An empty page can still have a next cursor. Only a null cursor establishes completion. Abort superseded requests through to the Git process and retain a visible retry path for failed scans. The incomplete flag means the batch skipped unavailable parent comparisons. Accumulate that warning across pages. Report the count as a lower bound until the last page. A native agent advertises support with `X-Forkette-Search: 1` at connection time. Older agents retain their other read capabilities.
+
+## Further reads
+
+P1 adds paged target routes for directory entries, path history and blame. Compare accepts two authorized revisions and an explicit endpoint or merge-base mode. Reuse Change and Diff for the result. Keep search input out of shared logs.

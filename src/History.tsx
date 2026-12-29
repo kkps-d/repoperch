@@ -8,6 +8,7 @@ import type { HistoryPage, LiveCheckout } from './data/model'
 import { commitQuery, historyHeadQuery, historyQuery, targetKey } from './data/queries'
 import { copy, useMenu } from './Menu'
 import { ReadState } from './ReadState'
+import { highlight, type SearchHighlights } from './Search'
 import { HistoryRefs, LiveInspector, type Props } from './Review'
 import type { Page } from './workspace'
 
@@ -61,6 +62,7 @@ export function History({
   target,
   position,
   manualRefresh,
+  search,
   height,
   maxHeight,
   resize,
@@ -70,6 +72,7 @@ export function History({
   target: LiveCheckout
   position: HistoryPosition
   manualRefresh: number
+  search?: SearchHighlights
   height: number
   maxHeight: number
   resize: (value: number) => void
@@ -253,6 +256,7 @@ export function History({
           }}
         >
           <HistoryGraph
+            search={search}
             rows={rows}
             first={first}
             head={head}
@@ -283,6 +287,7 @@ export function History({
           )}
           <LiveInspector
             {...props}
+            search={search}
             target={target}
             oid={oid}
             fallback={rows[selected]}
@@ -302,6 +307,7 @@ export function History({
 }
 
 function HistoryGraph({
+  search,
   rows,
   first,
   head,
@@ -316,6 +322,7 @@ function HistoryGraph({
   loading,
   hasNext,
 }: {
+  search?: SearchHighlights
   rows: GraphRow[]
   first: HistoryPage
   head?: string
@@ -472,35 +479,48 @@ function HistoryGraph({
         </div>
         {!rows.length && <p className="empty">No commits yet</p>}
         <div style={{ height: rows.length * rowHeight, paddingTop: start * rowHeight }}>
-          {rows.slice(start, end).map((row, index) => (
-            <div
-              key={row.oid}
-              id={'commit-' + row.oid}
-              role="option"
-              className="columns commit-row"
-              aria-selected={row.oid === oid}
-              aria-setsize={hasNext ? -1 : rows.length}
-              aria-posinset={start + index + 1}
-              title={row.subject + ' · ' + row.author + ' · ' + row.oid}
-              onClick={() => {
-                list.current?.focus()
-                choose(row.oid)
-              }}
-              onContextMenu={(event) => context(event, row)}
-            >
-              <Lanes row={row} head={row.oid === head} width={width} />
-              <div className="subject">
-                <HistoryRefs refs={row.refs} head={first.head} />
-                <span className="truncate">{row.subject}</span>
-                {row.edges.some((edge) => edge.boundary) && <span title="History boundary">↧</span>}
+          {rows.slice(start, end).map((row, index) => {
+            const match = search?.matches.has(row.oid)
+            const query = match ? search?.query : undefined
+            return (
+              <div
+                key={row.oid}
+                id={'commit-' + row.oid}
+                role="option"
+                className="columns commit-row"
+                data-search-match={match || undefined}
+                aria-selected={row.oid === oid}
+                aria-setsize={hasNext ? -1 : rows.length}
+                aria-posinset={start + index + 1}
+                title={row.subject + ' · ' + row.author + ' · ' + row.oid}
+                onClick={() => {
+                  list.current?.focus()
+                  choose(row.oid)
+                }}
+                onContextMenu={(event) => context(event, row)}
+              >
+                <Lanes row={row} head={row.oid === head} width={width} />
+                <div className="subject">
+                  <HistoryRefs refs={row.refs} head={first.head} />
+                  <span className="truncate">
+                    {highlight(row.subject, search?.mode === 'message' ? query : undefined)}
+                  </span>
+                  {row.edges.some((edge) => edge.boundary) && (
+                    <span title="History boundary">↧</span>
+                  )}
+                </div>
+                <span className="author truncate">
+                  {highlight(row.author, search?.mode === 'author' ? query : undefined)}
+                </span>
+                <code>
+                  {highlight(abbr(row.oid), search?.mode === 'message' ? query : undefined)}
+                </code>
+                <span className="date" title={row.authoredAt}>
+                  {row.authoredAt.slice(0, 16).replace('T', ' ')}
+                </span>
               </div>
-              <span className="author truncate">{row.author}</span>
-              <code>{abbr(row.oid)}</code>
-              <span className="date" title={row.authoredAt}>
-                {row.authoredAt.slice(0, 16).replace('T', ' ')}
-              </span>
-            </div>
-          ))}
+            )
+          })}
         </div>
         {loading && (
           <p className="empty" role="status">

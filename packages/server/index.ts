@@ -9,6 +9,7 @@ import {
   forgetInputSchema,
   inspectInputSchema,
   oidSchema,
+  searchQuerySchema,
   sideSchema,
   targetSchema,
   type Host,
@@ -302,6 +303,7 @@ export async function createGitService(options: Options & LocalOptions) {
         'changes',
         'diff',
         'history',
+        'search',
         'navigator',
         'events',
         'clones',
@@ -377,6 +379,19 @@ export async function createGitService(options: Options & LocalOptions) {
       history.page(repo, query, signal),
     )
     return envelope(data, repo.checkout.target, generation)
+  })
+  server.get(targetPath + '/search', async (request, reply) => {
+    const query = searchQuerySchema
+      .extend({ limit: integer(1, 100).default(50) })
+      .parse(request.query)
+    const repo = registeredRequest(request)
+    const data = await whileConnected(reply, async (signal) => {
+      await authorized(repo, signal)
+      const result = await history.search(repo, query, signal)
+      await authorized(repo, signal)
+      return result
+    })
+    return envelope(data, repo.checkout.target, query.generation)
   })
   server.get(targetPath + '/commits/:oid', async (request, reply) => {
     const { oid } = commitParams.parse(request.params)

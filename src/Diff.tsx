@@ -79,6 +79,7 @@ export function Diff(
   props: Pick<Props, 'split' | 'setSplit' | 'preview' | 'setPreview'> & {
     file: Change
     caption: string
+    inline?: boolean
   },
 ) {
   const [loaded, setLoaded] = useState(false)
@@ -100,6 +101,7 @@ type RemoteProps = Pick<Props, 'split' | 'setSplit' | 'preview' | 'setPreview' |
   snapshot: string
   refreshComparison?: () => void
   revision?: string
+  inline?: boolean
 }
 
 export function RemoteDiff({
@@ -134,35 +136,36 @@ export function RemoteDiff({
   const path = file.previousPath ? file.previousPath + ' → ' + file.displayPath : file.displayPath
   const modes =
     file.oldMode !== file.newMode && (file.oldMode ?? '—') + ' → ' + (file.newMode ?? '—')
-  const details = (
-    <div className="diff-info">
-      <span>{side}</span>
-      {result.isPlaceholderData && <span role="status">Updating…</span>}
-      {modes && <code>{modes}</code>}
-      {pairs.length > 1 && (
-        <NativeSelect
-          aria-label="Conflict comparison"
-          value={comparisonId}
-          onChange={(event) => {
-            const selected = pairs.find((item) => item.comparisonId === event.target.value)
-            if (selected) setPair(pairKey(selected))
-          }}
-        >
-          {pairs.map((item) => (
-            <option key={item.comparisonId} value={item.comparisonId}>
-              {item.left} → {item.right}
-            </option>
-          ))}
-        </NativeSelect>
-      )}
-      {data?.truncated && (
-        <>
-          <span>Diff truncated</span>
-          {!expanded && <Button onClick={() => setExpanded(true)}>Load Diff</Button>}
-        </>
-      )}
-    </div>
-  )
+  const details =
+    props.inline && !props.preview && data?.kind === 'text' && !modes && !data.truncated ? null : (
+      <div className="diff-info">
+        <span>{side}</span>
+        {result.isPlaceholderData && <span role="status">Updating…</span>}
+        {modes && <code>{modes}</code>}
+        {pairs.length > 1 && (
+          <NativeSelect
+            aria-label="Conflict comparison"
+            value={comparisonId}
+            onChange={(event) => {
+              const selected = pairs.find((item) => item.comparisonId === event.target.value)
+              if (selected) setPair(pairKey(selected))
+            }}
+          >
+            {pairs.map((item) => (
+              <option key={item.comparisonId} value={item.comparisonId}>
+                {item.left} → {item.right}
+              </option>
+            ))}
+          </NativeSelect>
+        )}
+        {data?.truncated && (
+          <>
+            <span>Diff truncated</span>
+            {!expanded && <Button onClick={() => setExpanded(true)}>Load Diff</Button>}
+          </>
+        )}
+      </div>
+    )
   const stale = result.error instanceof ApiError && result.error.code === 'SNAPSHOT_CHANGED'
   const expired =
     result.error instanceof ApiError &&
@@ -273,6 +276,7 @@ type RemotePatch = {
 function Patch({
   file,
   caption,
+  inline,
   split,
   setSplit,
   preview,
@@ -280,7 +284,11 @@ function Patch({
   remote,
   diffScroll,
   scrollKey,
-}: Parameters<typeof Diff>[0] & { remote?: RemotePatch; diffScroll?: Props['diffScroll']; scrollKey?: string }) {
+}: Parameters<typeof Diff>[0] & {
+  remote?: RemotePatch
+  diffScroll?: Props['diffScroll']
+  scrollKey?: string
+}) {
   const [wrap, setWrap] = useState<boolean>(),
     [whole, setWhole] = useState(false),
     [localIgnore, setLocalIgnore] = useState(false),
@@ -337,7 +345,7 @@ function Patch({
   }, [find])
   if (!patch) return <div className="empty">Diff exceeded the comparison limit.</div>
   const { left, right, rows, hunks, added, removed } = patch
-  const columns = wide && (preview ? previewSplit : split)
+  const columns = wide && (preview ? previewSplit : !inline && split)
   function jump(to: number) {
     const el = pane.current
     const target = el?.querySelector<HTMLElement>('[data-hunk="' + to + '"]')

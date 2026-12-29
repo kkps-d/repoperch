@@ -1,12 +1,16 @@
 # Forkette roadmap
 
-**Current milestone → 3A–3E and 3G implemented. 3F platform and LAN verification remains open.**
+**Current milestone → 4A commit search and inline diffs implemented. 3F platform and LAN verification remains open.**
 
 Forkette lets one person review work by coding agents across headless computers from a browser on their LAN. The first release is read-only. A typical review starts with an agent's checkout, follows edits as they arrive, then traces a changed line back through Git history.
 
 [Visual roadmap](roadmap.html) · [Run locally](README.md) · [Requirements](SPEC/README.md) · [Release checks](SPEC/acceptance.md)
 
 ## Where to resume
+
+**4A implemented.** The sidebar searches real Git history on standalone and search-capable LAN agents. Enter reveals the first match in the full graph. The Commit tab loads unified patches as they come into view, with a separate button for each path in Changes. The summary lists up to 100 paths. Changed-text searches compare merges to their first parent and use ASCII case folding.
+
+The production build, 62 Vitest tests and 37 Chrome tests passed. Coverage includes two local agents through the gateway, branch scope, shallow boundaries, deep results with UTC timestamps and changing merge parents. Verified the offline roadmap at desktop and mobile widths. Physical LAN checks remain in 3F. Start 4B by following a renamed file from Changes at a pinned commit, then link blame lines back to the graph. File history, blame, revision trees and arbitrary comparisons remain demo-only.
 
 | Phase | State | What works |
 | --- | --- | --- |
@@ -20,7 +24,7 @@ Forkette lets one person review work by coding agents across headless computers 
 
 **Standalone repository discovery.** Open → Browse folders uses the shared agent discovery code directly on this computer. Inspect, register and forget trusted checkouts and linked worktrees without restarting. The loopback server remembers registrations across launches. Git review remains read-only. The [shared picker](SPEC/ui/workspace.md#file-and-folder-picker) previews repository metadata and linked worktrees in standalone and LAN mode. File and folder selection are tested separately for future callers. The production build, 60 Vitest tests and 32 Chrome tests passed, including a real linked worktree, cross-tab removal and simulated host switching. Verified preview and cancellation on the restarted Windows loopback server. The tab strip plus menu lists recent checkouts and offers folder browsing. Closing the last tab returns to Repositories, which lists registered checkouts when no clones are linked. Docker was stopped, so the Compose checks below predate this change.
 
-Standalone mode serves trusted checkouts on loopback. Keep its unauthenticated ports private. History is capped at 250,000 reachable commits. Deep selections load details by OID while the graph pages toward the row. Search, file history, blame and revision trees remain demo-only under `?demo=1`. See [current limitations](README.md#boundaries).
+Standalone mode serves trusted checkouts on loopback. Keep its unauthenticated ports private. History is capped at 250,000 reachable commits. Deep selections load details by OID while the graph pages toward the row. File history, blame and revision trees remain demo-only under `?demo=1`. See [current limitations](README.md#boundaries).
 
 ## 2C · Real history and graph checklist
 
@@ -49,7 +53,7 @@ See [history traversal](SPEC/history.md), [read contracts](SPEC/read-api.md) and
 
 The packaged Windows x64 agent paired with a Docker gateway using the same computer’s LAN IP. Chrome displayed a real diff and refreshed after a fixture edit. The gateway and agent recovered both the writable fixture and Forkette checkout after separate restarts. The session survived and both indexes, HEAD files and refs stayed unchanged. Chrome used a temporary key pin after API certificate validation. No Windows trust changes, service installation or publication. Windows packaging still warns about an invalidated signature.
 
-**3G implemented.** [Compare clones](SPEC/clone-comparison.md) from the header, the sidebar or the Repositories tab. The production build, 56 Vitest tests and 27 Chrome tests passed, including mobile navigation and same-host branch mappings. The Windows agent package started with the existing signature warning. A two-agent Compose run verified suggested links, group persistence, divergent histories and opening a non-tip commit on its source host. Native Git supplies bounded graphs. The browser can report unknown relationships when an exclusive history exceeds 1,024 commits. No fetches or Git writes. Extended P1 reads remain demo-only.
+**3G implemented.** [Compare clones](SPEC/clone-comparison.md) from the header, the sidebar or the Repositories tab. The production build, 56 Vitest tests and 27 Chrome tests passed, including mobile navigation and same-host branch mappings. The Windows agent package started with the existing signature warning. A two-agent Compose run verified suggested links, group persistence, divergent histories and opening a non-tip commit on its source host. Native Git supplies bounded graphs. The browser can report unknown relationships when an exclusive history exceeds 1,024 commits. No fetches or Git writes.
 
 **Next check.** Verify inbound connectivity and browser CA trust from a second device, then use two physical machines with DNS disabled and a disposable, writable checkout. Verify the CA, sign in by IP, test agent restarts and reconnection, then run the remaining [release checks](SPEC/lan.md#3f--release-checks) including optional service installation, upgrades and performance.
 
@@ -62,7 +66,10 @@ The packaged Windows x64 agent paired with a Docker gateway using the same compu
 | 3E · Workspace | Header Hosts control, Quick Launch and cross-host tabs | One offline host leaves the other usable. Reconnect preserves selection. |
 | 3F · [P0 release checks](SPEC/acceptance.md#p0) | Standalone native agents, optional service installation, CI releases and performance | Test signed-in LAN access and P0 scenarios. Verify packages and upgrades on target platforms. |
 | 3G · [Compare clones](SPEC/clone-comparison.md) | Suggest associations from remotes, confirm groups and compare named branches | Distinguish equal, ahead, behind, diverged and insufficient history. Report working changes separately. |
-| 4 · [Extended reads](SPEC/history.md#reference-and-file-navigation) | P1 ref, stash and worktree browsing, search, comparisons, revision trees, file history and blame. | Each live capability passes its acceptance checks and is exposed only on supporting hosts. |
+| 4A · [Commit search](SPEC/ui/sidebar.md#searching) | Implemented | Search real history by message, ID, author, path or diff. Expand inline changes or jump directly to a file in Changes. |
+| 4B · File history and blame | Next feature | Follow a path across renames and trace a line to a pinned revision. |
+| 4C · Revision trees | Planned | Browse files at a selected commit. |
+| 4D · Arbitrary comparisons | Planned | Compare two commits or branches and swap endpoints. |
 | Later · P2 | Image comparisons, statistics and reflog browsing. | Prioritize independently based on actual review workflows. |
 
 **Writes are deferred.** Staging, committing, branch changes, remote operations and running project tools require a separate decision and an explicitly enabled write service. Keep the [interaction design](SPEC/future/interactions.md), [execution rules](SPEC/future/execution.md), [API](SPEC/future/service.md) and [acceptance tests](SPEC/future/acceptance.md) for that work.

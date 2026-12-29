@@ -6,6 +6,10 @@ The lower History pane has Commit, Changes and File Tree tabs plus an expand-to-
 
 ## Single revision
 
+In **Commit**, each changed path has a disclosure arrow, Git status and file type icon. Clicking the path or arrow toggles a unified diff immediately below it. Keep other expanded paths open. Expand All and Collapse All apply to the displayed list. Defer offscreen loads and keep binary, truncated and failed responses local to the affected file. Reset expansion on revision or comparison parent changes.
+
+Give each row a separate icon button named for its file that opens **Changes** with that exact path selected against the same parent. Activating the button must not also toggle the inline diff. Both actions must be keyboard accessible. The Commit summary lists up to 100 paths. When more exist, offer View all changes to reach the full list.
+
 | Tab | Contents | Interaction |
 | --- | --- | --- |
 | Commit | Author, committer if different, timestamps and offsets, refs, full ID, ordered parents, subject, body and paths | Copy ID, activate a parent, expand a file inline or expand all visible paths with bounded lazy loading |

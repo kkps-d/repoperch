@@ -113,6 +113,65 @@ async function openHistory(page: Page) {
   return graph
 }
 
+test('commit search submits on Enter and links results to the full graph and inspector', async ({
+  page,
+}) => {
+  const graph = await openHistory(page)
+  const queries: string[] = []
+  page.on('request', (req) => {
+    const url = new URL(req.url())
+    if (url.pathname.endsWith('/search')) queries.push(url.searchParams.get('query')!)
+  })
+  const tabs = page.getByRole('tablist', { name: 'Repository navigator' })
+  await tabs.getByRole('tab', { name: 'References' }).press('ArrowRight')
+  await expect(tabs.getByRole('tab', { name: 'Search Commits' })).toHaveAttribute('aria-selected', 'true')
+  const field = page.getByRole('textbox', { name: 'Search commits' })
+  await expect(field).toBeFocused()
+  await field.fill('rEVieW')
+  expect(queries).toEqual([])
+  await field.press('Enter')
+  const results = page.locator('.search-result')
+  await expect(results).toHaveCount(2)
+  await expect(results.first()).toHaveAttribute('aria-current', 'true')
+  await expect(graph.locator('mark')).toHaveCount(2)
+  await results.last().click()
+  await expect(graph.locator('[aria-selected=true]')).toContainText('Root for browser review')
+  await expect(page.locator('.commit-detail h2 mark')).toHaveText('review')
+  await expect(graph).toContainText('Topic change')
+  await page.getByRole('button', { name: 'Clear search' }).click()
+  await expect(results).toHaveCount(0)
+  await expect(graph.locator('mark')).toHaveCount(0)
+  await page.getByRole('button', { name: 'Search by' }).click()
+  await page.getByRole('menuitemradio', { name: 'Diff Content' }).click()
+  await field.fill('original content')
+  await field.press('Enter')
+  await expect(results).toHaveCount(1)
+  await expect(results).toContainText('base.txt')
+  await field.fill('absent in all changes')
+  await field.press('Enter')
+  await expect(page.locator('.commit-search')).toContainText('No matches')
+  await page.getByRole('button', { name: 'Recent Queries' }).click()
+  await page.getByRole('menuitem', { name: /rEVieW/ }).click()
+  await expect(results).toHaveCount(2)
+})
+
+test('search jumps beyond the first graph page', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Open', exact: true }).click()
+  await page.getByRole('option', { name: /Local \/ long-history/ }).click()
+  const graph = page.getByRole('listbox', { name: 'Commit history' })
+  await expect(graph).toContainText('Archive entry 125')
+  await page.keyboard.press('Control+f')
+  const input = page.getByRole('textbox', { name: 'Search commits' })
+  await expect(input).toBeFocused()
+  await input.fill('entry 9')
+  await input.press('Enter')
+  await expect(page.locator('.search-result')).toHaveCount(11)
+  await page.locator('.search-result').last().click()
+  await expect(graph.locator('[aria-selected=true]')).toContainText('Archive entry 9')
+  await expect(page.locator('.commit-detail h2')).toHaveText('Archive entry 9')
+})
+
 test('history compares a real merge to either parent and a root to the empty tree', async ({
   page,
 }) => {

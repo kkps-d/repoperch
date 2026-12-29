@@ -35,7 +35,8 @@ P1 adds these workflows.
 
 - Filter the navigator by local branch, remote, tag or worktree name. Selecting a ref reveals its tip. A separate filter scopes traversal to reachable history. A branch checked out elsewhere links to its registered checkout. Show stash entries by object ID and compare their saved tree with their base.
 - Select two commits to compare endpoint trees. Swap reverses paths, counts and diff direction. A separate branch review compares the merge base to the selected tip. Show all candidate bases if ambiguous and request a choice. Explain missing common history.
-- Search message, author, path or changed text within frozen roots. Return matching commits with relevant paths. Search results are a list, avoiding fabricated direct ancestry across omitted commits. Open a result in the full graph. Cancel obsolete queries when input changes.
+- Use [Search Commits](ui/sidebar.md#searching) against a frozen graph. Repository uses the traversal's roots. Current Branch follows every parent reachable from the checkout HEAD, including merged history. An unborn HEAD has no branch results. Preserve graph order and select by full object ID.
+- Match message subject or body, object ID prefix, author name or email, changed path (including a previous name) or added and deleted text. Use literal, case-insensitive matching with ASCII case folding for diff text. Context alone never qualifies. Return each commit once with matching paths where applicable. See the [search API](read-api.md#commit-search).
 - File Tree lists one directory at a time at a pinned revision. Preserve a selected path across revisions, showing absence explicitly. History follows a selected path, optionally tracing one file through detected renames. Blame identifies the source revision and original line for each requested line range.
 
 [Git history options](https://git-scm.com/docs/git-log) · [Revision traversal](https://git-scm.com/docs/git-rev-list)

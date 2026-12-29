@@ -1,0 +1,39 @@
+.commit-files .section-title {
+  min-height: 38px;
+  height: auto;
+  flex-wrap: wrap;
+  padding: 6px 0;
+}
+
+.commit-files-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  margin-left: auto;
+}
+
+.commit-file {
+  display: flex;
+  align-items: center;
+}
+
+.commit-file .file-row {
+  flex: 1;
+  height: 30px;
+  padding-left: 4px;
+  border-radius: var(--radius);
+}
+
+.commit-file .file-row[aria-expanded='true'] {
+  background: var(--accent);
+}
+
+.commit-inline-diff {
+  min-height: 240px;
+  margin: 4px 0 8px;
+}
+
+.commit-inline-diff .diff-head,
+.commit-inline-diff .diff-info:has(.added) {
+  display: none;
+}

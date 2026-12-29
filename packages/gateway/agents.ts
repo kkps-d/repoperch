@@ -63,12 +63,13 @@ function waitForReply(signal: AbortSignal, callback: (pending: Pending) => () =>
   })
 }
 
-function channel(socket: WebSocket, clones: boolean) {
+function channel(socket: WebSocket, clones: boolean, search: boolean) {
   const pending = new Map<string, Pending>()
   const subscriptions = new Map<string, Subscription>()
   return {
     socket,
     clones,
+    search,
     send(data: GatewayMessage | Result) {
       if (socket.readyState !== WebSocket.OPEN || socket.bufferedAmount > agentMessageLimit) {
         socket.terminate()
@@ -183,7 +184,11 @@ export function createAgentListener(store: Store, certificates: Certificates) {
     }
 
     websocket.handleUpgrade(request, socket, head, (ws) => {
-      const peer = channel(ws, request.headers['x-forkette-reads'] === 'clones')
+      const peer = channel(
+        ws,
+        request.headers['x-forkette-reads'] === 'clones',
+        request.headers['x-forkette-search'] === '1',
+      )
       let ready = false
       let renewing = false
       let alive = true
@@ -289,6 +294,9 @@ export function createAgentListener(store: Store, certificates: Certificates) {
     online(host: string) {
       return connections.get(host)?.socket.readyState === WebSocket.OPEN
     },
+    supportsSearch(host: string) {
+      return connections.get(host)?.search === true
+    },
     request<T extends keyof AgentInputs>(
       host: string,
       operation: T,
@@ -297,6 +305,17 @@ export function createAgentListener(store: Store, certificates: Certificates) {
       signal: AbortSignal,
     ) {
       const connection = agent(host)
+      if (
+        operation === 'read' &&
+        'resource' in input &&
+        input.resource === 'search' &&
+        !connection.search
+      )
+        throw new GatewayError(
+          422,
+          'UNSUPPORTED',
+          'Update the agent on this host to search history.',
+        )
       if (
         operation === 'read' &&
         'resource' in input &&

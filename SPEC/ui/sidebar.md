@@ -26,6 +26,10 @@ Keep branch selection distinct from the checked-out branch. Double-clicking a re
 
 ## Searching
 
-The tree filter matches names and paths case-insensitively and preserves matching ancestors. Clear restores prior expansion. The Search mode replaces the tree with criteria, retaining the top navigation and graph. Support message, author, path and changed text with current branch or all refs scope. Default to message. Enter submits, Escape dismisses suggestions before leaving search. Cancel stale requests.
+The tree filter matches names and paths case-insensitively and preserves matching ancestors. Clear restores prior expansion. Use an icon tab list for References (branch) and Search Commits (magnifier) below the top navigation. Give both tabs accessible names and support arrow navigation. Search Commits replaces the tree and focuses its own input. Keep the top navigation and full graph visible.
 
-Show search results with subject, abbreviated ID and matching paths if available. Selecting a result opens the commit inspector and reveals its position in full history. Keep results and scroll available on Back. Distinguish no matches, unsupported scope, missing objects and an incomplete timed-out search. See [history requirements](../history.md).
+In Fork for Windows, typing edits a draft. **Enter** submits and reveals the first result. The input's magnifier opens Recent Queries and Clear Recents. The trailing × clears the query. The menu below the field selects Commit Message (default), Author, Path or Diff Content, then Repository (default) or Current Branch. Escape dismisses an open menu first. Forkette also accepts an abbreviated or full commit ID in Commit Message.
+
+Show a count beside the menu and compact rows with author initial, truncated subject and date. Highlight matching text in amber and mark matching graph rows at the right edge. Selecting another result reveals that commit and its inspector without hiding the list or filtering out intervening commits. Load beyond the first page as needed. Show relevant paths when available.
+
+Cancel superseded reads. Ignore late responses after a query, checkout or history generation changes. Keep recent queries local to the workspace session. Distinguish an empty result from an unfinished scan, timeout, offline host or unsupported operation. See [history requirements](../history.md).

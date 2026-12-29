@@ -78,6 +78,30 @@ export const historyPageSchema = z.object({
   head: headSchema,
   upstream: upstreamSchema,
 })
+export const searchQuerySchema = z.strictObject({
+  generation: z.string().regex(/^[a-f0-9]{64}$/),
+  mode: z.enum(['message', 'author', 'path', 'diff']),
+  scope: z.enum(['repository', 'branch']),
+  query: z
+    .string()
+    .min(1)
+    .max(256)
+    .regex(/^[^\0\r\n]+$/),
+  cursor: z
+    .string()
+    .regex(/^[a-f0-9]{64}$/)
+    .optional(),
+  limit: z.int().min(1).max(100).optional(),
+})
+export const searchPageSchema = z.object({
+  items: z.array(commitSchema.extend({ paths: z.array(z.string()).max(10) })).max(100),
+  nextCursor: z.string().nullable(),
+  scanned: column,
+  total: column,
+  incomplete: z.boolean().optional(),
+})
+export type SearchQuery = z.infer<typeof searchQuerySchema>
+export type SearchPage = z.infer<typeof searchPageSchema>
 
 export type Commit = z.infer<typeof commitSchema>
 export type GraphRow = z.infer<typeof graphRowSchema>

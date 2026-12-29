@@ -7,6 +7,7 @@ import {
   historyPageSchema,
   navigatorSchema,
   pageSchema,
+  searchPageSchema,
   statusSchema,
   type Checkout,
   type Target,
@@ -154,6 +155,14 @@ export function checkout(item: Checkout): LiveCheckout {
       )
       if (!generation) throw new Error('Missing history generation')
       return { ...data, generation }
+    },
+    async search(input, signal) {
+      const { generation, query, mode, scope, cursor } = input
+      const params = new URLSearchParams({ generation, query, mode, scope })
+      if (cursor) params.set('cursor', cursor)
+      if (input.limit !== undefined) params.set('limit', String(input.limit))
+      return (await read(url + '/search?' + params, searchPageSchema, signal, target, generation))
+        .data
     },
     async commit(oid, generation, signal) {
       const query = new URLSearchParams({ generation })

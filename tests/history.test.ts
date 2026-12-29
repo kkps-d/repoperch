@@ -10,6 +10,7 @@ import {
   historyPageSchema,
   navigatorSchema,
   pageSchema,
+  searchPageSchema,
   type GraphRow,
 } from '@forkette/contracts'
 import { createServer } from '@forkette/server'
@@ -66,6 +67,67 @@ async function serve(...repositories: string[]) {
   return { base, bases, request, history, detail, changes, diff }
 }
 
+test(
+  'searches frozen graph roots with query-bound cursors and literal matches',
+  { timeout: 15000 },
+  async () => {
+    const repo = fixture()
+    const root = repo.commit('initial', { '-file [x].txt': 'line\n--all .* [x]\n' })
+    repo.git('branch', 'topic')
+    repo.git('mv', '--', '-file [x].txt', 'new.txt')
+    repo.git('commit', '-m', 'rename')
+    const rename = repo.git('rev-parse', 'HEAD')
+    const main = repo.commit('main', { 'new.txt': 'line\n' })
+    repo.git('checkout', 'topic')
+    const topic = repo.commit('topic', { 'topic.txt': 'topic\n' })
+    repo.git('checkout', 'main')
+    const api = await serve(repo.path)
+    const { generation, data } = await api.history()
+    const url = (query: string, options: Record<string, string> = {}) =>
+      api.base +
+      '/search?' +
+      new URLSearchParams({
+        generation: generation!,
+        mode: 'message',
+        scope: 'repository',
+        query,
+        ...options,
+      })
+    async function search(query: string, options?: Record<string, string>) {
+      const response = await api.request(url(query, options))
+      expect(response.statusCode, response.body).toBe(200)
+      return envelopeSchema(searchPageSchema).parse(response.json()).data
+    }
+    const first = await search('test@example', { mode: 'author', limit: '1' })
+    expect(first.items[0].oid).toBe(data.items[0].oid)
+    expect(first.nextCursor).toBeTruthy()
+    const next = { mode: 'author', limit: '1', cursor: first.nextCursor! }
+    expect((await api.request(url('Fixture', next))).statusCode).toBe(410)
+    expect((await api.request(url('test@example', { ...next, scope: 'branch' }))).statusCode).toBe(
+      410,
+    )
+    repo.commit('after', { 'after.txt': 'after' })
+    expect((await search('test@example', next)).items[0].oid).toBe(data.items[1].oid)
+    expect((await search('body for')).items.map((item) => item.oid)).toEqual(
+      data.items.filter((item) => item.oid !== rename).map((item) => item.oid),
+    )
+    expect((await search('topic', { scope: 'branch' })).items).toEqual([])
+    expect((await search('topic')).items[0].oid).toBe(topic)
+    expect((await search(root.slice(0, 8).toUpperCase())).items[0].oid).toBe(root)
+    expect((await search('[x]', { mode: 'path' })).items).toEqual([
+      expect.objectContaining({ oid: rename, paths: ['new.txt'] }),
+      expect.objectContaining({ oid: root, paths: ['-file [x].txt'] }),
+    ])
+    expect((await search('--ALL .* [x]', { mode: 'diff' })).items).toEqual([
+      expect.objectContaining({ oid: main, paths: ['new.txt'] }),
+      expect.objectContaining({ oid: root, paths: ['-file [x].txt'] }),
+    ])
+    expect((await search('.*', { mode: 'diff' })).items).toHaveLength(2)
+    expect((await api.request(url('x', { mode: '--all' }))).statusCode).toBe(400)
+    expect((await api.request(url('x', { generation: 'a'.repeat(64) }))).statusCode).toBe(410)
+  },
+)
+
 test('freezes ref labels and graph lanes across page sizes and a moving branch', { timeout: 15000 }, async () => {
   const repo = fixture()
   const root = repo.commit('root', { 'root.txt': 'root\n' }, '2025-01-01 20:00:00 +0530')
@@ -117,6 +179,21 @@ test('freezes ref labels and graph lanes across page sizes and a moving branch',
       expect.objectContaining({ from: 0, to: 1, parent: topic }),
     ]),
   )
+  const matches = await api.request(
+    api.base +
+      '/search?' +
+      new URLSearchParams({
+        generation: generation!,
+        mode: 'diff',
+        scope: 'branch',
+        query: 'topic',
+      }),
+  )
+  expect(
+    envelopeSchema(searchPageSchema)
+      .parse(matches.json())
+      .data.items.map((item) => item.oid),
+  ).toEqual([merge, topic])
   expect(full.data.items.find((row) => row.oid === root)?.refs).toEqual([
     'refs/tags/nested',
     'refs/tags/v1',
@@ -279,6 +356,22 @@ test('supports unborn, detached and shallow HEAD without pretending boundaries a
   expect(page.data.items).toMatchObject([
     { oid: tip, parents: [root], edges: [{ boundary: true, parent: root }] },
   ])
+  const search = await api.request(
+    api.base +
+      '/search?' +
+      new URLSearchParams({
+        generation: page.generation!,
+        mode: 'diff',
+        scope: 'repository',
+        query: 'tip',
+      }),
+  )
+  expect(envelopeSchema(searchPageSchema).parse(search.json()).data).toMatchObject({
+    items: [],
+    incomplete: true,
+    scanned: 1,
+    total: 1,
+  })
   expect((await api.request(api.base + '/commits/' + tip + '/changes')).statusCode).toBe(422)
   unlinkSync(join(repo.path, '.git', 'shallow'))
   expect((await api.history()).data.items).toMatchObject([

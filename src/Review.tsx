@@ -1,4 +1,5 @@
 import { Button } from '@/components/ui/button'
+import { highlight, type SearchHighlights } from './Search'
 import { Badge } from '@/components/ui/badge'
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs'
 import { NativeSelect } from '@/components/ui/native-select'
@@ -31,6 +32,7 @@ import { useState, useLayoutEffect, useRef, type Dispatch, type SetStateAction }
 import { Action, Divider, Filter, Icon } from './controls'
 import type { AnyCheckout, Change, Checkout, LiveCheckout } from './data/model'
 import { inspectorTabs, type Page } from './workspace'
+import './commit-files.css'
 
 export type Props = {
   state: Page
@@ -59,6 +61,7 @@ function FileRow({
   selected,
   choose,
   preview,
+  expanded,
 }: {
   mode?: ViewMode
   depth?: number
@@ -70,6 +73,7 @@ function FileRow({
   selected: boolean
   choose: () => void
   preview?: () => void
+  expanded?: boolean
 }) {
   const menu = useMenu()
   const inspect = useContext(InspectFile)
@@ -94,6 +98,7 @@ function FileRow({
       className={'file-row ' + (selected ? 'chosen' : '')}
       style={mode === 'Tree' ? { paddingLeft: 22 + depth * 14 } : undefined}
       aria-current={selected || undefined}
+      aria-expanded={expanded}
       onClick={choose}
       title={file.remote?.previousPath ? file.remote.previousPath + ' → ' + file.path : file.path}
       onKeyDown={(event) => {
@@ -105,6 +110,7 @@ function FileRow({
         }
       }}
     >
+      {expanded !== undefined && <Icon name={expanded ? 'down' : 'right'} />}
       {file.status && <Status status={file.status} />}
       <FileIcon path={file.path} />
       <span className="truncate">{mode === 'List' ? file.path : file.path.split('/').at(-1)}</span>
@@ -114,6 +120,116 @@ function FileRow({
     </button>
   )
 }
+// Expanding the list should only request patches near the visible part of the inspector.
+function InlineDiff({ children, preview }: { children: React.ReactNode; preview: boolean }) {
+  const container = useRef<HTMLDivElement>(null)
+  const [visible, setVisible] = useState(false)
+  useLayoutEffect(() => {
+    const observer = new IntersectionObserver(([entry]) => setVisible(entry.isIntersecting), {
+      root: container.current!.closest('.commit-detail'),
+      rootMargin: '240px 0px',
+    })
+    observer.observe(container.current!)
+    return () => observer.disconnect()
+  }, [])
+  return (
+    <div ref={container} className="commit-inline-diff">
+      {(visible || preview) && children}
+    </div>
+  )
+}
+
+function CommitFiles({
+  files,
+  comparison,
+  open,
+  reveal,
+  render,
+  ...props
+}: Pick<Props, 'target' | 'preview' | 'setPreview'> & {
+  files: Change[]
+  comparison?: React.ReactNode
+  open: (file: Change) => void
+  reveal?: (file: Change) => void
+  render: (file: Change, preview: boolean) => React.ReactNode
+}) {
+  const [expanded, setExpanded] = useState(new Set<string>())
+  const [active, setActive] = useState('')
+  const visible = files.slice(0, 100)
+  const id = (file: Change) => file.remote?.pathId ?? file.path
+  const all = visible.every((file) => expanded.has(id(file)))
+  function show(file: Change) {
+    setExpanded((current) => new Set(current).add(id(file)))
+    setActive(id(file))
+  }
+  return (
+    <div
+      className="commit-files"
+      onKeyDown={(event) => {
+        if (!props.preview || event.target instanceof HTMLInputElement) return
+        if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return
+        event.preventDefault()
+        const index = visible.findIndex((file) => id(file) === active)
+        const next = visible[index + (event.key === 'ArrowDown' ? 1 : -1)]
+        if (next) show(next)
+      }}
+    >
+      <div className="section-title">
+        <span>
+          {files.length} changed {files.length === 1 ? 'file' : 'files'}
+        </span>
+        {comparison}
+        {files.length > 0 && (
+          <div className="commit-files-actions">
+            {files.length > visible.length && (
+              <Button onClick={() => open(files[0])}>View all changes</Button>
+            )}
+            <Button onClick={() => setExpanded(new Set(visible.map(id)))} disabled={all}>
+              Expand All
+            </Button>
+            <Button onClick={() => setExpanded(new Set())} disabled={!expanded.size}>
+              Collapse All
+            </Button>
+          </div>
+        )}
+      </div>
+      {visible.map((file) => {
+        const isOpen = expanded.has(id(file))
+        const preview = props.preview && active === id(file)
+        return (
+          <div key={id(file)}>
+            <div className="commit-file">
+              <FileRow
+                root={props.target.path}
+                file={file}
+                selected={false}
+                expanded={isOpen}
+                reveal={reveal && (() => reveal(file))}
+                open={() => show(file)}
+                choose={() => {
+                  if (!isOpen) show(file)
+                  else {
+                    const next = new Set(expanded)
+                    next.delete(id(file))
+                    setExpanded(next)
+                  }
+                }}
+                preview={() => props.setPreview(true)}
+              />
+              <Action
+                icon="changes"
+                label={'Open ' + file.path + ' in Changes'}
+                click={() => open(file)}
+              />
+            </div>
+            {isOpen && <InlineDiff preview={preview}>{render(file, preview)}</InlineDiff>}
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+
 type FileEntry =
   { file: Change; depth: number } | { folder: string; depth: number; expanded: boolean }
 function WindowedRows({
@@ -595,6 +711,7 @@ function gitTime(time: string, offset: number) {
 }
 
 export function LiveInspector({
+  search,
   target,
   oid,
   fallback,
@@ -611,6 +728,7 @@ export function LiveInspector({
   target: LiveCheckout
   oid: string
   fallback?: ApiGraphRow
+  search?: SearchHighlights
   detail: UseQueryResult<CommitDetail>
   generation: string
   renewal: number
@@ -622,6 +740,8 @@ export function LiveInspector({
 }) {
   const { state, update } = props
   const commit = detail.data ?? fallback
+  const match = search?.matches.has(oid) ? search : undefined
+  const messageQuery = match?.mode === 'message' ? match.query : undefined
   const message = detail.data?.message.trimEnd()
   const body =
     message === commit?.subject
@@ -706,7 +826,7 @@ export function LiveInspector({
                 <div className="metadata live-metadata">
                   <span>Author</span>
                   <div>
-                    {commit.author} ·{' '}
+                    {highlight(commit.author, match?.mode === 'author' ? match.query : undefined)} ·{' '}
                     {detail.data
                       ? gitTime(detail.data.authoredAt, detail.data.authorOffsetMinutes)
                       : commit.authoredAt}
@@ -722,7 +842,7 @@ export function LiveInspector({
                   )}
                   <span>Commit</span>
                   <div className="live-commit-id">
-                    <code>{commit.oid}</code>
+                    <code>{highlight(commit.oid, messageQuery)}</code>
                     <Action icon="copy" label="Copy ID" click={() => copy(commit.oid)} />
                   </div>
                   <span>Parents</span>
@@ -756,31 +876,38 @@ export function LiveInspector({
                     </>
                   )}
                 </div>
-                <h2>{commit.subject}</h2>
+                <h2>{highlight(commit.subject, messageQuery)}</h2>
                 {detail.data ? (
-                  body && <p>{body}</p>
+                  body && <p>{highlight(body, messageQuery)}</p>
                 ) : (
                   <ReadState result={detail} label="commit message" retry={retry(detail.error)} />
                 )}
-                <div className="section-title">
-                  {paths.data ? files.length + ' changed files' : 'Changed files'}
-                  {comparison}
-                  {files.length > 0 && (
-                    <Button onClick={() => update({ tab: 'Changes' })}>View changes</Button>
-                  )}
-                </div>
+                <CommitFiles
+                  {...props}
+                  target={target}
+                  key={oid + ':' + parent}
+                  files={files}
+                  comparison={comparison}
+                  open={(file) => update({ historyPath: file.remote?.pathId, tab: 'Changes' })}
+                  render={(file, preview) =>
+                    file.remote && (
+                      <RemoteDiff
+                        {...props}
+                        inline
+                        preview={preview}
+                        target={target}
+                        file={file.remote}
+                        side={basis}
+                        revision={oid}
+                        snapshot={generation}
+                        refreshComparison={restart}
+                      />
+                    )
+                  }
+                />
                 {(!paths.data || paths.isError) && (
                   <ReadState result={paths} label="changed files" retry={retry(paths.error)} />
                 )}
-                {files.slice(0, 100).map((file) => (
-                  <FileRow
-                    key={file.remote?.pathId ?? file.path}
-                    root={target.path}
-                    file={file}
-                    selected={false}
-                    choose={() => update({ historyPath: file.remote?.pathId, tab: 'Changes' })}
-                  />
-                ))}
               </div>
             ) : (
               <>
@@ -838,8 +965,6 @@ export function Inspector(
   },
 ) {
   const { state, update, target, select } = props
-  const [all, setAll] = useState(false)
-  const [inline, setInline] = useState('')
   const pair = state.selected.length === 2
   const [to, from] = state.selected
   const commit = useMemo(() => target.revision(to), [target, to])
@@ -919,18 +1044,7 @@ export function Inspector(
             ) : !result.data ? (
               <ReadState result={result} label="commit files" />
             ) : state.tab === 'Commit' ? (
-              <div
-                className="commit-detail scroll"
-                onKeyDown={(event) => {
-                  if (!props.preview || event.target instanceof HTMLInputElement) return
-                  if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return
-                  event.preventDefault()
-                  const index = list.findIndex((file) => file.path === inline)
-                  const next = list[index + (event.key === 'ArrowDown' ? 1 : -1)]
-                  if (next && index + (event.key === 'ArrowDown' ? 1 : -1) < 100)
-                    setInline(next.path)
-                }}
-              >
+              <div className="commit-detail scroll">
                 <div className="metadata">
                   <span>Author</span>
                   <strong>{commit.author}</strong>
@@ -968,41 +1082,22 @@ export function Inspector(
                 </div>
                 <h2>{commit.subject}</h2>
                 {commit.body && <p>{commit.body}</p>}
-                <div className="section-title">
-                  {list.length} changed files
-                  {list.length > 100 ? (
-                    <Button onClick={() => update({ tab: 'Changes' })}>View all changes</Button>
-                  ) : (
-                    <Button onClick={() => setAll(!all)}>
-                      {all ? 'Collapse all' : 'Expand all'}
-                    </Button>
-                  )}
-                </div>
-                {list.slice(0, 100).map((file) => (
-                  <div key={file.path}>
-                    <FileRow
-                      open={() => setInline(file.path)}
-                      root={target.path}
-                      reveal={() => update({ tab: 'File Tree', path: file.path })}
+                <CommitFiles
+                  {...props}
+                  key={commit.id + ':' + state.parent}
+                  files={list}
+                  open={(file) => update({ tab: 'Changes', path: file.path })}
+                  reveal={(file) => update({ tab: 'File Tree', path: file.path })}
+                  render={(file, preview) => (
+                    <Diff
+                      {...props}
+                      inline
+                      preview={preview}
                       file={file}
-                      selected={inline === file.path}
-                      choose={() => setInline(inline === file.path ? '' : file.path)}
-                      preview={() => props.setPreview(true)}
+                      caption="Parent → Commit"
                     />
-                    {((all && list.length <= 100) || inline === file.path) && (
-                      <Diff
-                        {...props}
-                        setPreview={(value) => {
-                          setInline(file.path)
-                          props.setPreview(value)
-                        }}
-                        preview={props.preview && inline === file.path}
-                        file={file}
-                        caption="Parent → Commit"
-                      />
-                    )}
-                  </div>
-                ))}
+                  )}
+                />
               </div>
             ) : (
               <>

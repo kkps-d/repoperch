@@ -76,6 +76,7 @@ export const readResourceSchema = z.enum([
   'status',
   'changes',
   'history',
+  'search',
   'commit',
   'commitChanges',
   'diff',

@@ -26,6 +26,9 @@ Use disposable, writable fixtures. Run the agent under the account that owns the
 
 ## P1 and P2
 
+- In real history, open Search Commits, type a mixed-case message and verify no search before Enter. Check first-result selection, highlighting, navigation beyond the first page, clearing and recovery after no matches. Check author, hash, path and changed-line matches. A commit reachable only from a different branch must disappear under Current Branch.
+- Expand a changed file on Commit and verify the diff against the selected parent. Switch merge parents, then use the file icon action to open that path on Changes. Also check a non-first file, independent expansion and Collapse All.
+
 Verify that selecting a ref never switches branches, a stash preview never applies it, and reversing a comparison exchanges both endpoints. Follow a renamed file, inspect blame at a pinned revision and cancel a long changed-text search. For P2 exercise local image comparisons, statistics ranges and reflog entries with expired objects.
 
 See [future acceptance scenarios](future/acceptance.md) for the original 24 end-to-end checks.

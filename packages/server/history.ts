@@ -9,6 +9,8 @@ import {
   type Commit,
   type CommitDetail,
   type GraphRow,
+  type SearchPage,
+  type SearchQuery,
   type Status,
 } from '@forkette/contracts'
 import {
@@ -185,6 +187,7 @@ type Traversal = RefState & {
   target: string
   updated: number
   order: string[]
+  branchOrder?: string[]
   orderBytes: number
   positions: Map<string, number>
   cursors: Map<string, Cursor>
@@ -198,17 +201,25 @@ function iso(value: string) {
 }
 
 function offset(value: string) {
+  // Git can spell UTC as Z in strict ISO author and committer timestamps.
+  if (value.endsWith('Z')) return 0
   const match = value.match(/([+-])(\d\d):(\d\d)$/)
   if (!match) throw unavailable()
   return (match[1] === '-' ? -1 : 1) * (Number(match[2]) * 60 + Number(match[3]))
 }
 
 const format = '%H%x00%an%x00%aI%x00%s'
+const metadataSuffix = {
+  summary: '',
+  detail: '%x00%cn%x00%cI%x00%B',
+  message: '%x00%B',
+  author: '%x00%ae',
+}
 async function metadata(
   git: Git,
   repo: Repository,
   oids: string[],
-  full: boolean,
+  fields: keyof typeof metadataSuffix,
   signal: AbortSignal,
 ) {
   return (
@@ -225,7 +236,7 @@ async function metadata(
         '--no-use-mailmap',
         '--no-patch',
         '--encoding=UTF-8',
-        '--format=format:' + format + (full ? '%x00%cn%x00%cI%x00%B' : ''),
+        '--format=format:' + format + metadataSuffix[fields],
         '--',
       ],
       8 * MiB,
@@ -335,11 +346,126 @@ function graphRow(
 
 type CursorQuery = { limit: number; cursor?: string; stash?: string }
 
+function branchOrder(traversal: Traversal) {
+  if (traversal.branchOrder) return traversal.branchOrder
+  if (traversal.head.kind === 'unborn') return []
+  // Topological order visits every child before its parents, including merge parents.
+  const pending = new Set([traversal.head.oid])
+  const order: string[] = []
+  for (const row of traversal.order) {
+    const [oid, ...parents] = row.split(' ')
+    if (!pending.delete(oid)) continue
+    order.push(row)
+    for (const parent of parents) pending.add(parent)
+  }
+  traversal.branchOrder = order
+  return order
+}
+
+function pathLabel(raw: Buffer) {
+  return isUtf8(raw)
+    ? display(raw.toString())
+    : Array.from(raw, (byte) => '\\x' + byte.toString(16).padStart(2, '0')).join('')
+}
+
+function* rawChanges(output: Buffer, width: number, singleOid?: string) {
+  let start = 0
+  function read() {
+    const end = output.indexOf(0, start)
+    if (end < 0 || end === start) throw unavailable()
+    const entry = output.subarray(start, end)
+    start = end + 1
+    return entry
+  }
+  let oid = singleOid
+  while (start < output.length) {
+    const record = read().toString()
+    if (!singleOid && oidSchema.safeParse(record).success) {
+      oid = record
+      continue
+    }
+    const header = record.match(/^:(\d{6}) (\d{6}) ([a-f0-9]+) ([a-f0-9]+) ([ACDMRT])\d*$/)
+    if (!oid || !header || header[3].length !== width || header[4].length !== width)
+      throw unavailable()
+    const [, oldMode, newMode, oldId, newId, kind] = header
+    const first = read()
+    const renamed = kind === 'R' || kind === 'C'
+    const path = renamed ? read() : first
+    yield {
+      oid,
+      oldMode,
+      newMode,
+      oldId,
+      newId,
+      kind,
+      path,
+      previous: renamed ? first : undefined,
+    }
+  }
+}
+
+// Git's -G matches added and removed lines. Quote every ERE operator and
+// expand ASCII letters explicitly because the Git runner uses the C locale.
+function literalPattern(query: string) {
+  return query.replace(/[a-zA-Z]|[.*+?^${}()|[\]\\]/g, (char) =>
+    /[a-zA-Z]/.test(char) ? '[' + char.toLowerCase() + char.toUpperCase() + ']' : '\\' + char,
+  )
+}
+
+async function matchingPaths(
+  git: Git,
+  repo: Repository,
+  oids: string[],
+  query: SearchQuery,
+  signal: AbortSignal,
+) {
+  const width = repo.checkout.objectFormat === 'sha1' ? 40 : 64
+  const output = await git(
+    repo.root,
+    [
+      'diff-tree',
+      '--stdin',
+      '--root',
+      '-r',
+      '-m',
+      '--first-parent',
+      '--raw',
+      '-z',
+      '--no-ext-diff',
+      '--no-textconv',
+      '--ignore-submodules=none',
+      '--find-renames',
+      '-l1000',
+      '--abbrev=' + width,
+      ...(query.mode === 'diff' ? ['-G' + literalPattern(query.query)] : []),
+      '--',
+    ],
+    8 * MiB,
+    signal,
+    { input: oids.join('\n') + '\n' },
+  )
+  const matches = new Map<string, string[]>()
+  const needle = query.query.toLowerCase()
+  for (const { oid, path, previous } of rawChanges(output, width)) {
+    if (
+      query.mode === 'path' &&
+      !path.toString().toLowerCase().includes(needle) &&
+      !previous?.toString().toLowerCase().includes(needle)
+    )
+      continue
+    const paths = matches.get(oid) ?? []
+    if (paths.length < 10) paths.push(pathLabel(path))
+    matches.set(oid, paths)
+  }
+  return matches
+}
+
 export function historyReader(git: Git) {
   const traversals = new Map<string, Traversal>()
   let storedRows = 0
   let storedBytes = 0
   const cursors = new Map<string, Traversal>()
+  const searchCursors = new Map<string, { key: string; offset: number }>()
   const comparisons = new Map<string, { traversal: Traversal; pair: Pair }>()
   const changeLists = new Map<
     string,
@@ -459,7 +585,7 @@ export function historyReader(git: Git) {
       .map((row) => row.slice(0, width))
     const items: GraphRow[] = []
     if (oids.length) {
-      const fields = await metadata(git, repo, oids, false, signal)
+      const fields = await metadata(git, repo, oids, 'summary', signal)
       if (fields.length !== oids.length * 4) throw unavailable()
       for (const [index, oid] of oids.entries()) {
         const parents = await commitParents(git, repo, traversal, oid, signal)
@@ -494,6 +620,90 @@ export function historyReader(git: Git) {
     }
   }
 
+  async function search(
+    repo: Repository,
+    query: SearchQuery & { limit: number },
+    signal: AbortSignal,
+  ): Promise<SearchPage> {
+    const traversal = await current(repo, signal, query.generation)
+    const { mode, scope, limit, cursor } = query
+    const key = hash(traversal.nonce, mode, scope, query.query, String(limit))
+    const prior = cursor && searchCursors.get(cursor)
+    if (cursor && (!prior || prior.key !== key)) throw cursorExpired()
+    const order = scope === 'branch' ? branchOrder(traversal) : traversal.order
+    const width = repo.checkout.objectFormat === 'sha1' ? 40 : 64
+    const needle = query.query.toLowerCase()
+    const items: SearchPage['items'] = []
+    const start = prior ? prior.offset : 0
+    // Bound the work even for a rare match. A page can advance without a hit.
+    const batchSize = mode === 'diff' ? 64 : mode === 'path' ? 256 : 1024
+    const rows = order.slice(start, start + batchSize)
+    const oids = rows.map((row) => row.slice(0, width))
+    const byPath = mode === 'path' || mode === 'diff'
+    // Git treats a shallow boundary as a root. A diff there would falsely
+    // report every file as newly added. Also skip unavailable first parents.
+    const readable = byPath
+      ? oids.filter((oid, index) => {
+          const parent = rows[index].slice(width + 1, width * 2 + 1)
+          return !traversal.shallow.has(oid) && (!parent || traversal.positions.has(parent))
+        })
+      : oids
+    const matches =
+      byPath && readable.length
+        ? await matchingPaths(git, repo, readable, query, signal)
+        : undefined
+    const candidates = matches ? readable.filter((oid) => matches.has(oid)) : readable
+    const fields = candidates.length
+      ? await metadata(git, repo, candidates, byPath ? 'summary' : mode, signal)
+      : []
+    const stride = byPath ? 4 : 5
+    if (fields.length !== candidates.length * stride) throw unavailable()
+    let bytes = 0
+    let scanned = start + oids.length
+    for (const [index, oid] of candidates.entries()) {
+      signal.throwIfAborted()
+      const values = fields.slice(index * stride, (index + 1) * stride)
+      if (values[0] !== oid) throw unavailable()
+      if (
+        mode === 'message' &&
+        !oid.startsWith(needle) &&
+        !values[4].toLowerCase().includes(needle)
+      )
+        continue
+      if (
+        mode === 'author' &&
+        !values[1].toLowerCase().includes(needle) &&
+        !values[4].toLowerCase().includes(needle)
+      )
+        continue
+      const parents = await commitParents(git, repo, traversal, oid, signal)
+      const item = {
+        ...commit(traversal, values, oid, parents),
+        paths: matches?.get(oid) ?? [],
+      }
+      bytes += Buffer.byteLength(JSON.stringify(item))
+      if (bytes > 8 * MiB) throw unsupported()
+      items.push(item)
+      if (items.length === limit || bytes >= MiB) {
+        scanned = start + oids.indexOf(oid) + 1
+        break
+      }
+    }
+    if (traversals.get(traversal.generation) !== traversal) throw cursorExpired()
+    const nextCursor = scanned < order.length ? hash(key, String(scanned)) : null
+    if (nextCursor) {
+      if (searchCursors.size >= 1024) searchCursors.delete(searchCursors.keys().next().value!)
+      searchCursors.set(nextCursor, { key, offset: scanned })
+    }
+    return {
+      items,
+      nextCursor,
+      scanned,
+      total: order.length,
+      incomplete: readable.length < oids.length,
+    }
+  }
+
   async function detail(
     repo: Repository,
     oid: string,
@@ -502,7 +712,7 @@ export function historyReader(git: Git) {
   ) {
     const traversal = await current(repo, signal, generation)
     const parents = await commitParents(git, repo, traversal, oid, signal)
-    const fields = await metadata(git, repo, [oid], true, signal)
+    const fields = await metadata(git, repo, [oid], 'detail', signal)
     if (fields.length !== 7) throw unavailable()
     const node = commit(traversal, fields, oid, parents)
     const data: CommitDetail = {
@@ -559,40 +769,24 @@ export function historyReader(git: Git) {
       8 * MiB,
       signal,
     )
-    const entries = []
-    let start = 0
-    while (start < output.length) {
-      const end = output.indexOf(0, start)
-      if (end < 0) throw unavailable()
-      entries.push(output.subarray(start, end))
-      start = end + 1
-    }
     const items: Change[] = []
     const pairs = new Map<string, Pair>()
-    for (let index = 0; index < entries.length;) {
-      const header = entries[index++]
-        .toString()
-        .match(/^:(\d{6}) (\d{6}) ([a-f0-9]+) ([a-f0-9]+) ([ACDMRT])\d*$/)
-      if (!header || header[3].length !== width || header[4].length !== width) throw unavailable()
-      const [, oldMode, newMode, oldId, newId, kind] = header
-      const first = entries[index++]
-      const renamed = kind === 'R' || kind === 'C'
-      const path = renamed ? entries[index++] : first
-      if (!path?.length || !first?.length || items.length >= 50000) throw unsupported()
+    for (const { oldMode, newMode, oldId, newId, kind, path, previous } of rawChanges(
+      output,
+      width,
+      oid,
+    )) {
+      if (items.length >= 50000) throw unsupported()
       const pathId = hash(traversal.target, path)
       const comparisonId = hash(traversal.nonce, 'commit comparison', oid, parentKey, pathId)
       const pair = {
         left: blob('Parent ' + (parent ?? 1), oldMode, oldId),
         right: blob('Commit', newMode, newId),
       }
-      const pathLabel = (raw: Buffer) =>
-        isUtf8(raw)
-          ? display(raw.toString())
-          : Array.from(raw, (byte) => '\\x' + byte.toString(16).padStart(2, '0')).join('')
       items.push({
         pathId,
         displayPath: pathLabel(path),
-        previousPath: renamed ? pathLabel(first) : undefined,
+        previousPath: previous ? pathLabel(previous) : undefined,
         kind: kinds[kind],
         oldMode: pair.left?.mode ?? null,
         newMode: pair.right?.mode ?? null,
@@ -635,6 +829,7 @@ export function historyReader(git: Git) {
 
   return {
     page,
+    search,
     detail,
     changes,
     issue,
