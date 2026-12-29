@@ -24,7 +24,7 @@ For a built UI served by Fastify, run `pnpm build`, then `pnpm start` with the s
 ### Open a repository on this computer
 
 1. Click **Open** or press **Ctrl K**, then choose **Browse folders**. From an empty workspace, choose **Browse folders** directly.
-2. Pick a drive or folder shortcut. Open folders to navigate, or choose **Inspect** beside a Git candidate. **Inspect this folder** checks the current directory.
+2. Pick a drive or folder shortcut. In list view, double-click a folder to enter it or click a repository once to preview it. **Inspect this folder** checks the current directory. Search filters the entries loaded so far.
 3. Check the path, choose a linked worktree if needed, then select **Add and open**. Forkette remembers the checkout on this computer.
 4. Use **Local repositories** to reopen a checkout or **Forget** it. Closing a tab leaves the registration in place. Forgetting a checkout removes it from Forkette without changing the working files, Git data or other worktrees.
 

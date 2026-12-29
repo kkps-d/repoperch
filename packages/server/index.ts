@@ -1,7 +1,6 @@
 import Fastify, { type FastifyReply, type FastifyRequest } from 'fastify'
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { randomUUID } from 'node:crypto'
-import { homedir } from 'node:os'
 import { dirname, resolve } from 'node:path'
 import { z } from 'zod'
 import {
@@ -32,7 +31,7 @@ import {
 } from './git.ts'
 import { scan, type Snapshot } from './status.ts'
 import { preview } from './diff.ts'
-import { historyReader } from './history.ts'
+import { historyReader, symbolicHead } from './history.ts'
 import { observeClone } from './clones.ts'
 import { createRepositoryEvents } from './events.ts'
 
@@ -473,8 +472,21 @@ export async function createGitService(options: Options & LocalOptions) {
   return {
     server,
     inspect,
-    worktrees(repo: Repository, signal?: AbortSignal) {
-      return git(repo.root, ['worktree', 'list', '--porcelain', '-z'], 1024 * 1024, signal)
+    async worktrees(repo: Repository, signal?: AbortSignal) {
+      const [output, head, names] = await Promise.all([
+        git(repo.root, ['worktree', 'list', '--porcelain', '-z'], 1024 * 1024, signal),
+        symbolicHead(git, repo, signal),
+        git(repo.root, ['remote'], 64 * 1024, signal),
+      ])
+      const remotes = names
+        .toString()
+        .split('\n')
+        .filter((name) => name && !/[\p{Cc}]/u.test(name))
+      return {
+        output,
+        branch: head.startsWith('refs/heads/') ? head.slice('refs/heads/'.length) : undefined,
+        remote: remotes.includes('origin') ? 'origin' : remotes[0],
+      }
     },
     registerCheckout(repo: Repository) {
       const key = repo.checkout.target.worktree
@@ -551,10 +563,7 @@ export async function createServer(options: Options & LocalOptions) {
     const { server } = service
     server.get(localHostPath + '/locations', async (request) => {
       empty.parse(request.query)
-      const paths = discovery.inventory().map((checkout) => dirname(checkout.displayPath))
-      return envelope(
-        await discovery.locations(hostId, [homedir(), ...paths, ...seeds.map(dirname)]),
-      )
+      return envelope(await discovery.locations(hostId, seeds.map(dirname)))
     })
     server.post(localHostPath + '/browse', async (request, reply) => {
       empty.parse(request.query)

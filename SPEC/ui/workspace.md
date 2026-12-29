@@ -11,6 +11,17 @@ The screen labels **Local Changes** and **All Commits** map to the Review and Hi
 - Click activates. Middle-click or Close removes only the workspace tab. Select the most recently active surviving tab, otherwise show Repositories, including after a reload. When no clones are linked, list registered checkouts there for direct opening. Drag to reorder with Move left/right alternatives. A close action never deletes a checkout. Keep recently closed targets available until sign-out.
 - A dirty indicator opens Local Changes. An ordinary activation restores the last view. Deep links override stored view state. A new dirty or unborn target opens Local Changes. A new clean or bare target opens All Commits. A detached revision shows its abbreviated ID and the word Detached.
 
+## File and folder picker
+
+Use the same [picker](../../src/picker/FilePicker.tsx) for file, folder and repository selection. The caller supplies a host-specific source, a confirmation callback and the dialog title. Only repository mode calls Git. File and folder mode are component capabilities for future callers. Production opens the picker in repository mode.
+
+- Open from **+ → Browse folders**, Quick Launch, the empty workspace or a machine’s management screen. Prefer the active online host and a registered checkout’s parent. A change of host clears selection, preview and navigation history. Never reuse a handle across hosts.
+- List favorites and drives separately. Offer recent directories from this session. Navigate with Back, Forward, Parent, the path bar and folders. Keep the host and path accessible on narrow screens.
+- In list view, click to select and double-click to enter a folder. Column view retains browsed ancestors. Sort by name, date modified or kind. Filter the loaded entries of the current folder. Offer another page when available, including when there are no matches. Hidden items start off.
+- Use arrow keys to move through entries, Enter to open a selection, and Ctrl/Cmd+F to focus folder search. Cancel leaves the inventory untouched. Preserve the ability to navigate away from inaccessible or expired directories.
+- Show selection metadata in the preview. Inspect Git candidates on selection and allow inspection of the current folder. Show the resolved repository, branch, remote name and linked worktrees when available. Enable **Add and open** only for a successfully inspected selection. Registration must still revalidate the handle. Ignore responses for stale selections.
+- File mode returns a regular file selection and folder mode returns a directory selection. Displaying a file’s metadata does not read its contents. Links and unsupported entries cannot be confirmed.
+
 ## Quick Launch
 
 Focus the search field. With an empty query show Recent repositories and Commands. Rank exact name, name prefix, then fuzzy matches across host and path. Show matching segments and a stable secondary sort by recent use. Separate group headings from selectable results. Up and Down skip headings. Enter activates a result, Escape restores focus. Opening an already active tuple focuses its tab. Unavailable results display their reason and allow retry.

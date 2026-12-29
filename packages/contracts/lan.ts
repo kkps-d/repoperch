@@ -44,6 +44,8 @@ export const directoryEntrySchema = z.object({
   kind: z.enum(['directory', 'file', 'link', 'other']),
   handle: handle.nullable(),
   candidate: z.boolean(),
+  modifiedAt: z.iso.datetime().optional(),
+  size: z.int().nonnegative().optional(),
 })
 export const locationsSchema = z.object({ items: z.array(directoryLocationSchema).max(256) })
 export const directorySchema = z.object({
@@ -56,6 +58,8 @@ export const directorySchema = z.object({
 export const inspectionSchema = z.object({
   checkout: z.lazy(() => checkoutSchema),
   linked: z.array(directoryLocationSchema),
+  branch: z.string().min(1).optional(),
+  remote: z.string().min(1).optional(),
 })
 export const browseInputSchema = z.strictObject({
   handle,

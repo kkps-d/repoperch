@@ -1,0 +1,69 @@
+.repository-picker {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  z-index: 51;
+  display: flex;
+  flex-direction: column;
+  width: min(1056px, 95vw);
+  height: min(616px, 94dvh);
+  overflow: hidden;
+  border: 1px solid var(--input);
+  border-radius: 16px;
+  background: var(--popover);
+  box-shadow: 0 16px 48px #0007;
+}
+.repository-picker-heading {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 12px;
+  height: 58px;
+  padding: 0 16px 0 20px;
+  border-bottom: 1px solid var(--border);
+}
+.repository-picker-heading h2 {
+  font-size: 17px;
+  font-weight: 600;
+  margin-right: auto;
+}
+.repository-picker-host {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  max-width: 50%;
+  flex-shrink: 1;
+}
+.repository-picker-heading svg {
+  color: inherit;
+}
+.repository-picker-branch svg {
+  display: inline;
+  color: inherit;
+  vertical-align: middle;
+  margin-right: 2px;
+}
+.repository-picker-offline {
+  margin: auto;
+  padding: 20px;
+  color: var(--muted-foreground);
+}
+@media (max-width: 640px) {
+  .repository-picker {
+    height: 94dvh;
+  }
+}
+@media (max-width: 500px) {
+  .repository-picker-heading {
+    gap: 6px;
+    padding: 0 8px 0 12px;
+  }
+  .repository-picker-heading h2 {
+    font-size: 15px;
+  }
+  .repository-picker-host {
+    font-size: 13px;
+    gap: 4px;
+  }
+}

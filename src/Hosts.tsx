@@ -1,16 +1,9 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { z } from 'zod'
 import {
-  checkoutSchema,
-  directorySchema,
-  inspectionSchema,
-  locationsSchema,
   pairingSchema,
   type Checkout,
-  type Directory,
-  type DirectoryLocation,
   type Host,
-  type Inspection,
   type Pairing,
   type Target,
 } from '@forkette/contracts'
@@ -23,10 +16,11 @@ import { Icon } from './controls'
 import { ApiError, request } from './data/api'
 import { identity, type AnyCheckout } from './data/model'
 import { ReadState } from './ReadState'
+import { RepositoryPicker } from './picker/RepositoryPicker'
+import { hostPath } from './picker/source'
 import type { Account } from './Session'
 
-const hostPath = (host: string) => '/hosts/' + encodeURIComponent(host)
-type Section = 'hosts' | 'host' | 'browse' | 'pair'
+type Section = 'hosts' | 'host' | 'pair'
 
 function useTask() {
   const pending = useRef<AbortController>(undefined)
@@ -77,10 +71,27 @@ function launchControl() {
 }
 
 type DialogProps =
-  HostsProps | (RepositoryActions & { account?: undefined; start: 'manage' | 'browse' })
+  | (HostsProps & { start?: 'manage' | 'browse'; preferredHost?: string })
+  | (RepositoryActions & { account?: undefined; start: 'manage' | 'browse' })
 
 export function HostsDialog(props: DialogProps) {
   const opener = useRef(document.activeElement)
+  const hosts = props.account ? props.hosts.data : undefined
+  const direct = props.start === 'browse'
+  const [selected, setSelected] = useState(() => {
+    if (!direct || !props.account) return
+    const online = hosts?.filter((item) => item.online)
+    return (online?.find((item) => item.id === props.preferredHost) ?? online?.[0])?.id
+  })
+  const [picking, setPicking] = useState(direct && (!props.account || !!selected))
+  const host = hosts?.find((item) => item.id === selected)
+  const browsing = picking && (!props.account || !!host)
+
+  function cancel() {
+    if (direct) props.close()
+    else setPicking(false)
+  }
+
   return (
     <Dialog
       open
@@ -89,7 +100,7 @@ export function HostsDialog(props: DialogProps) {
       }}
     >
       <DialogContent
-        className="popup lan-popup"
+        className={browsing ? 'repository-picker' : 'popup lan-popup'}
         aria-describedby={undefined}
         onCloseAutoFocus={(event) => {
           event.preventDefault()
@@ -100,33 +111,43 @@ export function HostsDialog(props: DialogProps) {
           control?.focus()
         }}
       >
-        {props.account ? <HostsPanel {...props} /> : <LocalPanel {...props} />}
+        {browsing ? (
+          <RepositoryPicker
+            host={host}
+            hosts={hosts}
+            selectHost={setSelected}
+            csrf={props.account?.csrfToken}
+            checkouts={props.checkouts}
+            add={props.add}
+            cancel={cancel}
+          />
+        ) : props.account ? (
+          <HostsPanel
+            {...props}
+            initialHost={host?.id}
+            browse={(id) => {
+              setSelected(id)
+              setPicking(true)
+            }}
+          />
+        ) : (
+          <LocalPanel {...props} browse={() => setPicking(true)} />
+        )}
       </DialogContent>
     </Dialog>
   )
 }
 
 function LocalPanel({
-  start,
-  close,
-  add,
+  browse,
   remove,
   open,
   checkouts,
-}: RepositoryActions & {
-  start: 'manage' | 'browse'
-}) {
-  const [browsing, setBrowsing] = useState(start === 'browse')
+}: RepositoryActions & { browse: () => void }) {
   const [forget, setForget] = useState<AnyCheckout>()
   const { busy, error, run } = useTask()
   const heading = useRef<HTMLHeadingElement>(null)
   const local = checkouts.filter((item) => item.host === 'local')
-
-  function changePage(next: boolean) {
-    setForget(undefined)
-    setBrowsing(next)
-    heading.current?.focus()
-  }
 
   function forgetCheckout(item: AnyCheckout) {
     void run(async (signal) => {
@@ -145,17 +166,8 @@ function LocalPanel({
   return (
     <>
       <div className="lan-heading">
-        {browsing && (
-          <Button
-            variant="outline"
-            aria-label="Back to local repositories"
-            onClick={() => changePage(false)}
-          >
-            <Icon name="left" />
-          </Button>
-        )}
         <DialogTitle className="lan-title" ref={heading} tabIndex={-1}>
-          {browsing ? 'Browse folders' : 'Local repositories'}
+          Local repositories
         </DialogTitle>
         <DialogClose asChild>
           <Button aria-label="Close" size="icon">
@@ -164,44 +176,40 @@ function LocalPanel({
         </DialogClose>
       </div>
       <div className="lan-panel">
-        {browsing ? (
-          <FolderBrowser
-            hostId="local"
-            add={async (item) => {
-              await add(item)
-              close()
-            }}
+        <Button variant="default" onClick={browse} disabled={busy}>
+          <Icon name="folder" /> Browse folders
+        </Button>
+        {target && (
+          <RemovalConfirmation
+            busy={busy}
+            text={forgetWarning(target)}
+            action="Forget checkout"
+            confirm={() => forgetCheckout(target)}
+            cancel={() => setForget(undefined)}
           />
-        ) : (
-          <>
-            <Button variant="default" onClick={() => changePage(true)} disabled={busy}>
-              <Icon name="folder" /> Browse folders
-            </Button>
-            {target && (
-              <RemovalConfirmation
-                busy={busy}
-                text={forgetWarning(target)}
-                action="Forget checkout"
-                confirm={() => forgetCheckout(target)}
-                cancel={() => setForget(undefined)}
-              />
-            )}
-            {error && (
-              <p className="lan-error" role="alert">
-                {error}
-              </p>
-            )}
-            <CheckoutRows registered={local} busy={busy} open={open} onForget={setForget} />
-          </>
         )}
+        {error && (
+          <p className="lan-error" role="alert">
+            {error}
+          </p>
+        )}
+        <CheckoutRows registered={local} busy={busy} open={open} onForget={setForget} />
       </div>
     </>
   )
 }
 
-function HostsPanel({ account, hosts, checkouts, close, add, remove, open }: HostsProps) {
-  const [section, setSection] = useState<Section>('hosts')
-  const [selected, setSelected] = useState('')
+function HostsPanel({
+  account,
+  hosts,
+  checkouts,
+  remove,
+  open,
+  initialHost,
+  browse,
+}: HostsProps & { initialHost?: string; browse: (id: string) => void }) {
+  const [section, setSection] = useState<Section>(initialHost ? 'host' : 'hosts')
+  const [selected, setSelected] = useState(initialHost ?? '')
   const { busy, error, run } = useTask()
   const [pairing, setPairing] = useState<Pairing>()
   const [expiry, setExpiry] = useState(false)
@@ -236,22 +244,12 @@ function HostsPanel({ account, hosts, checkouts, close, add, remove, open }: Hos
     <>
       <div className="lan-heading">
         {page !== 'hosts' && (
-          <Button
-            variant="outline"
-            aria-label={page === 'browse' ? 'Back to ' + host?.name : 'Back to Hosts'}
-            onClick={() => setSection(page === 'browse' ? 'host' : 'hosts')}
-          >
+          <Button variant="outline" aria-label="Back to Hosts" onClick={() => setSection('hosts')}>
             <Icon name="left" />
           </Button>
         )}
         <DialogTitle className="lan-title">
-          {page === 'pair'
-            ? 'Add host'
-            : page === 'browse'
-              ? 'Browse folders'
-              : page === 'host'
-                ? host?.name
-                : 'Hosts'}
+          {page === 'pair' ? 'Add host' : page === 'host' ? host?.name : 'Hosts'}
         </DialogTitle>
         <DialogClose asChild>
           <Button aria-label="Close" size="icon">
@@ -380,19 +378,7 @@ function HostsPanel({ account, hosts, checkouts, close, add, remove, open }: Hos
             key={host.id}
             {...{ account, host, registered, remove, open }}
             refresh={() => void hosts.refetch()}
-            browse={() => setSection('browse')}
-          />
-        )}
-        {page === 'browse' && host && (
-          <FolderBrowser
-            key={host.id}
-            hostId={host.id}
-            host={host}
-            csrf={account.csrfToken}
-            add={async (item) => {
-              await add(item)
-              close()
-            }}
+            browse={() => browse(host.id)}
           />
         )}
       </div>
@@ -633,250 +619,6 @@ function HostDetail({
           setRename(false)
         }}
       />
-    </>
-  )
-}
-
-function FolderBrowser({
-  hostId,
-  host,
-  csrf,
-  add,
-}: {
-  hostId: string
-  host?: Host
-  csrf?: string
-  add: HostsProps['add']
-}) {
-  const { busy, error, run } = useTask()
-  const [roots, setRoots] = useState<DirectoryLocation[]>()
-  const [dir, setDir] = useState<Directory>()
-  const [hidden, setHidden] = useState(false)
-  const [inspected, setInspected] = useState<{
-    item: Inspection
-    handle: string
-  }>()
-  const inspection = useRef<HTMLDivElement>(null)
-  const path = hostPath(hostId)
-  useEffect(() => {
-    if (inspected) inspection.current?.focus()
-  }, [inspected])
-
-  function loadLocations() {
-    setDir(undefined)
-    setInspected(undefined)
-    void run(async (signal) => {
-      const { data } = await request(path + '/locations', locationsSchema, {
-        signal,
-      })
-      if (!signal.aborted) setRoots(data.items)
-    })
-  }
-
-  useEffect(loadLocations, [path])
-
-  function browse(handle: string, showHidden = hidden, cursor?: string) {
-    setInspected(undefined)
-    setHidden(showHidden)
-    void run(async (signal) => {
-      try {
-        const { data } = await request(path + '/browse', directorySchema, {
-          method: 'POST',
-          csrf,
-          body: JSON.stringify({ handle, hidden: showHidden, cursor }),
-          signal,
-        })
-        if (!signal.aborted)
-          setDir(cursor && dir ? { ...data, items: [...dir.items, ...data.items] } : data)
-      } catch (issue) {
-        if (!signal.aborted) setHidden(hidden)
-        throw issue
-      }
-    })
-  }
-
-  function inspect(handle: string) {
-    setInspected(undefined)
-    void run(async (signal) => {
-      const { data } = await request(path + '/inspect', inspectionSchema, {
-        method: 'POST',
-        csrf,
-        body: JSON.stringify({ handle }),
-        signal,
-      })
-      if (!signal.aborted) setInspected({ item: data, handle })
-    })
-  }
-
-  function register() {
-    if (!inspected) return
-    void run(async (signal) => {
-      const { data } = await request(path + '/register', checkoutSchema, {
-        method: 'POST',
-        csrf,
-        body: JSON.stringify({ handle: inspected.handle }),
-        signal,
-      })
-      if (data.target.host !== hostId) throw new Error('Unexpected host')
-      if (!signal.aborted) await add(data)
-    })
-  }
-
-  const listingDisabled = busy || host?.online === false
-  return (
-    <>
-      <div className="lan-actions">
-        {host && (
-          <>
-            <span>{host.name}</span>
-            <HostStatus host={host} />
-          </>
-        )}
-        <Button variant="outline" onClick={loadLocations} disabled={listingDisabled}>
-          Locations
-        </Button>
-      </div>
-      {host?.online === false && (
-        <p role="status">This host is offline. Reconnect to browse its folders.</p>
-      )}
-      {error && (
-        <p className="lan-error" role="alert">
-          {error}
-        </p>
-      )}
-      {busy && <p role="status">{host ? 'Reading ' + host.name + '…' : 'Reading folders…'}</p>}
-      {dir ? (
-        <>
-          <nav className="lan-actions" aria-label="Folder path">
-            {dir.breadcrumbs.map((location, index) =>
-              index === dir.breadcrumbs.length - 1 ? (
-                <strong key={location.displayPath} aria-current="location">
-                  {location.name}
-                </strong>
-              ) : (
-                <Button
-                  key={location.displayPath}
-                  onClick={() => browse(location.handle)}
-                  disabled={listingDisabled}
-                >
-                  {location.name} <Icon name="right" />
-                </Button>
-              ),
-            )}
-          </nav>
-          <div className="lan-actions">
-            <Button
-              variant="outline"
-              onClick={() => dir.parent && browse(dir.parent.handle)}
-              disabled={listingDisabled || !dir.parent}
-            >
-              <Icon name="up" /> Parent folder
-            </Button>
-            <Button
-              variant="outline"
-              onClick={() => inspect(dir.location.handle)}
-              disabled={listingDisabled}
-            >
-              Inspect this folder
-            </Button>
-            <label className="lan-checkbox">
-              <input
-                type="checkbox"
-                checked={hidden}
-                onChange={(event) => browse(dir.location.handle, event.target.checked)}
-                disabled={listingDisabled}
-              />{' '}
-              Show hidden entries
-            </label>
-          </div>
-          {inspected && (
-            <div className="lan-confirm" ref={inspection} tabIndex={-1}>
-              <strong>{inspected.item.checkout.name}</strong>
-              <p>{inspected.item.checkout.displayPath}</p>
-              <p>{inspected.item.checkout.bare ? 'Bare repository' : 'Working checkout'}</p>
-              <Button variant="default" disabled={listingDisabled} onClick={register}>
-                Add and open
-              </Button>
-              {inspected.item.linked.length > 0 && <h3>Linked worktrees</h3>}
-              <Rows>
-                {inspected.item.linked.map((location) => (
-                  <li key={location.displayPath}>
-                    <Button
-                      variant="outline"
-                      title={location.displayPath}
-                      onClick={() => inspect(location.handle)}
-                      disabled={listingDisabled}
-                    >
-                      Inspect {location.displayPath}
-                    </Button>
-                  </li>
-                ))}
-              </Rows>
-            </div>
-          )}
-          {dir.items.length === 0 && <p>This folder is empty.</p>}
-          <Rows>
-            {dir.items.map((item) => (
-              <li key={item.name} className="lan-row-actions">
-                {item.handle ? (
-                  <button
-                    className="lan-list-button"
-                    disabled={listingDisabled}
-                    onClick={() => browse(item.handle!)}
-                  >
-                    <Icon name="folder" /> <span>{item.name}</span>
-                  </button>
-                ) : (
-                  <div className="lan-list-button">
-                    <Icon name="file" /> {item.name}
-                    <small>{item.kind}</small>
-                  </div>
-                )}
-                {item.handle && item.candidate && (
-                  <Button
-                    variant="outline"
-                    disabled={listingDisabled}
-                    onClick={() => inspect(item.handle!)}
-                    aria-label={'Inspect ' + item.name}
-                  >
-                    Inspect
-                  </Button>
-                )}
-              </li>
-            ))}
-          </Rows>
-          {dir.nextCursor && (
-            <Button
-              variant="outline"
-              disabled={listingDisabled}
-              onClick={() => browse(dir.location.handle, hidden, dir.nextCursor!)}
-            >
-              More entries
-            </Button>
-          )}
-        </>
-      ) : roots?.length === 0 ? (
-        <p>No folder locations available.</p>
-      ) : (
-        <Rows>
-          {roots?.map((location) => (
-            <li key={location.displayPath}>
-              <button
-                className="lan-list-button"
-                onClick={() => browse(location.handle)}
-                disabled={listingDisabled}
-              >
-                <Icon name="folder" />
-                <div>
-                  <strong>{location.name}</strong>
-                  <small>{location.displayPath}</small>
-                </div>
-                <Icon name="right" />
-              </button>
-            </li>
-          ))}
-        </Rows>
-      )}
     </>
   )
 }

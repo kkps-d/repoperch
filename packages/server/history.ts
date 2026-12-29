@@ -44,19 +44,23 @@ async function shallowFile(repo: Repository) {
   return readFile(path)
 }
 
-export async function readRefs(
-  git: Git,
-  repo: Repository,
-  signal?: AbortSignal,
-  branchesOnly = false,
-) {
-  const symbolic = (
+export async function symbolicHead(git: Git, repo: Repository, signal?: AbortSignal) {
+  return (
     await git(repo.root, ['symbolic-ref', '-q', 'HEAD'], 4096, signal, {
       allowedExitCodes: [1],
     })
   )
     .toString()
     .trimEnd()
+}
+
+export async function readRefs(
+  git: Git,
+  repo: Repository,
+  signal?: AbortSignal,
+  branchesOnly = false,
+) {
+  const symbolic = await symbolicHead(git, repo, signal)
   const headOid = (
     await git(
       repo.root,

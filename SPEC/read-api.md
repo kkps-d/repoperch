@@ -6,6 +6,8 @@ All endpoints use authenticated GET requests under `/api/v1`. Authorize before r
 
 ## Implemented local subset
 
+Directory entries can include UTC `modifiedAt` and regular files can include `size` in bytes. A file's opaque selection ID is only a client-side selection key. It grants no access to file contents and cannot be used in place of a directory handle. Repository inspection can include `branch` and `remote` (a configured name, never a URL). Older hosts may omit this metadata.
+
 The standalone service supports folder discovery, dynamic registration, inventory, status, changes, history, clone comparisons, commit details, parent comparisons, diffs and events on IPv4 loopback. Use the same origin and send the X-Forkette header with value 1. The service checks the Host and Origin headers. These checks do not authenticate a user. Keep the service private until the deployment requirements in [Git reads](git-reads.md) and [workspace](workspace.md) are met.
 
 The standalone host is `local`. Under `/api/v1/hosts/local`, use `GET /locations` and the same typed `POST /browse`, `POST /inspect`, `POST /register` and `POST /forget` contracts as the [gateway](lan.md#3d--runtime-discovery-and-routing). Perform discovery with opaque, expiring folder handles. The server rechecks the directory identity and volume before trusting a selection. Registration and forgetting update Forkette state only. No endpoint accepts Git commands or writes to the checkout.

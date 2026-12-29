@@ -225,7 +225,7 @@ export function App({
     setManager(page)
   }
   const openHosts = canManage ? () => showManager('manage') : undefined
-  const browseFolders = canManage ? () => showManager(standalone ? 'browse' : 'manage') : undefined
+  const browseFolders = canManage ? () => showManager('browse') : undefined
   const empty = result.data?.length === 0
   useEffect(() => {
     if (!empty || !canManage) return
@@ -323,7 +323,9 @@ export function App({
       )}
       {manager && canManage && (
         <HostsDialog
-          {...(account ? { account, hosts } : { start: manager })}
+          {...(account
+            ? { account, hosts, start: manager, preferredHost: navigation.route?.host }
+            : { start: manager })}
           {...{ add, remove }}
           checkouts={result.data ?? []}
           close={() => setManager(undefined)}
@@ -1645,7 +1647,7 @@ function Workspace({
               </Button>
             </DialogClose>
           </div>
-          {panel === 'Open' && standalone && browseFolders && (
+          {panel === 'Open' && browseFolders && (
             <BrowseFoldersAction
               browse={() => {
                 setPanel('')
@@ -1678,19 +1680,6 @@ function Workspace({
                         <span>{item.path}</span>
                       </CommandItem>
                     ))}
-                  </CommandGroup>
-                )}
-                {account && openHosts && (
-                  <CommandGroup heading="Hosts">
-                    <CommandItem
-                      value="browse-folders"
-                      onSelect={() => {
-                        setPanel('')
-                        openHosts()
-                      }}
-                    >
-                      <Icon name="folder" /> Browse folders
-                    </CommandItem>
                   </CommandGroup>
                 )}
                 {matchingCommands.length > 0 && (
