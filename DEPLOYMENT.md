@@ -39,7 +39,7 @@ Enter the fingerprint and single-use code when prompted. Pair once per machine. 
 
 ## 3. Review a checkout
 
-Open **Hosts**, select a connected machine, choose **Browse folders**, inspect a checkout and choose **Add and open**. Register linked worktrees separately. Quick Launch finds registered checkouts across machines. Check the machine name and path when names coincide. **Forget** removes a registration without deleting files. **Revoke host** disconnects that agent and invalidates its access. Git writes, fetching and cross-clone comparisons are outside this release.
+Open **Hosts**, select a connected machine, choose **Browse folders**, inspect a checkout and choose **Add and open**. Register linked worktrees separately. Quick Launch finds registered checkouts across machines. Check the machine name and path when names coincide. **Forget** removes a registration without deleting files. **Revoke host** disconnects that agent and invalidates its access. To compare machines, use [Repositories → Link clones](README.md#compare-clones). Upgrade the gateway and both agents for this feature. Earlier agents can continue serving their original reads. Gateway startup migrates the SQLite schema from version 1 to 2. Back up the data volume before upgrading. Git writes and fetching remain deferred.
 
 ## 4. Optional service trial
 

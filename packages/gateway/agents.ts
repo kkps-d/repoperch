@@ -12,7 +12,15 @@ import {
   type GatewayMessage,
   type Target,
 } from '@forkette/contracts'
-import { agentError, busy, missing, offline, sameTarget, timeout } from './problems.ts'
+import {
+  GatewayError,
+  agentError,
+  busy,
+  missing,
+  offline,
+  sameTarget,
+  timeout,
+} from './problems.ts'
 import type { Certificates } from './certificates.ts'
 import type { Store } from './store.ts'
 
@@ -55,11 +63,12 @@ function waitForReply(signal: AbortSignal, callback: (pending: Pending) => () =>
   })
 }
 
-function channel(socket: WebSocket) {
+function channel(socket: WebSocket, clones: boolean) {
   const pending = new Map<string, Pending>()
   const subscriptions = new Map<string, Subscription>()
   return {
     socket,
+    clones,
     send(data: GatewayMessage | Result) {
       if (socket.readyState !== WebSocket.OPEN || socket.bufferedAmount > agentMessageLimit) {
         socket.terminate()
@@ -174,7 +183,7 @@ export function createAgentListener(store: Store, certificates: Certificates) {
     }
 
     websocket.handleUpgrade(request, socket, head, (ws) => {
-      const peer = channel(ws)
+      const peer = channel(ws, request.headers['x-forkette-reads'] === 'clones')
       let ready = false
       let renewing = false
       let alive = true
@@ -287,7 +296,19 @@ export function createAgentListener(store: Store, certificates: Certificates) {
       scope: string,
       signal: AbortSignal,
     ) {
-      return agent(host).request(operation, input, scope, signal)
+      const connection = agent(host)
+      if (
+        operation === 'read' &&
+        'resource' in input &&
+        input.resource === 'clones' &&
+        !connection.clones
+      )
+        throw new GatewayError(
+          422,
+          'UNSUPPORTED',
+          'Update the agent on this host to compare clones.',
+        )
+      return connection.request(operation, input, scope, signal)
     },
     subscribe(subscription: Subscription, lastEventId?: string) {
       return agent(subscription.target.host).subscribe(subscription, lastEventId)

@@ -214,7 +214,10 @@ export function revision(target: number, index: number): Revision {
       tree: { 'archive.txt': 'Archive entry ' + (100000 - index) },
     }
   const commit = history[index]
-  return target === 1 ? { ...commit, id: oid(index + 100) } : commit
+  // Studio has its own local tip, with the same older history as forge.
+  return target === 1 && index === 1
+    ? { ...commit, id: oid(index + 100), subject: 'Configure timeout defaults on studio' }
+    : commit
 }
 export function refs(target: number): Ref[] {
   if (target === 4) return []

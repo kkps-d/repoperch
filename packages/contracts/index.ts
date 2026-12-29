@@ -2,6 +2,8 @@ import { z } from 'zod'
 import { headSchema, upstreamSchema } from './history.ts'
 
 export * from './history.ts'
+export * from './groups.ts'
+export * from './clones.ts'
 
 const id = z.string().min(1)
 export const targetSchema = z.object({ host: id, repo: id, worktree: id })

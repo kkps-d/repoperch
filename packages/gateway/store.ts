@@ -2,7 +2,15 @@ import { createHash, randomUUID } from 'node:crypto'
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
-import { checkoutSchema, type Checkout, type Target } from '@forkette/contracts'
+import {
+  checkoutSchema,
+  cloneGroupsSchema,
+  type Checkout,
+  type CloneGroups,
+  type CloneMember,
+  type Target,
+} from '@forkette/contracts'
+import { GatewayError, missing } from './problems.ts'
 
 export const idleMs = 30 * 60 * 1000
 export const sessionMs = 12 * 60 * 60 * 1000
@@ -42,9 +50,10 @@ export function openStore(directory: string) {
   }
   transaction(() => {
     const version = Number(db.prepare('PRAGMA user_version').get()?.user_version)
-    if (version === 1) return
-    if (version !== 0) throw new Error('Unsupported gateway database version.')
-    db.exec(`
+    if (version === 2) return
+    if (version !== 0 && version !== 1) throw new Error('Unsupported gateway database version.')
+    if (version === 0)
+      db.exec(`
       CREATE TABLE owner (
         single INTEGER PRIMARY KEY CHECK (single = 1),
         id TEXT NOT NULL UNIQUE,
@@ -80,7 +89,13 @@ export function openStore(directory: string) {
         checkout TEXT NOT NULL,
         PRIMARY KEY (host, repo, worktree)
       ) STRICT;
-      PRAGMA user_version = 1;
+    `)
+    db.exec(`
+      CREATE TABLE clone_groups (
+        owner_id TEXT PRIMARY KEY REFERENCES owner(id),
+        state TEXT NOT NULL
+      ) STRICT;
+      PRAGMA user_version = 2;
     `)
   })
   const owner = () =>
@@ -103,10 +118,61 @@ export function openStore(directory: string) {
     ON CONFLICT (host, repo, worktree) DO UPDATE SET checkout = excluded.checkout
   `)
   const livePairing = db.prepare('SELECT 1 FROM pairings WHERE code = ? AND expires > ?')
+  const hasRepo = db.prepare('SELECT 1 FROM registrations WHERE host = ? AND repo = ? LIMIT 1')
+  const registeredRepo = ({ host, repo }: CloneMember) => !!hasRepo.get(host, repo)
+  const readGroups = db.prepare('SELECT state FROM clone_groups WHERE owner_id = ?')
+  const writeGroups = db.prepare(`
+    INSERT INTO clone_groups (owner_id, state) VALUES (?, ?)
+    ON CONFLICT (owner_id) DO UPDATE SET state = excluded.state
+  `)
+  function cloneGroups(userId: string): CloneGroups {
+    const row = readGroups.get(userId)
+    return row
+      ? cloneGroupsSchema.parse(JSON.parse(String(row.state)))
+      : { revision: 0, groups: [], dismissed: [] }
+  }
+
+  function pruneGroups() {
+    const userId = owner()?.id
+    if (!userId) return
+    const state = cloneGroups(userId)
+    const groups = state.groups
+      .map(({ id, members }) => ({ id, members: members.filter(registeredRepo) }))
+      .filter(({ members }) => members.length >= 2)
+    const dismissed = state.dismissed.filter((pair) => pair.every(registeredRepo))
+    if (
+      groups.every((group, index) => group.members.length === state.groups[index].members.length) &&
+      groups.length === state.groups.length &&
+      dismissed.length === state.dismissed.length
+    )
+      return
+    writeGroups.run(userId, JSON.stringify({ revision: state.revision + 1, groups, dismissed }))
+  }
+
   return {
     close: () => db.close(),
     startup: transaction,
     owner,
+    cloneGroups,
+    saveCloneGroups(userId: string, input: unknown) {
+      const state = cloneGroupsSchema.parse(input)
+      return transaction(() => {
+        if (cloneGroups(userId).revision !== state.revision)
+          throw new GatewayError(
+            409,
+            'GROUPS_CHANGED',
+            'Clone groups changed. Reload and try again.',
+          )
+        if (
+          !state.groups.every(({ members }) => members.every(registeredRepo)) ||
+          !state.dismissed.every((pair) => pair.every(registeredRepo))
+        )
+          throw missing()
+        const next = { ...state, revision: state.revision + 1 }
+        writeGroups.run(userId, JSON.stringify(next))
+        return next
+      })
+    },
     createOwner(username: string, password: string) {
       return !!db
         .prepare('INSERT OR IGNORE INTO owner VALUES (1, ?, ?, ?)')
@@ -194,6 +260,7 @@ export function openStore(directory: string) {
       transaction(() => {
         db.prepare('UPDATE devices SET revoked = ? WHERE id = ?').run(Date.now(), id)
         db.prepare('DELETE FROM registrations WHERE host = ?').run(id)
+        pruneGroups()
       })
     },
     registered({ host, repo, worktree }: Target) {
@@ -210,11 +277,14 @@ export function openStore(directory: string) {
       writeRegistration.run(host, repo, worktree, JSON.stringify(checkout))
     },
     forget({ host, repo, worktree }: Target) {
-      db.prepare('DELETE FROM registrations WHERE host = ? AND repo = ? AND worktree = ?').run(
-        host,
-        repo,
-        worktree,
-      )
+      transaction(() => {
+        db.prepare('DELETE FROM registrations WHERE host = ? AND repo = ? AND worktree = ?').run(
+          host,
+          repo,
+          worktree,
+        )
+        if (!hasRepo.get(host, repo)) pruneGroups()
+      })
     },
   }
 }

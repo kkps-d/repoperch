@@ -67,6 +67,7 @@ export const forgetInputSchema = z.strictObject({ target: z.lazy(() => targetSch
 const idFields = { id }
 const requestFields = { ...idFields, type: z.literal('request'), scope: z.string().min(1).max(128) }
 export const readResourceSchema = z.enum([
+  'clones',
   'status',
   'changes',
   'history',

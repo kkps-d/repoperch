@@ -25,6 +25,7 @@ import {
 import { scan, type Snapshot } from './status.ts'
 import { preview } from './diff.ts'
 import { historyReader } from './history.ts'
+import { observeClone } from './clones.ts'
 import { createRepositoryEvents } from './events.ts'
 
 type Options = {
@@ -258,7 +259,7 @@ export async function createGitService(options: Options) {
       name: 'Local',
       online: true,
       lastContact: new Date().toISOString(),
-      capabilities: ['status', 'changes', 'diff', 'history', 'events'],
+      capabilities: ['status', 'changes', 'diff', 'history', 'events', 'clones'],
     }
     return envelope([host])
   })
@@ -272,6 +273,19 @@ export async function createGitService(options: Options) {
         hostId,
       ),
     )
+  })
+  server.get(targetPath + '/clones', async (request, reply) => {
+    const { branch } = z
+      .strictObject({ branch: z.string().max(4096).optional() })
+      .parse(request.query)
+    const repo = registeredRequest(request)
+    const { data, generation } = await whileConnected(reply, async (signal) => {
+      await authorized(repo, signal)
+      const result = await observeClone(git, repo, branch, signal)
+      await authorized(repo, signal)
+      return result
+    })
+    return envelope(data, repo.checkout.target, generation)
   })
   server.get(targetPath + '/status', async (request, reply) => {
     empty.parse(request.query)

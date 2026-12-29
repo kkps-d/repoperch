@@ -1,6 +1,6 @@
 # Forkette roadmap
 
-**Current milestone → 3A–3E implemented. Next → 3F platform and LAN verification.**
+**Current milestone → 3A–3E and 3G implemented. 3F platform and LAN verification remains open.**
 
 Forkette lets one person review work by coding agents across headless computers from a browser on their LAN. The first release is read-only. A typical review starts with an agent's checkout, follows edits as they arrive, then traces a changed line back through Git history.
 
@@ -39,11 +39,13 @@ See [history traversal](SPEC/history.md), [read contracts](SPEC/read-api.md) and
 
 ## Phase 3 · Authenticated review
 
-**3A–3E implemented and tested on loopback and a LAN IP on one computer.** The [Docker gateway and native agents](DEPLOYMENT.md) use a single owner, HTTPS by IP, outbound mutual TLS and SQLite. The original local server stays separate. Hosts supports pairing, folder browsing and registration. Local Changes, diffs, history and refresh use real Git. Cross-host clone comparisons are proposed for 3G.
+**3A–3E implemented and tested on loopback and a LAN IP on one computer.** The [Docker gateway and native agents](DEPLOYMENT.md) use a single owner, HTTPS by IP, outbound mutual TLS and SQLite. The original local server stays separate. Hosts supports pairing, folder browsing and registration. Local Changes, diffs, history and refresh use real Git. The original service and the gateway both support linked clone comparisons.
 
 **3F in progress.** The production build, 50 Vitest tests and 23 Chrome tests passed. A disposable Compose run paired two packaged Linux x64 agents, opened the workspace in Chrome and verified real status, diff, history, forget, revoke and logout. The Linux fixtures were writable. Their file, index, HEAD and refs stayed unchanged.
 
 The packaged Windows x64 agent paired with a Docker gateway using the same computer’s LAN IP. Chrome displayed a real diff and refreshed after a fixture edit. The gateway and agent recovered both the writable fixture and Forkette checkout after separate restarts. The session survived and both indexes, HEAD files and refs stayed unchanged. Chrome used a temporary key pin after API certificate validation. No Windows trust changes, service installation or publication. Windows packaging still warns about an invalidated signature.
+
+**3G implemented.** [Compare clones](SPEC/clone-comparison.md) from the header, the sidebar or the Repositories tab. The production build, 56 Vitest tests and 27 Chrome tests passed, including mobile navigation and same-host branch mappings. The Windows agent package started with the existing signature warning. A two-agent Compose run verified suggested links, group persistence, divergent histories and opening a non-tip commit on its source host. Native Git supplies bounded graphs. The browser can report unknown relationships when an exclusive history exceeds 1,024 commits. No fetches or Git writes. Extended P1 reads remain demo-only.
 
 **Next check.** Verify inbound connectivity and browser CA trust from a second device, then use two physical machines with DNS disabled and a disposable, writable checkout. Verify the CA, sign in by IP, test agent restarts and reconnection, then run the remaining [release checks](SPEC/lan.md#3f--release-checks) including optional service installation, upgrades and performance.
 
@@ -55,7 +57,7 @@ The packaged Windows x64 agent paired with a Docker gateway using the same compu
 | 3D · Discovery and routing | Browse host folders, add and forget checkouts dynamically, route Git reads and SSE | Register a linked worktree without editing config or restarting. Forget it without touching disk. |
 | 3E · Workspace | Header Hosts control, Quick Launch and cross-host tabs | One offline host leaves the other usable. Reconnect preserves selection. |
 | 3F · [P0 release checks](SPEC/acceptance.md#p0) | Standalone native agents, optional service installation, CI releases and performance | Test signed-in LAN access and P0 scenarios. Verify packages and upgrades on target platforms. |
-| Proposed 3G · [Compare clones](SPEC/clone-comparison.md) | Suggest associations from remotes, confirm groups and compare named branches | Distinguish equal, ahead, behind, diverged and insufficient history. Report working changes separately. |
+| 3G · [Compare clones](SPEC/clone-comparison.md) | Suggest associations from remotes, confirm groups and compare named branches | Distinguish equal, ahead, behind, diverged and insufficient history. Report working changes separately. |
 | 4 · [Extended reads](SPEC/history.md#reference-and-file-navigation) | P1 ref, stash and worktree browsing, search, comparisons, revision trees, file history and blame. | Each live capability passes its acceptance checks and is exposed only on supporting hosts. |
 | Later · P2 | Image comparisons, statistics and reflog browsing. | Prioritize independently based on actual review workflows. |
 

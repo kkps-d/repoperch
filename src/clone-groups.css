@@ -1,0 +1,52 @@
+.popup.clone-groups {
+  width: min(720px, 95vw);
+}
+.clone-groups fieldset {
+  min-width: 0;
+  border: 0;
+  margin: 0;
+}
+.clone-groups section,
+.clone-card,
+.clone-member {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  overflow-wrap: anywhere;
+}
+.clone-card {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 12px;
+  background: var(--card);
+}
+.clone-member + .clone-member {
+  border-top: 1px solid var(--border);
+  padding-top: 8px;
+}
+.clone-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.clone-actions > :not(button) {
+  flex: 1 1 180px;
+  min-width: 0;
+}
+.clone-actions > select {
+  max-width: 100%;
+  text-overflow: ellipsis;
+}
+.clone-actions > small,
+.clone-actions > code,
+.clone-groups summary {
+  color: var(--muted-foreground);
+}
+.clone-groups summary {
+  cursor: pointer;
+  margin: 4px 0;
+}
+.clone-groups details label {
+  padding: 4px 0;
+}

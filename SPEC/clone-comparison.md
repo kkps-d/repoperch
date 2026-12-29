@@ -1,8 +1,14 @@
-# Proposed 3G · Compare clones across machines
+# 3G · Compare clones across machines
 
 [Roadmap](../ROADMAP.md) · [LAN design](lan.md) · [Git reads](git-reads.md)
 
 Answer two separate questions. Which checkouts belong to the same project? How do the selected local branch tips and pending edits differ right now?
+
+## Three entry points
+
+- **Clones** in the header shows the current group while keeping the diff visible. The badge counts known tip mismatches against the reference. Choose the host or branch, open a checkout, manage links or compare the pair.
+- **Compare clones** in the sidebar shows two branch tips, working tree counts, exclusive commits and a common ancestor where known. The divergence diagram summarizes the two sides and displays at most three commit markers per side. It is not a full topology graph. Swap sides, edit the pair or select a commit to open All Commits → Changes using the source checkout and full OID.
+- **Repositories** in the tab strip shows linked groups by host. Filter by repository, status and branch. Select a row for details. Different clones can share one host. Multiple linked Git worktrees of one repository count as a single member. Choose a specific worktree in the pair editor. The optional startup preference is local to the browser and yields to a direct checkout URL.
 
 ## Associate repositories
 
@@ -16,9 +22,15 @@ Answer two separate questions. Which checkouts belong to the same project? How d
 Default to matching full local branch names. Allow an explicit pair such as desktop `main` and server `release`. Show host, checkout, branch or detached HEAD, abbreviated tip, observation time and working changes for each side. An unborn branch or absent counterpart has no comparable tip.
 
 1. Read both full OIDs, object formats and ref generations from their respective agents. Equal IDs in the same format mean the selected commits match. Different IDs prove a mismatch even if neither host has the other's objects.
-2. If one agent already has both tips in the same authorized repository's reachable history with sufficient ancestry, compare there. Use server-resolved OIDs with [Git revision counts](https://git-scm.com/docs/git-rev-list) via `git rev-list --left-right --count A...B`. Verify a common ancestor before reporting divergence. Never accept arbitrary object lookups from the browser.
-3. If neither clone has both tips, the gateway can compare bounded commit-parent graphs from both agents using [ancestry](https://git-scm.com/docs/git-merge-base). A verified parent path proves direction. Report exact counts only when the unique reachable sets are proven. If a shallow boundary, timeout, missing object, incompatible format or traversal limit prevents a conclusion, state the limitation. Never fetch or transfer Git objects to fill gaps.
-4. Bind the result to both observations. Recheck generations before publishing and invalidate it on ref changes. When offline, show the last observation with a stale label. Update pending-edit counts independently on local events.
+2. Read each selected branch using the checkout-scoped `GET /clones?branch=<short-local-name>` resource. An empty value selects HEAD. Omitting the parameter requests metadata only. Resolve names through local refs on the agent. Never accept an arbitrary revision argument. Each response carries the target and generation. Verify the generation again after reading the graph.
+3. Return bounded commit summaries from native Git, up to 1,024 per tip. The browser combines the two parent graphs by full OID, then walks from each tip. A path proves direction. Compute exact unique counts only if each omitted parent or shallow boundary is shared or resolved by the other graph. An incomplete exclusive path leaves counts unknown. Never fetch missing history or transfer Git objects.
+4. Invalidate the active checkout on SSE events. Refresh comparison observations every 15 seconds while a comparison surface is open and every minute for the background header badge. Manual refresh rechecks immediately. The two observations can be taken at different times. Mark offline data as stale and withhold fresh relationship claims. Discard session data on sign-out.
+
+## Group storage and agent compatibility
+
+The gateway exposes authenticated `GET /api/v1/clone-groups` and CSRF-protected `PUT /api/v1/clone-groups`. Store the confirmed groups, per-member branch overrides and dismissed suggestions per owner. Verify registered host and repository IDs. Use the previous revision to reject stale updates with HTTP 409. Prune missing repositories when their final worktree is forgotten or the host is revoked. An agent advertises the optional read with `X-Forkette-Reads: clones` on the authenticated WebSocket upgrade. Reject unsupported comparisons without interrupting its existing streams.
+
+## Relationship labels
 
 | Evidence | Display from machine A |
 | --- | --- |

@@ -37,6 +37,15 @@ The browser uses a server-sent event stream and periodically checks for missed e
 
 For simulated search, blame, file history and scenario controls, open [demo mode](http://127.0.0.1:5173/?demo=1). Demo fixtures do not access the repositories.
 
+## Compare clones
+
+1. Register both checkouts, then open **Repositories → Link clones**. Confirm a suggested fetch URL match or pick the two repositories manually. Linking changes Forkette settings only.
+2. Choose a reference host. The matrix compares the selected local branches against that host. Changed-file counts describe each checkout’s actual working tree, even when its selected branch differs from HEAD.
+3. Use **Clones** in the header to check the current repository without leaving the diff. Choose **Compare branches** or open **Compare clones** in the sidebar. Pick branches independently, swap sides or select an exclusive commit to inspect it on its own host.
+4. To start with the overview, enable **Open Repositories on startup**. Direct checkout links still take priority. Use the demo URL with `?demo=1` for a prelinked atlas pair.
+
+The [comparison rules](SPEC/clone-comparison.md) use local Git data only. The gateway stores owner links in SQLite. Standalone and demo links are separate browser preferences. A disconnected host or insufficient history can leave the relationship unknown.
+
 ## Boundaries
 
 - Each host reads its own local objects. Git network operations and Git writes are outside this milestone. The graph uses locally available objects, including remote-tracking refs. It never downloads missing objects.

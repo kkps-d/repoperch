@@ -10,6 +10,7 @@ import { expect, test } from 'vitest'
 import { WebSocket } from 'ws'
 import {
   checkoutSchema,
+  cloneGroupsSchema,
   directorySchema,
   envelopeSchema,
   historyPageSchema,
@@ -187,6 +188,7 @@ test('uses a trusted IP certificate and secures owner, pairing, and device renew
     })
     expect((await send('/health')).status).toBe(200)
     expect((await send(api + '/hosts')).status).toBe(401)
+    expect((await send(api + '/clone-groups')).status).toBe(401)
     expect((await send(api + '/session', { headers: { Host: 'localhost' } })).status).toBe(403)
     expect(
       (
@@ -361,7 +363,43 @@ test('routes two real Git agents independently and persists offline registration
     }
     const wrong = { ...first, host: second.host }
     expect((await fixture.send(api + targetPath(wrong) + '/status')).status).toBe(404)
+    const groupPath = api + '/clone-groups'
+    const members = targets.map(({ host, repo }, index) => ({
+      host,
+      repo,
+      branch: index ? 'release' : 'main',
+      remote: null,
+      match: null,
+    }))
+    const data = { revision: 0, groups: [{ id: 'app', members }], dismissed: [] }
+    const save = (value: unknown) => fixture.send(groupPath, { method: 'PUT', data: value })
+    expect(
+      (
+        await fixture.send(groupPath, {
+          method: 'PUT',
+          data,
+          headers: { 'X-Forkette-CSRF': 'wrong' },
+        })
+      ).status,
+    ).toBe(403)
+    expect(
+      (await save({ ...data, groups: [{ id: 'invalid', members: [members[0], members[0]] }] }))
+        .status,
+    ).toBe(400)
+    expect(
+      (
+        await save({
+          ...data,
+          groups: [{ id: 'invalid', members: [members[0], { ...members[1], repo: 'missing' }] }],
+        })
+      ).status,
+    ).toBe(404)
+    expect((await save(data)).status).toBe(200)
+    expect((await save(data)).status).toBe(409)
     await fixture.restart()
+    expect(
+      envelopeSchema(cloneGroupsSchema).parse((await fixture.send(groupPath)).body).data,
+    ).toEqual({ ...data, revision: 1 })
     // Reconnect includes jittered backoff and a fresh TLS handshake.
     for (const target of targets) {
       await expect
@@ -375,8 +413,16 @@ test('routes two real Git agents independently and persists offline registration
     await expect
       .poll(async () => (await fixture.send(api + targetPath(second) + '/status')).status)
       .toBe(503)
+    expect((await fixture.send(api + targetPath(second) + '/clones?branch=main')).status).toBe(503)
+    expect((await fixture.send(api + targetPath(first) + '/clones?branch=main')).status).toBe(200)
     const offlineInventory = await fixture.send(api + '/hosts/' + second.host + '/repositories')
     expect(offlineInventory.body).toMatchObject({ data: { items: [{ target: second }] } })
+    expect((await fixture.send(api + '/hosts/' + second.host, { method: 'DELETE' })).status).toBe(
+      200,
+    )
+    expect((await fixture.send(groupPath)).body).toMatchObject({
+      data: { revision: 2, groups: [], dismissed: [] },
+    })
     const sse = await fixture.stream(first)
     try {
       await expect.poll(sse.text).toContain('event: invalidation')

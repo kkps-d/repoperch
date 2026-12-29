@@ -44,7 +44,12 @@ async function shallowFile(repo: Repository) {
   return readFile(path)
 }
 
-async function readRefs(git: Git, repo: Repository, signal?: AbortSignal) {
+export async function readRefs(
+  git: Git,
+  repo: Repository,
+  signal?: AbortSignal,
+  branchesOnly = false,
+) {
   const symbolic = (
     await git(repo.root, ['symbolic-ref', '-q', 'HEAD'], 4096, signal, {
       allowedExitCodes: [1],
@@ -72,8 +77,7 @@ async function readRefs(git: Git, repo: Repository, signal?: AbortSignal) {
       '--sort=refname',
       '--format=%(objectname)%00%(objecttype)%00%(refname)',
       'refs/heads',
-      'refs/remotes',
-      'refs/tags',
+      ...(branchesOnly ? [] : ['refs/remotes', 'refs/tags']),
     ],
     4 * MiB,
     signal,
@@ -93,7 +97,7 @@ async function readRefs(git: Git, repo: Repository, signal?: AbortSignal) {
   }
 
   let upstream: Status['upstream'] = null
-  if (head.kind === 'branch') {
+  if (!branchesOnly && head.kind === 'branch') {
     const tracking = await git(
       repo.root,
       ['for-each-ref', '--count=1', '--format=%(upstream)%00%(upstream:track)', '--', symbolic],

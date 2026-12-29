@@ -12,7 +12,7 @@ See the [frontend architecture and technology choices](frontend.md) for the impl
 
 ## Implementation order
 
-The [Phase 3 LAN design](lan.md) covers authentication, pairing and dynamic repository discovery. [Comparing clones](clone-comparison.md) is a proposed follow-up for machines working on the same project.
+The [Phase 3 LAN design](lan.md) covers authentication, pairing and dynamic repository discovery. [Comparing clones](clone-comparison.md) covers grouping, branch relationships, pending edits and opening exclusive commits on their original hosts.
 
 | Priority | Deliverable | Definition of done |
 | --- | --- | --- |

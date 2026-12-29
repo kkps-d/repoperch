@@ -1,4 +1,8 @@
-import { GitFork, FolderGit2 } from 'lucide-react'
+import { useClones } from './useClones'
+import { demoGraph } from './data/clones'
+import { CloneGroupsDialog } from './CloneGroups'
+import { CloneMenu, CompareClones, Repositories } from './CloneViews'
+import { GitCompareArrows, PanelsTopLeft, GitFork, FolderGit2 } from 'lucide-react'
 import type {
   Checkout as RegisteredCheckout,
   Host,
@@ -129,6 +133,7 @@ export function App({
     if (!account) return
     const reconcile = (event: StorageEvent) => {
       if (event.key === inventoryNotice) {
+        void client.invalidateQueries({ queryKey: ['clone-groups', namespace] })
         void result.refetch()
         void hosts.refetch()
       }
@@ -138,6 +143,7 @@ export function App({
   }, [account?.userId])
 
   function publishInventory() {
+    void client.invalidateQueries({ queryKey: ['clone-groups', namespace] })
     void result.refetch()
     void hosts.refetch()
     try {
@@ -528,7 +534,47 @@ function Workspace({
         : {}),
     })
   }, [account?.userId, visible, status, state.initialized, checkoutKey])
+  const clones = useClones({
+    current: target,
+    checkouts: targets,
+    namespace,
+    account,
+    hostName,
+    direct: requested >= 0,
+    online: (id) => !hostOffline(id) && !(id === demo?.host && offline),
+    focus: (item) => open(ids.indexOf(identity(item))),
+    open: (item, oid) => {
+      const index = ids.indexOf(identity(item))
+      if (index < 0) return
+      open(index)
+      if (!oid) return
+      const patch: Partial<Page> = {
+        view: 'All Commits',
+        initialized: true,
+        collapsed: false,
+        expanded: false,
+        parent: 0,
+        scope: null,
+        tab: 'Changes',
+        compareLocal: false,
+        historyPath: undefined,
+      }
+      if (item.live) {
+        positions.current.delete(JSON.stringify([ids[index], item.generation]))
+        updateAt(index, { ...patch, historyOid: oid, historyScroll: undefined })
+      } else {
+        const side = clones.props.pair?.findIndex((x) => identity(x) === identity(item))
+        const branch = side === 0 || side === 1 ? clones.props.branches[side] : ''
+        const selected = demoGraph(item, branch).nodes.get(oid)
+        if (selected !== undefined) updateAt(index, { ...patch, selected: [selected] })
+      }
+    },
+  })
+  const overview = clones.view === 'overview'
+  const comparing = clones.view === 'compare'
   function open(index: number) {
+    if (index < 0) return
+    clones.exit()
     if (!tabs.includes(index)) setTabs([...tabs, index])
     setActive(index)
     setPanel('')
@@ -540,6 +586,7 @@ function Workspace({
     updateAt(index, { view: 'Local Changes', initialized: true })
   }
   function close(index: number) {
+    if (index === active && comparing) clones.exit()
     const next = tabs.filter((tab) => tab !== index)
     setTabs(next)
     if (index === active) {
@@ -552,6 +599,7 @@ function Workspace({
     }
   }
   function select(indices: number[]) {
+    clones.exit()
     update({
       view: 'All Commits',
       selected: indices,
@@ -563,6 +611,7 @@ function Workspace({
     setDrawer(false)
   }
   function view(name: View) {
+    clones.exit()
     if (state.view !== name) setPreview(false)
     update({ view: name, initialized: true })
     setDrawer(false)
@@ -586,6 +635,7 @@ function Workspace({
     areas: InvalidationArea[],
     signal?: AbortSignal,
   ) {
+    void client.invalidateQueries({ queryKey: [...targetKey(checkout), 'clones'] })
     const refs = areas.includes('refs') || areas.includes('resync')
     const local = async () => {
       if (checkout.bare) return
@@ -644,6 +694,7 @@ function Workspace({
     }
   }
   function reveal(ref: Ref) {
+    clones.exit()
     if (ref.group === 'Stashes') {
       update({
         view: 'All Commits',
@@ -679,10 +730,12 @@ function Workspace({
     tabBar.current
       ?.querySelector('.active')
       ?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
-    document.title = visible
-      ? target.name + ' · ' + hostName(target.host) + ' — Forkette'
-      : 'Forkette'
-  }, [checkoutKey, tabIds, hosts, visible])
+    document.title = overview
+      ? 'Repositories — Forkette'
+      : visible
+        ? target.name + ' · ' + hostName(target.host) + ' — Forkette'
+        : 'Forkette'
+  }, [checkoutKey, tabIds, hosts, visible, overview])
   useEffect(() => {
     const keys = (event: KeyboardEvent) => {
       if (
@@ -707,8 +760,13 @@ function Workspace({
   const commands = !visible
     ? []
     : [
-        { name: 'Refresh', run: refresh },
-        ...(target.live && state.view === 'All Commits' ? [] : [{ name: 'Find', run: find }]),
+        { name: 'Repositories', run: clones.props.overview },
+        { name: 'Compare clones', run: clones.showCompare },
+        { name: 'Manage clones', run: clones.props.manage },
+        { name: 'Refresh', run: comparing || overview ? clones.props.refresh : refresh },
+        ...(overview || comparing || (target.live && state.view === 'All Commits')
+          ? []
+          : [{ name: 'Find', run: find }]),
         { name: 'All Commits', run: () => view('All Commits') },
         ...(target.bare ? [] : [{ name: 'Local Changes', run: () => view('Local Changes') }]),
         { name: 'Reset layout', run: reset },
@@ -814,18 +872,27 @@ function Workspace({
         <Button
           disabled={target.bare}
           title={target.bare ? 'Bare repository' : ''}
-          className={state.view === 'Local Changes' ? 'chosen' : ''}
+          className={!comparing && state.view === 'Local Changes' ? 'chosen' : ''}
           onClick={() => view('Local Changes')}
         >
           <Icon name="changes" />
           Local Changes{dirty > 0 && <Badge className="count">{dirty}</Badge>}
         </Button>
         <Button
-          className={state.view === 'All Commits' ? 'chosen' : ''}
+          className={!comparing && state.view === 'All Commits' ? 'chosen' : ''}
           onClick={() => view('All Commits')}
         >
           <Icon name="history" />
           All Commits
+        </Button>
+        <Button
+          className={comparing ? 'chosen' : ''}
+          onClick={() => {
+            clones.showCompare()
+            setDrawer(false)
+          }}
+        >
+          <GitCompareArrows size={16} aria-hidden /> Compare clones
         </Button>
         {operation && <Button onClick={() => view('Local Changes')}>{operation}</Button>}
       </div>
@@ -1036,7 +1103,7 @@ function Workspace({
     <>
       <header>
         <div className="toolbar">
-          {narrow && visible && (
+          {narrow && visible && !overview && (
             <Action icon="menu" label="Navigator" click={() => setDrawer(true)} />
           )}
           <div className="brand">
@@ -1047,19 +1114,26 @@ function Workspace({
             <Action icon="open" label="Open" click={() => show('Open')}>
               Open <kbd>Ctrl K</kbd>
             </Action>
-            <Action icon="refresh" label="Refresh" click={refresh} disabled={!visible}>
+            <Action
+              icon="refresh"
+              label="Refresh"
+              click={overview || comparing ? clones.props.refresh : refresh}
+              disabled={!visible && !overview}
+            >
               Refresh
             </Action>
             <Action
               icon="find"
               label="Find"
               click={find}
-              disabled={!visible || (target.live && state.view === 'All Commits')}
+              disabled={
+                !visible || overview || comparing || (target.live && state.view === 'All Commits')
+              }
             >
               Find
             </Action>
           </div>
-          {visible && (
+          {visible && !overview && (
             <Button className="context" onClick={() => show('Repository')} title={target.path}>
               <Icon name="host" />
               {hostName(target.host)}
@@ -1075,7 +1149,10 @@ function Workspace({
               <Icon name="down" />
             </Button>
           )}
+          {overview && <div style={{ flex: 1 }} />}
+          {narrow && visible && !overview && <CloneMenu {...clones.props} />}
           <div className="tools">
+            {visible && !narrow && !overview && <CloneMenu {...clones.props} />}
             <Action icon="view" label="View" click={() => show('View')} disabled={!visible}>
               View
               <Icon name="down" />
@@ -1085,14 +1162,30 @@ function Workspace({
               <Icon name="down" />
             </Action>
           </div>
-          <Action icon="more" label="More" click={() => show('More')} disabled={!visible} />
+          {overview && narrow ? (
+            <Button onClick={() => show('Open')}>Open</Button>
+          ) : (
+            <Action icon="more" label="More" click={() => show('More')} disabled={!visible} />
+          )}
         </div>
         <div className="tab-strip">
           <div className="tab-bar" ref={tabBar}>
+            <div className={'repo-tab overview-tab ' + (overview ? 'active' : '')}>
+              <button
+                aria-label="Repositories"
+                aria-current={overview ? 'page' : undefined}
+                onClick={() => {
+                  clones.props.overview()
+                  setPanel('')
+                }}
+              >
+                <PanelsTopLeft size={15} aria-hidden /> Repositories
+              </button>
+            </div>
             {tabs.map((index) => (
               <div
                 key={ids[index]}
-                className={'repo-tab ' + (index === active ? 'active' : '')}
+                className={'repo-tab ' + (!overview && index === active ? 'active' : '')}
                 title={targets[index].path}
                 onContextMenu={(event) =>
                   menu(
@@ -1156,7 +1249,7 @@ function Workspace({
             ))}
           </div>
           <Action icon="plus" label="Open repository" click={() => show('Open')} />
-          {narrow && visible && !target.bare && (
+          {narrow && visible && !overview && !target.bare && (
             <Button
               onClick={() => view(state.view === 'All Commits' ? 'Local Changes' : 'All Commits')}
             >
@@ -1165,14 +1258,18 @@ function Workspace({
           )}
         </div>
       </header>
-      {!visible && (
+      {clones.managing && (
+        <CloneGroupsDialog {...clones.props} close={clones.close} save={clones.save} />
+      )}
+      {overview && <Repositories {...clones.props} />}
+      {!visible && !overview && (
         <div className="lan-workspace-empty" role="status">
           {unavailable
             ? 'This checkout is no longer registered.'
             : 'Choose a checkout to start reviewing.'}
         </div>
       )}
-      {visible && (
+      {visible && !overview && (
         <div className="body">
           {narrow ? (
             <Sheet open={drawer} onOpenChange={setDrawer}>
@@ -1197,123 +1294,127 @@ function Workspace({
             )
           )}
           <main>
-            <FileTools key={checkoutKey} target={target} state={state} update={update}>
-              {disconnected && (
-                <div className="banner" role="status">
-                  {hostName(target.host)} offline · Showing cached results
-                </div>
-              )}
-              {target.live && !disconnected && events.state === 'stale' && (
-                <div className="banner" role="status">
-                  Connection lost · Showing cached results
-                  {events.lastContact &&
-                    ' · Last contact ' + new Date(events.lastContact).toLocaleTimeString()}
-                </div>
-              )}
-              {target.live && !disconnected && events.state === 'unavailable' && (
-                <div className="banner" role="status">
-                  Checkout updates unavailable
-                </div>
-              )}
-              {target.live && !disconnected && events.state === 'polling' && (
-                <div className="banner" role="status">
-                  Polling for repository updates
-                </div>
-              )}
-              {(state.view === 'Local Changes' || state.compareLocal) && working.isError && (
-                <ReadState result={working} label="local changes" />
-              )}
-              {(state.view === 'Local Changes' || state.compareLocal) &&
-              !working.data &&
-              !target.bare ? (
-                working.isError ? null : (
+            {comparing ? (
+              <CompareClones {...clones.props} />
+            ) : (
+              <FileTools key={checkoutKey} target={target} state={state} update={update}>
+                {disconnected && (
+                  <div className="banner" role="status">
+                    {hostName(target.host)} offline · Showing cached results
+                  </div>
+                )}
+                {target.live && !disconnected && events.state === 'stale' && (
+                  <div className="banner" role="status">
+                    Connection lost · Showing cached results
+                    {events.lastContact &&
+                      ' · Last contact ' + new Date(events.lastContact).toLocaleTimeString()}
+                  </div>
+                )}
+                {target.live && !disconnected && events.state === 'unavailable' && (
+                  <div className="banner" role="status">
+                    Checkout updates unavailable
+                  </div>
+                )}
+                {target.live && !disconnected && events.state === 'polling' && (
+                  <div className="banner" role="status">
+                    Polling for repository updates
+                  </div>
+                )}
+                {(state.view === 'Local Changes' || state.compareLocal) && working.isError && (
                   <ReadState result={working} label="local changes" />
-                )
-              ) : state.view === 'Local Changes' ? (
-                <Review
-                  key={checkoutKey}
-                  {...props}
-                  files={files}
-                  snapshot={status?.snapshot}
-                  history={() => view('All Commits')}
-                />
-              ) : target.live ? (
-                <History
-                  {...props}
-                  target={target}
-                  position={historyPosition}
-                  manualRefresh={
-                    manualHistoryRefresh?.key === checkoutKey ? manualHistoryRefresh.time : 0
-                  }
-                  height={graphHeight}
-                  maxHeight={body - 200}
-                  resize={(value) => setHeight(value / body)}
-                  reset={() => setHeight(0.52)}
-                />
-              ) : (
-                <>
-                  {!state.expanded && (
-                    <div
-                      className="graph-area"
-                      style={{
-                        height: state.collapsed ? 'auto' : graphHeight,
-                        flex: state.collapsed || !state.selected.length ? 1 : undefined,
-                      }}
-                    >
-                      <Graph
-                        refContext={refContext}
-                        key={checkoutKey}
-                        target={target}
-                        selected={state.selected}
-                        select={select}
-                        scope={state.scope}
-                        clearScope={() => update({ scope: null })}
-                        compareLocal={
-                          target.bare
-                            ? undefined
-                            : (index) =>
-                                update({
-                                  selected: [index],
-                                  compareLocal: true,
-                                  tab: 'Changes',
-                                  collapsed: false,
-                                })
-                        }
-                        inspect={(tab) => update({ tab, compareLocal: false, collapsed: false })}
-                        preview={() => update({ expanded: true, collapsed: false })}
-                        reveal={(name) => {
-                          update({ filter: name, mode: 'Refs' })
-                          setHidden(false)
-                          setDrawer(true)
+                )}
+                {(state.view === 'Local Changes' || state.compareLocal) &&
+                !working.data &&
+                !target.bare ? (
+                  working.isError ? null : (
+                    <ReadState result={working} label="local changes" />
+                  )
+                ) : state.view === 'Local Changes' ? (
+                  <Review
+                    key={checkoutKey}
+                    {...props}
+                    files={files}
+                    snapshot={status?.snapshot}
+                    history={() => view('All Commits')}
+                  />
+                ) : target.live ? (
+                  <History
+                    {...props}
+                    target={target}
+                    position={historyPosition}
+                    manualRefresh={
+                      manualHistoryRefresh?.key === checkoutKey ? manualHistoryRefresh.time : 0
+                    }
+                    height={graphHeight}
+                    maxHeight={body - 200}
+                    resize={(value) => setHeight(value / body)}
+                    reset={() => setHeight(0.52)}
+                  />
+                ) : (
+                  <>
+                    {!state.expanded && (
+                      <div
+                        className="graph-area"
+                        style={{
+                          height: state.collapsed ? 'auto' : graphHeight,
+                          flex: state.collapsed || !state.selected.length ? 1 : undefined,
                         }}
-                      />
-                    </div>
-                  )}
-                  {state.selected.length > 0 && (
-                    <>
-                      {!state.expanded && !state.collapsed && (
-                        <Divider
-                          axis="y"
-                          size={graphHeight}
-                          min={180}
-                          max={body - 200}
-                          update={(value) => setHeight(value / body)}
-                          reset={() => setHeight(0.52)}
+                      >
+                        <Graph
+                          refContext={refContext}
+                          key={checkoutKey}
+                          target={target}
+                          selected={state.selected}
+                          select={select}
+                          scope={state.scope}
+                          clearScope={() => update({ scope: null })}
+                          compareLocal={
+                            target.bare
+                              ? undefined
+                              : (index) =>
+                                  update({
+                                    selected: [index],
+                                    compareLocal: true,
+                                    tab: 'Changes',
+                                    collapsed: false,
+                                  })
+                          }
+                          inspect={(tab) => update({ tab, compareLocal: false, collapsed: false })}
+                          preview={() => update({ expanded: true, collapsed: false })}
+                          reveal={(name) => {
+                            update({ filter: name, mode: 'Refs' })
+                            setHidden(false)
+                            setDrawer(true)
+                          }}
                         />
-                      )}
-                      <Inspector
-                        version={working.dataUpdatedAt}
-                        working={files}
-                        key={checkoutKey}
-                        {...props}
-                        target={target}
-                        select={select}
-                      />
-                    </>
-                  )}
-                </>
-              )}
-            </FileTools>
+                      </div>
+                    )}
+                    {state.selected.length > 0 && (
+                      <>
+                        {!state.expanded && !state.collapsed && (
+                          <Divider
+                            axis="y"
+                            size={graphHeight}
+                            min={180}
+                            max={body - 200}
+                            update={(value) => setHeight(value / body)}
+                            reset={() => setHeight(0.52)}
+                          />
+                        )}
+                        <Inspector
+                          version={working.dataUpdatedAt}
+                          working={files}
+                          key={checkoutKey}
+                          {...props}
+                          target={target}
+                          select={select}
+                        />
+                      </>
+                    )}
+                  </>
+                )}
+              </FileTools>
+            )}
           </main>
         </div>
       )}

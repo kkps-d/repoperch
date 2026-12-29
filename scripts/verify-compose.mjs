@@ -104,7 +104,7 @@ async function register(host) {
   const changes = await api(path + '/changes?side=unstaged&snapshot=' + status.snapshot)
   const diff = await api(path + '/diff?comparisonId=' + changes.items[0].comparisonId)
   assert.equal(diff.after, 'changed\n')
-  assert.equal((await api(path + '/history')).items[0].subject, 'initial')
+  assert.equal((await api(path + '/history')).items.at(-1).subject, 'initial')
   return target
 }
 function checkoutState(name) {
@@ -122,7 +122,7 @@ async function checkBrowser() {
     args: ['--ignore-certificate-errors-spki-list=' + pin],
   })
   try {
-    const page = await browser.newPage()
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } })
     page.setDefaultTimeout(10000)
     page.on('pageerror', (error) => console.error(error.message))
     await page.goto(origin)
@@ -137,12 +137,82 @@ async function checkBrowser() {
     await expect(dialog).toContainText('first')
     await expect(dialog).toContainText('second')
     if (process.env.FORKETTE_PREVIEW) await page.screenshot({ path: process.env.FORKETTE_PREVIEW })
+    await page.keyboard.press('Escape')
+    const button = (name) => page.getByRole('button', { name, exact: true })
+    await button('Repositories').click()
+    await button('Link clones').click()
+    await expect(dialog).toContainText('github.com/example/sample', { timeout: 15000 })
+    await button('Link').click()
+    await expect(dialog.getByRole('button', { name: 'Compare', exact: true })).toBeVisible()
+    await dialog.getByRole('button', { name: 'Close', exact: true }).click()
+    const capture = async (name) => {
+      if (process.env.FORKETTE_CLONE_PREVIEWS)
+        await page.screenshot({ path: process.env.FORKETTE_CLONE_PREVIEWS + '/' + name + '.png' })
+    }
+    await expect(page.locator('.clone-table')).toContainText('Diverged', { timeout: 15000 })
+    await capture('overview')
+    await button('Compare branches').click()
+    await expect(page.getByRole('heading', { name: 'Branches have diverged' })).toBeVisible()
+    await expect(page.locator('.clone-commit')).toHaveCount(4)
+    await capture('compare')
+    await button('Swap sides').click()
+    await page.locator('.clone-commit').filter({ hasText: 'second independent change' }).click()
+    await expect(page.locator('.repo-tab.active')).toContainText('second')
+    await expect(page.locator('main .inspector')).toContainText('second independent change')
+    await page.reload()
+    await page.locator('.clone-trigger').click()
+    await expect(page.locator('.clone-menu')).toContainText('Diverged', { timeout: 15000 })
+    await capture('menu')
+    console.log(
+      'Verified suggested linking, persisted groups, diverged commits, swap and cross-host inspection.',
+    )
   } finally {
     await browser.close()
   }
 }
 try {
   compose(['up', '--wait', '--pull', 'never', '--no-build'])
+  // Both fixtures start at the same image commit. Add independent local tips without
+  // touching the working edit, and two equivalent remotes which must never be contacted.
+  for (const name of ['first', 'second']) {
+    exec(name, [
+      'git',
+      '-C',
+      '/sample',
+      'remote',
+      'add',
+      'origin',
+      name === 'first'
+        ? 'git@github.com:example/sample.git'
+        : 'https://github.com/example/sample.git',
+    ])
+    exec(name, [
+      'git',
+      '-C',
+      '/sample',
+      '-c',
+      'user.name=Fixture',
+      '-c',
+      'user.email=fixture@example.invalid',
+      'commit',
+      '--allow-empty',
+      '-m',
+      name + ' independent change',
+    ])
+    exec(name, [
+      'git',
+      '-C',
+      '/sample',
+      '-c',
+      'user.name=Fixture',
+      '-c',
+      'user.email=fixture@example.invalid',
+      'commit',
+      '--allow-empty',
+      '-m',
+      name + ' follow-up',
+    ])
+  }
   const before = [checkoutState('first'), checkoutState('second')]
   ca = exec('gateway', ['cat', '/data/tls/ca.crt'])
   exec(

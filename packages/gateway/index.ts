@@ -8,6 +8,7 @@ import {
   browseInputSchema,
   changeSchema,
   checkoutSchema,
+  cloneSchema,
   commitDetailSchema,
   diffSchema,
   directorySchema,
@@ -65,8 +66,9 @@ const inventoryQuery = z.strictObject({
   limit: z.string().regex(/^\d+$/).transform(Number).pipe(z.int().min(1).max(250)).default(100),
   cursor: z.string().regex(tokenFormat).optional(),
 })
-const capabilities = ['status', 'changes', 'diff', 'history', 'events', 'discovery']
+const capabilities = ['status', 'changes', 'diff', 'history', 'events', 'discovery', 'clones']
 const resources = {
+  clones: cloneSchema,
   status: statusSchema,
   changes: pageSchema(changeSchema),
   history: historyPageSchema,
@@ -75,6 +77,7 @@ const resources = {
   diff: diffSchema,
 } as const
 const readRoutes = {
+  clones: '/clones',
   status: '/status',
   changes: '/changes',
   history: '/history',
@@ -410,6 +413,19 @@ export function createGateway(options: Options) {
     } finally {
       signInFlight--
     }
+  })
+
+  web.get(api + '/clone-groups', async (request) => {
+    const session = requireSession(request)
+    empty.parse(request.query)
+    return envelope(store.cloneGroups(session.userId))
+  })
+  web.put(api + '/clone-groups', async (request) => {
+    const session = requireSession(request)
+    empty.parse(request.query)
+    const groups = store.saveCloneGroups(session.userId, request.body)
+    store.touch(session.id)
+    return envelope(groups)
   })
 
   web.get(api + '/hosts', async (request) => {
