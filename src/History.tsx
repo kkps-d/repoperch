@@ -2,6 +2,7 @@ import type { GraphRow } from '@forkette/contracts'
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
+import { localCommitTime } from '@/lib/utils'
 import { Action, Divider } from './controls'
 import { ApiError } from './data/live'
 import type { HistoryPage, LiveCheckout } from './data/model'
@@ -659,7 +660,7 @@ function HistoryGraph({
                   {highlight(abbr(row.oid), search?.mode === 'message' ? query : undefined)}
                 </code>
                 <span className="date" title={row.authoredAt}>
-                  {row.authoredAt.slice(0, 16).replace('T', ' ')}
+                  {localCommitTime(row.authoredAt)}
                 </span>
               </div>
             )

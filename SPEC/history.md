@@ -25,6 +25,8 @@ Use 100 rows by default. A cursor retains the frozen roots, traversal position, 
 
 Virtualize fixed-height single-line rows with 20 rows of overscan above and below the viewport. Draw edges using the incoming and outgoing positions even when neighboring rows are outside the rendered window. Keep author, date, ID and subject aligned during horizontal graph scrolling. Offer a full subject on focus. New commits show a refresh affordance while the user is reading older history.
 
+Show the author timestamp in the browser’s local time zone in the All Commits Date column. Keep the UTC timestamp available on hover and show the original Git offsets in the commit inspector.
+
 ### Commit inspector
 
 Click or arrow to select. Update metadata first, then changed paths and the selected diff. Ignore late results after a different selection. Show full message, author and committer, time zones, full copyable ID, labels and ordered parents. A root compares against the empty tree. Default merges to parent one and keep the chosen parent visible. Changing parent reloads paths and the [diff](diffs.md). Back restores row, scroll and inspector state.

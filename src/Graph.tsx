@@ -1,5 +1,6 @@
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
+import { localCommitTime } from '@/lib/utils'
 import type { Page } from './workspace'
 import { useMenu, copy } from './Menu'
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
@@ -285,7 +286,9 @@ export function Graph({
                 </div>
                 <span className="author truncate">{commit.author}</span>
                 <code>{commit.id.slice(0, 7)}</code>
-                <span className="date">{commit.date}</span>
+                <span className="date" title={commit.date + ' UTC'}>
+                  {localCommitTime(commit.date.replace(' ', 'T') + 'Z')}
+                </span>
               </div>
             )
           })}

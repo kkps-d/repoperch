@@ -11,6 +11,21 @@ async function openReview(page: Page) {
   return graph
 }
 
+test.describe('local commit dates', () => {
+  test.use({ timezoneId: 'Pacific/Auckland' })
+
+  test('shows the browser date and time across midnight in live and demo history', async ({
+    page,
+  }) => {
+    const graph = await openReview(page)
+    await expect(graph.getByRole('option', { name: /First version/ }).locator('.date')).toHaveText(
+      '2024-01-02 01:00',
+    )
+    await page.goto('/?demo=1')
+    await expect(page.locator('#commit-0 .date')).toHaveText('2026-06-27 02:36')
+  })
+})
+
 test('compares a commit with the tracked working copy and returns to the parent diff', async ({
   page,
 }) => {
