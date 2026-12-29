@@ -47,6 +47,7 @@ test('standalone browses a local worktree, opens real changes and forgets withou
     await expect(dialog.getByRole('button', forget(linked))).toHaveCount(0)
     await dialog.getByRole('button', forget(fixture.path)).click()
     await dialog.getByRole('button', { name: 'Forget checkout', exact: true }).click()
+    await expect(page.locator('.repo-tab')).toHaveCount(0)
     await page.reload()
     await expect(
       page.getByRole('button', { name: 'Browse folders', exact: true }).first(),

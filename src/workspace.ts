@@ -27,7 +27,10 @@ export function page(target: AnyCheckout): Page {
 }
 
 const index = z.int().nonnegative()
-const scroll = z.object({ top: z.number().nonnegative(), left: z.number().nonnegative() })
+const scroll = z.object({
+  top: z.number().nonnegative(),
+  left: z.number().nonnegative(),
+})
 const pageSchema = z.object({
   initialized: z.boolean().optional(),
   historyScroll: scroll.optional(),
@@ -62,11 +65,13 @@ const settings = z.object({
 const schema = settings.extend({
   active: z.string(),
   tabs: z.array(z.string()),
+  recent: z.array(z.string()).optional(),
   pages: z.record(z.string(), z.object({ generation: z.string(), page: pageSchema })),
 })
 export type Workspace = z.infer<typeof settings> & {
   active: number
   tabs: number[]
+  recent?: string[]
   pages: Page[]
 }
 
@@ -140,6 +145,7 @@ export function restore(
     return {
       ...settings.parse(saved),
       tabs,
+      recent: saved.recent?.filter((id) => ids.includes(id)),
       active: tabs.includes(active) ? active : (tabs[0] ?? 0),
       pages,
     }

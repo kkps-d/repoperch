@@ -193,7 +193,9 @@ test('reconnect reconciles edits missed while the stream was offline', async ({ 
   try {
     writeFileSync(path, 'changed while disconnected\n')
     offline = false
-    await expect(diff).toContainText('changed while disconnected', { timeout: 10000 })
+    await expect(diff).toContainText('changed while disconnected', {
+      timeout: 10000,
+    })
     await expect(page.getByText(/Connection lost/)).toHaveCount(0)
   } finally {
     writeFileSync(path, 'working version\n')
@@ -222,4 +224,40 @@ test('the live graph loads another page as the reviewer reaches the end', async 
   }).toPass({ timeout: 5000 })
   await graph.getByText('Archive entry 1', { exact: true }).click()
   await expect(graph.locator('[aria-selected=true]')).toContainText('Archive entry 1')
+})
+
+test('plus lists only recent checkouts and closing the active tab works on the first click', async ({
+  page,
+}) => {
+  await page.goto('/')
+  const plus = page.getByRole('button', {
+    name: 'Open repository',
+    exact: true,
+  })
+  const menu = page.getByRole('menu')
+  const tabs = page.locator('.repo-tab:not(.overview-tab)')
+  await expect(tabs).toHaveCount(1)
+  await plus.click()
+  await expect(menu.getByRole('menuitem')).toHaveCount(2)
+  await expect(menu).toContainText('Local / demo')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await menu.getByText('Browse folders').click()
+  await expect(page.getByRole('dialog')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('Control+k')
+  await page.getByRole('option', { name: /Local \/ history/ }).click()
+  await expect(tabs).toHaveCount(2)
+  await page.getByRole('button', { name: 'Close Local / history', exact: true }).click()
+  await expect(tabs).toHaveCount(1)
+  await expect(page.locator('.repo-tab.active')).toContainText('demo')
+  await page.getByRole('button', { name: 'Close Local / demo', exact: true }).click()
+  await expect(tabs).toHaveCount(0)
+  await expect(page.getByRole('heading', { name: 'Repositories' })).toBeVisible()
+  await page.reload()
+  await expect(page.getByRole('heading', { name: 'Repositories' })).toBeVisible()
+  await plus.click()
+  await expect(menu.getByRole('menuitem')).toHaveCount(3)
+  await menu.getByText('Local / history').click()
+  await expect(page.locator('.repo-tab.active')).toContainText('history')
+  await expect(tabs).toHaveCount(1)
 })

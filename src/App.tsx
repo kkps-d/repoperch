@@ -20,6 +20,13 @@ import {
 } from 'react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
 import { Dialog, DialogClose, DialogContent, DialogTitle } from '@/components/ui/dialog'
 import {
   Command,
@@ -368,6 +375,8 @@ function Workspace({
   const ids = useMemo(() => targets.map(identity), [targets])
   const client = useQueryClient()
   const [tabIds, setTabIds] = useState(() => saved.tabs.map((index) => ids[index]))
+  const [recent, setRecent] = useState(() => saved.recent ?? tabIds)
+  const recentIndices = recent.map((id) => ids.indexOf(id)).filter((index) => index >= 0)
   const tabs = tabIds.map((id) => ids.indexOf(id)).filter((index) => index >= 0)
   const setTabs = (next: number[]) => setTabIds(next.map((index) => ids[index]))
   const requested = route ? ids.indexOf(identity(route)) : -1
@@ -387,6 +396,11 @@ function Workspace({
   const setActive = (i: number) => navigate(targets[i])
   useEffect(() => {
     if (requested >= 0) {
+      setRecent((current) =>
+        current[0] === checkoutKey
+          ? current
+          : [checkoutKey, ...current.filter((key) => key !== checkoutKey)],
+      )
       setActiveId(checkoutKey)
       setTabIds((current) => (current.includes(checkoutKey) ? current : [...current, checkoutKey]))
       setPanel((current) => (current === 'Open' ? '' : current))
@@ -398,7 +412,9 @@ function Workspace({
     } else if (!unavailable && tabs.length) {
       navigate(target, true)
     }
-  }, [requested, checkoutKey, unavailable, tabs.length])
+    // Only reconcile navigation. Closing a tab changes the list before the router
+    // publishes its next URL, so reacting to tab count would reopen the old URL.
+  }, [requested, checkoutKey, unavailable])
   const [pagesById, setPagesById] = useState(() =>
     Object.fromEntries(
       saved.pages.map((state, index) => [
@@ -440,9 +456,7 @@ function Workspace({
     key: string
     time: number
   }>()
-  const [panel, setPanel] = useState(
-    account || standalone || saved.tabs.length || requested >= 0 ? '' : 'Open',
-  )
+  const [panel, setPanel] = useState('')
   const [drawer, setDrawer] = useState(false)
   const [hidden, setHidden] = useState(saved.hidden)
   const demo = import.meta.env.DEV ? provider.scenarios : undefined
@@ -511,6 +525,7 @@ function Workspace({
           storageKey,
           serialize(targets, {
             tabs,
+            recent: recent.filter((id) => ids.includes(id)),
             active,
             pages: pages.map((value, index) => {
               const key = JSON.stringify([ids[index], targets[index].generation])
@@ -540,7 +555,7 @@ function Workspace({
       window.clearTimeout(timer)
       window.removeEventListener('pagehide', persist)
     }
-  }, [tabIds, active, pages, width, height, split, hidden, targets])
+  }, [tabIds, recent, active, pages, width, height, split, hidden, targets])
   const panelContent = useRef<HTMLDivElement>(null)
   const panelOpener = useRef<HTMLElement | null>(null)
   useLayoutEffect(() => {
@@ -629,6 +644,7 @@ function Workspace({
     account,
     hostName,
     direct: requested >= 0,
+    noTabs: !visible && !unavailable,
     online: (id) => !hostOffline(id) && !(id === demo?.host && offline),
     focus: (item) => open(ids.indexOf(identity(item))),
     open: (item, oid) => {
@@ -687,17 +703,22 @@ function Workspace({
     open(index)
     updateAt(index, { view: 'Local Changes', initialized: true })
   }
+  function closeAll() {
+    setTabs([])
+    setPanel('')
+    setDrawer(false)
+    setPreview(false)
+    clones.props.overview()
+    navigate(undefined, true)
+  }
   function close(index: number) {
+    if (tabs.length === 1) return closeAll()
     if (index === active && comparing) clones.exit()
     const next = tabs.filter((tab) => tab !== index)
     setTabs(next)
     if (index === active) {
-      if (next.length) setActive(next.at(-1)!)
-      else {
-        setQuery('')
-        setPanel('Open')
-        navigate(undefined, true)
-      }
+      const survivor = recentIndices.find((i) => next.includes(i)) ?? next.at(-1)!
+      navigate(targets[survivor], true)
     }
   }
   function select(indices: number[]) {
@@ -1217,7 +1238,6 @@ function Workspace({
     setPreview,
     diffScroll,
   }
-  const launchDismissible = !!account || standalone || tabs.length > 0
   return (
     <>
       <header>
@@ -1322,15 +1342,7 @@ function Workspace({
                     event,
                     [
                       ['Close', () => close(index)],
-                      tabs.length > 1 && [
-                        'Close All',
-                        () => {
-                          setTabs([])
-                          setQuery('')
-                          setPanel('Open')
-                          navigate(undefined, true)
-                        },
-                      ],
+                      tabs.length > 1 && ['Close All', closeAll],
                       tabs.length > 1 && [
                         'Close All But This',
                         () => {
@@ -1378,7 +1390,45 @@ function Workspace({
               </div>
             ))}
           </div>
-          <Action icon="plus" label="Open repository" click={() => show('Open')} />
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button aria-label="Open repository" title="Open repository">
+                <Icon name="plus" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start" className="w-[min(340px,95vw)]">
+              <div className="px-2 py-1.5 text-xs font-medium text-muted-foreground">
+                Recently opened
+              </div>
+              {recentIndices.slice(0, 10).map((index) => {
+                const item = targets[index]
+                return (
+                  <DropdownMenuItem key={ids[index]} onSelect={() => open(index)} title={item.path}>
+                    <FolderGit2 size={16} aria-hidden className="shrink-0" />
+                    <span className="min-w-0">
+                      <span className="block truncate">
+                        {hostName(item.host)} / {item.name}
+                      </span>
+                      <span className="block truncate text-xs text-muted-foreground" dir="rtl">
+                        <bdi>{item.path}</bdi>
+                      </span>
+                    </span>
+                  </DropdownMenuItem>
+                )
+              })}
+              {!recentIndices.length && (
+                <DropdownMenuItem disabled>No recent repositories</DropdownMenuItem>
+              )}
+              {browseFolders && (
+                <>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem onSelect={browseFolders}>
+                    <Icon name="folder" /> Browse folders
+                  </DropdownMenuItem>
+                </>
+              )}
+            </DropdownMenuContent>
+          </DropdownMenu>
           {narrow && visible && !overview && !target.bare && (
             <Button
               onClick={() => view(state.view === 'All Commits' ? 'Local Changes' : 'All Commits')}
@@ -1557,7 +1607,7 @@ function Workspace({
       <Dialog
         open={!!panel}
         onOpenChange={(open) => {
-          if (!open && launchDismissible) setPanel('')
+          if (!open) setPanel('')
         }}
       >
         <DialogContent
@@ -1584,24 +1634,16 @@ function Workspace({
             panelOpener.current = null
             if (opener?.isConnected && document.activeElement === document.body) opener.focus()
           }}
-          onEscapeKeyDown={(event) => {
-            if (!launchDismissible) event.preventDefault()
-          }}
-          onInteractOutside={(event) => {
-            if (!launchDismissible) event.preventDefault()
-          }}
         >
           <div className="header">
             <DialogTitle asChild>
               <strong>{panel === 'Open' ? 'Quick Launch' : panel}</strong>
             </DialogTitle>
-            {launchDismissible && (
-              <DialogClose asChild>
-                <Button title="Close" aria-label="Close">
-                  <Icon name="close" />
-                </Button>
-              </DialogClose>
-            )}
+            <DialogClose asChild>
+              <Button title="Close" aria-label="Close">
+                <Icon name="close" />
+              </Button>
+            </DialogClose>
           </div>
           {panel === 'Open' && standalone && browseFolders && (
             <BrowseFoldersAction

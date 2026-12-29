@@ -163,7 +163,12 @@ const relations = {
   incompatible: 'Incompatible',
   unknown: 'Unknown',
 }
-const icons = { same: Equal, behind: ArrowDown, ahead: ArrowUp, diverged: GitFork }
+const icons = {
+  same: Equal,
+  behind: ArrowDown,
+  ahead: ArrowUp,
+  diverged: GitFork,
+}
 function relationLabel(result: Comparison, detail = false) {
   if (
     result.relation === 'diverged' &&
@@ -490,7 +495,10 @@ function OverviewDetail({ props, view }: { props: CloneProps; view: GroupView })
                   · {files(side, true)}
                 </>
               ) : (
-                <>Offline{side.observedAt && ' · last seen ' + age(side.observedAt)}</>
+                <>
+                  Offline
+                  {side.observedAt && ' · last seen ' + age(side.observedAt)}
+                </>
               )}
             </div>
           </div>
@@ -566,7 +574,10 @@ export function Repositories(props: CloneProps) {
                 { value: 'different', label: 'Different tips' },
                 { value: 'dirty', label: 'Local changes' },
                 { value: 'offline', label: 'Offline' },
-                ...Object.entries(relations).map(([value, label]) => ({ value, label })),
+                ...Object.entries(relations).map(([value, label]) => ({
+                  value,
+                  label,
+                })),
               ]}
             />
             <Picker label="Branch" value={branch} change={setBranch} options={[all, ...branches]} />
@@ -680,11 +691,31 @@ export function Repositories(props: CloneProps) {
           )}
         </>
       ) : (
-        <p>
-          {props.loading
-            ? 'Checking repositories…'
-            : 'Link clones to review branches and local changes across hosts.'}
-        </p>
+        <>
+          <p>
+            {props.loading
+              ? 'Checking repositories…'
+              : 'Open a checkout to review it, or link clones to compare branches and local changes across hosts.'}
+          </p>
+          <div className="overflow-hidden rounded-lg border border-solid border-border">
+            {props.checkouts.map((item) => (
+              <button
+                key={identity(item)}
+                onClick={() => props.open(item)}
+                className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-accent"
+              >
+                <FolderGit2 size={17} aria-hidden className="shrink-0" />
+                <span className="min-w-0">
+                  <strong className="block truncate">
+                    {props.hostName(item.host)} / {item.name}
+                  </strong>
+                  <span className="block truncate text-xs text-muted-foreground">{item.path}</span>
+                </span>
+                <ChevronRight size={15} className="ml-auto shrink-0" aria-hidden />
+              </button>
+            ))}
+          </div>
+        </>
       )}
       <label className="clone-line clone-startup">
         <input
@@ -845,7 +876,8 @@ function SideCard({ side, props, index }: { side: Side; props: CloneProps; index
           </span>
           {!side.online && (
             <span>
-              Offline{side.observedAt && ' · stale observation from ' + age(side.observedAt)}
+              Offline
+              {side.observedAt && ' · stale observation from ' + age(side.observedAt)}
             </span>
           )}
         </div>

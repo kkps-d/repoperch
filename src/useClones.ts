@@ -69,12 +69,17 @@ export function pruneLocalClones(client: QueryClient, namespace: string, checkou
   }
 }
 
-type Pair = { ids: [string, string]; branches: [string, string]; revision: number }
+type Pair = {
+  ids: [string, string]
+  branches: [string, string]
+  revision: number
+}
 type View = 'checkout' | 'compare' | 'overview'
 type Options = Pick<CloneProps, 'current' | 'checkouts' | 'open' | 'hostName' | 'online'> & {
   namespace: string
   account?: Account
   direct: boolean
+  noTabs: boolean
   focus: (item: AnyCheckout) => void
 }
 function startup(key: string) {
@@ -94,12 +99,14 @@ export function useClones({
   online,
   hostName,
   direct,
+  noTabs,
   focus,
 }: Options) {
   const client = useQueryClient()
   const pref = 'forkette.' + namespace + '.clones'
   const [start, setStart] = useState(() => startup(pref + '.startup'))
-  const [view, setView] = useState<View>(() => (start && !direct ? 'overview' : 'checkout'))
+  const [selectedView, setView] = useState<View>(() => (start && !direct ? 'overview' : 'checkout'))
+  const view = noTabs && selectedView === 'checkout' ? 'overview' : selectedView
   useEffect(() => {
     function back() {
       setView('checkout')
@@ -192,7 +199,9 @@ export function useClones({
       members[0]
     return lead ? [{ group: g, lead }] : []
   })
-  const metadata = useQueries({ queries: leaders.map(({ lead }) => query(lead, undefined)) })
+  const metadata = useQueries({
+    queries: leaders.map(({ lead }) => query(lead, undefined)),
+  })
   const groupBranches: Record<string, string> = Object.create(null)
   for (const [index, { group }] of leaders.entries()) {
     const lead = leaders[index].lead
