@@ -1,6 +1,4 @@
-import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { createContext, useState, useRef } from 'react'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogClose, DialogContent, DialogTitle } from '@/components/ui/dialog'
 import { saveFile } from './saveFile'
@@ -8,53 +6,55 @@ import { useQuery } from '@tanstack/react-query'
 import { timelineQuery } from './data/queries'
 import { ReadState } from './ReadState'
 import type { Change, Checkout, Entry } from './data/model'
-import { Action, Icon } from './controls'
-import { FileIcon } from './FileIcon'
 import { MenuProvider, useMenu, copy } from './Menu'
 import { Diff, lines, sourceLine } from './Diff'
 import type { Props } from './Review'
-const badges: Record<string, [string, string]> = {
-  '?': ['+', 'Untracked'],
-  A: ['+', 'Added'],
-  D: ['−', 'Deleted'],
-  M: ['M', 'Modified'],
-  T: ['T', 'Type changed'],
-  '!': ['!', 'Conflict'],
-  R: ['R', 'Renamed'],
-  C: ['C', 'Copied'],
-}
-export function Status({ status }: { status: string }) {
-  const [symbol, label] = badges[status] ?? [status, status]
-  return (
-    <Badge className={'status status-' + label} role="img" aria-label={label} title={label}>
-      {symbol}
-    </Badge>
-  )
-}
+import { LiveTimeline } from './LiveTimeline'
+import { Status, TimelineHeader, type TimelineMode } from './TimelineChrome'
+export { Status } from './TimelineChrome'
 
-type Inspect = (file: Change, blame: boolean) => void
+export type FileRevision = { oid: string; generation: string; parent?: string; pathId?: string }
+type Inspect = (file: Change, blame: boolean, revision?: FileRevision) => void
 export const InspectFile = createContext<Inspect | undefined>(undefined)
+type LiveTools = {
+  supported: boolean
+  branch: string
+  head?: string
+  reveal: (oid: string, generation: string) => void
+}
+type HistoryRequest = {
+  file: Change
+  blame: boolean
+  opener: HTMLElement | null
+}
 export function FileTools({
   children,
+  live,
   target,
   state,
   update,
-}: Pick<Props, 'target' | 'state' | 'update'> & { children: React.ReactNode }) {
-  const [request, setRequest] = useState<{
-    file: Change
-    blame: boolean
-    start: number
-    opener: HTMLElement | null
-  }>()
-  if (target.live) return children
-  const inspect: Inspect = (file, blame) => {
+}: Pick<Props, 'target' | 'state' | 'update'> & {
+  children: React.ReactNode
+  live?: LiveTools
+}) {
+  const [request, setRequest] = useState<
+    HistoryRequest &
+      ({ kind: 'demo'; start: number } | { kind: 'live'; oid: string; revision?: FileRevision })
+  >()
+  if (target.live && !live?.supported) return children
+  const inspect: Inspect = (file, blame, revision) => {
+    const active = document.activeElement
+    const common = { file, blame, opener: active instanceof HTMLElement ? active : null }
+    if (target.live) {
+      const oid = revision?.oid ?? live?.head
+      if (oid) setRequest({ ...common, kind: 'live', oid, revision })
+      return
+    }
     const start =
       state.view === 'Local Changes' || state.compareLocal ? target.head : state.selected[0]
-    const active = document.activeElement
     setRequest({
-      file,
-      blame,
-      opener: active instanceof HTMLElement ? active : null,
+      ...common,
+      kind: 'demo',
       start:
         file.status === 'D' && state.view === 'All Commits'
           ? state.compareLocal
@@ -63,29 +63,46 @@ export function FileTools({
           : start,
     })
   }
+  const close = () => setRequest(undefined)
   return (
-    <InspectFile.Provider value={inspect}>
+    <InspectFile.Provider
+      value={target.live && state.view === 'Local Changes' && !live?.head ? undefined : inspect}
+    >
       {children}
       {request && (
-        <HistoryWindow
-          {...request}
-          target={target}
-          close={() => setRequest(undefined)}
-          reveal={(index) => {
-            setRequest(undefined)
-            update({
-              view: 'All Commits',
-              tab: 'Commit',
-              selected: [index],
-              compareLocal: false,
-              parent: 0,
-              scope: null,
-              expanded: false,
-              collapsed: false,
-              path: request.file.path,
-            })
-          }}
-        />
+        <HistoryWindow close={close} opener={request.opener}>
+          {request.kind === 'live' && target.live && live && (
+            <LiveTimeline
+              {...request}
+              target={target}
+              branch={live.branch}
+              reveal={(oid, generation) => {
+                close()
+                live.reveal(oid, generation)
+              }}
+            />
+          )}
+          {request.kind === 'demo' && !target.live && (
+            <Timeline
+              {...request}
+              target={target}
+              reveal={(index) => {
+                close()
+                update({
+                  view: 'All Commits',
+                  tab: 'Commit',
+                  selected: [index],
+                  compareLocal: false,
+                  parent: 0,
+                  scope: null,
+                  expanded: false,
+                  collapsed: false,
+                  path: request.file.path,
+                })
+              }}
+            />
+          )}
+        </HistoryWindow>
       )}
     </InspectFile.Provider>
   )
@@ -95,15 +112,22 @@ type HistoryProps = {
   start: number
   file: Change
   blame: boolean
-  close: () => void
   reveal: (index: number) => void
 }
-function HistoryWindow({ opener, ...props }: HistoryProps & { opener: HTMLElement | null }) {
+function HistoryWindow({
+  opener,
+  close,
+  children,
+}: {
+  opener: HTMLElement | null
+  close: () => void
+  children: React.ReactNode
+}) {
   return (
     <Dialog
       open
       onOpenChange={(open) => {
-        if (!open) props.close()
+        if (!open) close()
       }}
     >
       <DialogContent
@@ -125,9 +149,7 @@ function HistoryWindow({ opener, ...props }: HistoryProps & { opener: HTMLElemen
         }}
       >
         <DialogTitle className="sr-only">File history</DialogTitle>
-        <MenuProvider>
-          <Timeline {...props} />
-        </MenuProvider>
+        <MenuProvider>{children}</MenuProvider>
       </DialogContent>
     </Dialog>
   )
@@ -151,7 +173,7 @@ function Timeline(props: HistoryProps) {
   )
 }
 function Revisions({ target, file, blame, reveal, entries }: HistoryProps & { entries: Entry[] }) {
-  const [mode, setMode] = useState(blame ? 'Blame' : 'History')
+  const [mode, setMode] = useState<TimelineMode>(blame ? 'Blame' : 'History')
   const [position, setPosition] = useState(
     blame && entries.length > 1 && entries[0].file.status === 'D' ? 1 : 0,
   )
@@ -202,39 +224,13 @@ function Revisions({ target, file, blame, reveal, entries }: HistoryProps & { en
         }
       }}
     >
-      <div className="timeline-head">
-        <Action
-          icon="left"
-          label="Back to previous attribution"
-          disabled={!trail.length}
-          click={back}
-        />
-        <ToggleGroup
-          type="single"
-          aria-label="Revision view"
-          value={mode}
-          onValueChange={(value) => {
-            if (value) setMode(value)
-          }}
-        >
-          {['History', 'Blame', 'File'].map((m) => (
-            <ToggleGroupItem key={m} value={m}>
-              {m}
-            </ToggleGroupItem>
-          ))}
-        </ToggleGroup>
-        <FileIcon path={file.path} />
-        <strong className="truncate">{file.path}</strong>
-        <div className="actions">
-          <Icon name="branch" />
-          {target.branch}
-          <DialogClose asChild>
-            <Button title="Close history" aria-label="Close history">
-              <Icon name="close" />
-            </Button>
-          </DialogClose>
-        </div>
-      </div>
+      <TimelineHeader
+        mode={mode}
+        setMode={setMode}
+        path={file.path}
+        branch={target.branch}
+        back={trail.length ? back : undefined}
+      />
       {selected && commit ? (
         <>
           <div className="time-strip">

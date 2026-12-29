@@ -30,6 +30,14 @@ Use the selected traversal's ordered commit IDs. For Current Branch, retain comm
 
 For path and diff scans, feed up to 256 or 64 IDs respectively to `git diff-tree --stdin --root -r -m --first-parent --raw -z`. Compare merge commits to the first parent. Keep rename detection bounded, match either path and disable external diff and text conversion. For changed text, escape the literal operand of Git's `-G` and fold ASCII letters. Parse NUL-delimited filenames separately from object IDs. Skip unavailable first parents, flag incomplete coverage and never present a shallow boundary as a new file.
 
+## Revision files
+
+Validate the checkout, frozen generation and reachable commit before reading. Resolve opaque path IDs to raw bytes issued for this checkout. Walk directory segments by exact byte equality in the output of `git ls-tree -z --full-tree`, starting at the pinned commit and descending only through tree objects. Page the directory with folders first. Read the selected object's size with `cat-file -s` before requesting its blob. Never turn a display path into a filesystem read. Bound text previews to 1 MiB. Preserve BOM and line endings in downloads.
+
+For file history, walk backward from the pin in bounded batches of commits. Parse recursive NUL-delimited raw diffs with rename detection enabled. Compare the destination path to the current raw name. At a rename, continue from the previous name. Stop at creation to avoid joining unrelated files with the same name. At a clean merge, follow a parent that already contains the merged file. For a resolution, compare against the first parent. A shallow boundary ends the scan with an incomplete flag. Use existing comparison handles for the viewer.
+
+For blame, request a bounded line range with `git blame --line-porcelain --no-textconv` at the full commit ID. Pass the validated UTF-8 path as one argument after `--`. Parse escaped original filenames, original line numbers, author timestamps and boundary metadata. Check the output against the pinned blob and the authorized traversal. Report unsupported paths and binary content explicitly. Neither blame nor file history reads unstaged source.
+
 ## Bounded execution
 
 Use one active status scan per checkout and share in-flight immutable reads within the same authorization scope. Start with four Git workers per host. Give interactive reads priority over background scans. Cancel obsolete work when the final subscriber leaves. Apply a 10-second deadline per Git invocation, including each bounded search read, then terminate the worker tree and report a retryable timeout. Never convert an interrupted stream into an empty result.

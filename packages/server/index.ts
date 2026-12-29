@@ -33,6 +33,7 @@ import {
 import { scan, type Snapshot } from './status.ts'
 import { preview } from './diff.ts'
 import { historyReader, readRefs, symbolicHead } from './history.ts'
+import { fileReader } from './files.ts'
 import { navigatorData, type LinkResolver } from './navigator.ts'
 import { observeClone } from './clones.ts'
 import { createRepositoryEvents } from './events.ts'
@@ -86,6 +87,15 @@ const commitChangesQuery = z.strictObject({
   ...commitQuery.shape,
   parent: integer(1, 65535).optional(),
 })
+const revisionFile = { generation: id, oid: oidSchema, pathId: id }
+const treeQuery = z.strictObject({
+  ...revisionFile,
+  ...paging,
+  pathId: id.optional(),
+})
+const blobQuery = z.strictObject(revisionFile)
+const fileHistoryQuery = z.strictObject({ ...revisionFile, ...paging })
+const blameQuery = z.strictObject({ ...revisionFile, ...paging })
 const invalid = () => new ReadError(400, 'INVALID_QUERY', 'Invalid request parameters.')
 const forbidden = () => new ReadError(403, 'FORBIDDEN', 'This request is not authorized.')
 const loopback = /^(?:localhost|127\.0\.0\.1|\[::1\])(?::\d{1,5})?$/i
@@ -121,6 +131,7 @@ export async function createGitService(options: Options & LocalOptions) {
   })
   const git = await gitReader(options.gitPath, options.exactSafeDirectory)
   const history = historyReader(git)
+  const files = fileReader(git, history)
   const events = createRepositoryEvents()
   server.addHook('preClose', async () => events.close())
   const repositories = new Map<string, Repository>()
@@ -304,6 +315,7 @@ export async function createGitService(options: Options & LocalOptions) {
         'diff',
         'history',
         'search',
+        'files',
         'navigator',
         'events',
         'clones',
@@ -424,8 +436,52 @@ export async function createGitService(options: Options & LocalOptions) {
       target,
       generation: result.traversal.generation,
     })
-    history.issue(result.traversal, data.items, result.pairs)
+    history.issue(result.traversal, data.items, result.pairs, result.rawPaths)
     return envelope(data, repo.checkout.target, result.traversal.generation)
+  })
+  function pinnedFile<T>(
+    request: FastifyRequest,
+    reply: FastifyReply,
+    query: { generation: string; oid: string; pathId?: string },
+    read: (input: Parameters<typeof files.tree>[0], path: Buffer | undefined) => Promise<T>,
+  ) {
+    return whileConnected(reply, async (signal) => {
+      const repo = await authorized(registeredRequest(request), signal)
+      const { generation, oid, pathId } = query
+      const traversal = await history.pin(repo, generation, oid, signal)
+      const target = repo.checkout.target
+      const path =
+        pathId && (history.path(repo, pathId) ?? previous.get(target.worktree)?.paths.get(pathId))
+      if (pathId && !path)
+        throw new ReadError(
+          404,
+          'PATH_MISSING',
+          'This path is unavailable in the selected revision.',
+        )
+      const result = await read({ repo, traversal, oid, signal }, path || undefined)
+      await authorized(repo, signal)
+      await history.pin(repo, generation, oid, signal)
+      return envelope(result, target, generation)
+    })
+  }
+  server.get(targetPath + '/tree', async (request, reply) => {
+    const query = treeQuery.parse(request.query)
+    return pinnedFile(request, reply, query, (input, path) => files.tree(input, path, query))
+  })
+  server.get(targetPath + '/blob', async (request, reply) =>
+    pinnedFile(request, reply, blobQuery.parse(request.query), (input, path) =>
+      files.blob(input, path!),
+    ),
+  )
+  server.get(targetPath + '/file-history', async (request, reply) => {
+    const query = fileHistoryQuery.parse(request.query)
+    return pinnedFile(request, reply, query, (input, path) =>
+      files.fileHistory(input, path!, query),
+    )
+  })
+  server.get(targetPath + '/blame', async (request, reply) => {
+    const query = blameQuery.parse(request.query)
+    return pinnedFile(request, reply, query, (input, path) => files.blame(input, path!, query))
   })
   server.get(targetPath + '/events', async (request, reply) => {
     empty.parse(request.query)

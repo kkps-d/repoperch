@@ -4,6 +4,8 @@ import { headSchema, upstreamSchema } from './history.ts'
 export * from './history.ts'
 export * from './groups.ts'
 export * from './clones.ts'
+export * from './files.ts'
+export * from './changes.ts'
 
 const id = z.string().min(1)
 export const targetSchema = z.object({ host: id, repo: id, worktree: id })
@@ -38,16 +40,6 @@ export const statusSchema = z.object({
   operation: z.string().nullable(),
 })
 export const sideSchema = z.enum(['staged', 'unstaged', 'conflict'])
-export const changeSchema = z.object({
-  pathId: id,
-  displayPath: id,
-  previousPath: id.optional(),
-  kind: z.enum(['add', 'modify', 'delete', 'rename', 'copy', 'type', 'conflict', 'untracked']),
-  oldMode: id.nullable(),
-  newMode: id.nullable(),
-  comparisonId: id,
-  conflictPairs: z.array(z.object({ left: id, right: id, comparisonId: id })).optional(),
-})
 const endpointSchema = z.object({
   label: id,
   version: id,
@@ -96,7 +88,6 @@ export type Host = z.infer<typeof hostSchema>
 export type Checkout = z.infer<typeof checkoutSchema>
 export type Status = z.infer<typeof statusSchema>
 export type Side = z.infer<typeof sideSchema>
-export type Change = z.infer<typeof changeSchema>
 export type Diff = z.infer<typeof diffSchema>
 export type Issue = z.infer<typeof issueSchema>
 export type Page<T> = { items: T[]; nextCursor: string | null }

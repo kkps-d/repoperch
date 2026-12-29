@@ -30,4 +30,10 @@ Returning to a single selection keeps Changes active, restores its parent baseli
 
 In the browser, open a dialog over the original workspace. History shows one revision against its parent. File shows the snapshot. Blame links each line to its origin. Move with Up/Down or use a timeline marker. Follow an attribution and use Alt+Left to restore the previous attribution and scroll offset. Reveal in Forkette returns to the graph with the correct commit selected. Escape dismisses the top layer. Stack revisions over the reader at narrow widths.
 
-The fixture follows the parent with matching content at merges, otherwise the first parent. It follows the current path for up to 200 changes. Earlier origins are unknown and rename tracking awaits the Git adapter.
+The demo fixture follows the parent with matching content at merges, otherwise the first parent. It follows the current path for up to 200 changes. Live history uses native Git to track detected renames and attribute lines at the pinned revision. Use the historical path belonging to the selected revision when opening a diff, source or blame. A local tracked file starts from committed HEAD. An untracked file has no committed history.
+
+## Revision tree
+
+Show File Tree alongside Commit and Changes when the host supports revision files. **Show File Tree** on a graph row selects that revision. **Show in File Tree** on a changed file opens its containing folders and reveals the exact file at the selected commit. Omit this action for deletions.
+
+Keep directories collapsed until expanded or required to reveal a path. Retain file icons, fit long names with a full-path tooltip and display a read-only viewer beside the tree. On a narrow screen provide a route back to the tree. Keep the file selection scoped to the checkout as the revision changes. If the selected path is absent, explain that it is missing and keep the previous path available for a return visit. Discard obsolete responses on a revision or checkout change.

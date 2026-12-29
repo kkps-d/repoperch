@@ -1,0 +1,36 @@
+.revision-tree .file-list[hidden] {
+  display: none;
+}
+.revision-tree-rows {
+  flex: 1;
+  padding: 4px 8px 8px;
+}
+.revision-tree-more {
+  margin-block: 4px;
+  color: var(--muted-foreground);
+}
+.revision-blob-info {
+  overflow: auto;
+  white-space: nowrap;
+}
+.revision-source {
+  display: flex;
+  flex: 1;
+  align-items: flex-start;
+}
+.revision-source pre {
+  font: inherit;
+  margin: 0;
+  white-space: pre;
+}
+.revision-source .revision-line-numbers {
+  position: sticky;
+  left: 0;
+  flex: none;
+  min-width: 42px;
+  padding: 0 9px 0 6px;
+  background: var(--background);
+  color: var(--muted-foreground);
+  text-align: right;
+  user-select: none;
+}

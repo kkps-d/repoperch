@@ -53,7 +53,11 @@ The browser uses a server-sent event stream and periodically checks for missed e
 
 In **All Commits**, select the sidebar magnifier, choose a search mode and press Enter. Commit Message also accepts a commit ID prefix. Search the whole repository or just the current branch. Click a changed path on **Commit** to expand its diff, or use its adjacent icon to open the same file in **Changes**.
 
-For simulated blame, file history and scenario controls, open [demo mode](http://127.0.0.1:5173/?demo=1). Demo fixtures do not access the repositories.
+Select **File Tree** to browse a commit's snapshot. Right-click a changed file and choose **Show in File Tree** to open its containing folders. Select another commit to see the same path at that revision.
+
+Right-click a tracked file and choose **History…** or **Blame/Timeline…**. Switch between the revision diff, source and attribution. Click a line's attribution to follow its origin, press **Alt+Left** to go back, or choose **Reveal in Forkette** to select the commit in the graph. From Local Changes, history starts at committed HEAD. Update both the gateway and native agents to use these reads on the LAN.
+
+For simulated revision comparisons and scenario controls, open [demo mode](http://127.0.0.1:5173/?demo=1). Demo fixtures do not access the repositories.
 
 ## Compare clones
 
@@ -71,6 +75,7 @@ The [comparison rules](SPEC/clone-comparison.md) use local Git data only. The ga
 - Use trusted repositories in both modes. Forkette offers read-only review through its UI and API. The local service, native agent and Git run with your account's permissions and support ordinary writable checkouts. Keep the unauthenticated local ports private.
 - Register standard repositories, linked worktrees and initialized submodules using the standard .git/modules layout. The service rejects local config includes, clean/process filters, alternate object stores and non-UTF-8 filenames. It skips submodule changes. System and user Git settings are disabled, so ignored paths and line endings may differ from your terminal.
 - Binary files are identified without displaying their contents. The default preview limit is 2 MiB per side and 10,000 lines. **Load Diff** raises these limits to 8 MiB and 40,000 lines. Large or slow comparisons can remain unavailable.
+- Snapshot text and blame are limited to 1 MiB per file. Blame requires a UTF-8 path and UTF-8 text. File history follows renames detected by Git. A shallow clone may only contain part of a file's history.
 
 ## Verify
 

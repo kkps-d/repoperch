@@ -113,6 +113,23 @@ async function openHistory(page: Page) {
   return graph
 }
 
+test('reveals the origin of a line from a merged snapshot in the full graph', async ({ page }) => {
+  const graph = await openHistory(page)
+  await graph.getByText('Merge topic for review').click({ button: 'right' })
+  await page.getByRole('menuitem', { name: 'Show File Tree' }).click()
+  const file = page.locator('[data-tree-entry]').filter({ hasText: 'feature.txt' })
+  await file.click()
+  await expect(page.locator('[aria-label="Snapshot file"]')).toContainText('from topic branch')
+  await file.click({ button: 'right' })
+  await page.getByRole('menuitem', { name: 'Blame/Timeline…' }).click()
+  const dialog = page.getByRole('dialog', { name: 'File history' })
+  await expect(dialog.locator('.attribution')).toContainText('from topic branch')
+  await dialog.getByRole('button', { name: /Line 1 attributed/ }).click({ button: 'right' })
+  await page.getByRole('menuitem', { name: 'Reveal in Forkette' }).click()
+  await expect(dialog).toHaveCount(0)
+  await expect(graph.locator('[aria-selected=true]')).toContainText('Topic change')
+})
+
 test('commit search submits on Enter and links results to the full graph and inspector', async ({
   page,
 }) => {

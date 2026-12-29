@@ -22,10 +22,11 @@ import type {
 import { commitChangesQuery, inspectionQuery } from './data/queries'
 import { ApiError } from './data/live'
 import { ReadState } from './ReadState'
+import { RevisionTree } from './RevisionTree'
 import { useContext, useMemo } from 'react'
 import { saveFile } from './saveFile'
 import { Diff, RemoteDiff, lines, sourceLine } from './Diff'
-import { InspectFile, Status } from './Timeline'
+import { InspectFile, Status, type FileRevision } from './Timeline'
 import { FileIcon } from './FileIcon'
 import { useMenu, copy } from './Menu'
 import { useState, useLayoutEffect, useRef, type Dispatch, type SetStateAction } from 'react'
@@ -62,6 +63,7 @@ function FileRow({
   choose,
   preview,
   expanded,
+  revision,
 }: {
   mode?: ViewMode
   depth?: number
@@ -74,6 +76,7 @@ function FileRow({
   choose: () => void
   preview?: () => void
   expanded?: boolean
+  revision?: FileRevision
 }) {
   const menu = useMenu()
   const inspect = useContext(InspectFile)
@@ -83,8 +86,9 @@ function FileRow({
         if (!selected) selectRow?.()
         menu(event, [
           ['Open', open ?? choose],
-          !!inspect && file.status !== '?' && ['Blame/Timeline…', () => inspect(file, true)],
-          !!inspect && file.status !== '?' && ['History…', () => inspect(file, false)],
+          !!inspect &&
+            file.status !== '?' && ['Blame/Timeline…', () => inspect(file, true, revision)],
+          !!inspect && file.status !== '?' && ['History…', () => inspect(file, false, revision)],
           !!reveal && file.status !== 'D' && ['Show in File Tree', reveal],
           null,
           !file.remote && [
@@ -145,6 +149,7 @@ function CommitFiles({
   open,
   reveal,
   render,
+  revision,
   ...props
 }: Pick<Props, 'target' | 'preview' | 'setPreview'> & {
   files: Change[]
@@ -152,6 +157,7 @@ function CommitFiles({
   open: (file: Change) => void
   reveal?: (file: Change) => void
   render: (file: Change, preview: boolean) => React.ReactNode
+  revision?: FileRevision
 }) {
   const [expanded, setExpanded] = useState(new Set<string>())
   const [active, setActive] = useState('')
@@ -202,6 +208,7 @@ function CommitFiles({
               <FileRow
                 root={props.target.path}
                 file={file}
+                revision={revision}
                 selected={false}
                 expanded={isOpen}
                 reveal={reveal && (() => reveal(file))}
@@ -312,9 +319,10 @@ function Files({
   preview,
   children,
   review,
+  revision,
 }: {
   root: string
-  reveal?: (path: string) => void
+  reveal?: (file: Change) => void
   sections: Record<string, Change[]>
   chosen?: Change
   choose: (file: Change, side: string) => void
@@ -322,6 +330,7 @@ function Files({
   preview: boolean
   children: (file: Change, side: string) => React.ReactNode
   review?: boolean
+  revision?: FileRevision
 }) {
   const [filter, setFilter] = useState('')
   const [folded, setFolded] = useState<string[]>([])
@@ -550,14 +559,19 @@ function Files({
                           )
                         }
                         const { file, depth } = entry
+                        const path = file.remote?.pathId ?? file.path
+                        const key = revision
+                          ? `${revision.generation}:${revision.oid}:${revision.parent}:${path}`
+                          : path
                         return (
                           <FileRow
                             mode={mode}
                             depth={depth}
                             root={root}
+                            revision={revision}
                             selectRow={() => choose(file, name)}
-                            reveal={reveal ? () => reveal(file.path) : undefined}
-                            key={file.remote?.pathId ?? file.path}
+                            reveal={reveal ? () => reveal(file) : undefined}
+                            key={key}
                             file={file}
                             selected={file === current?.file}
                             choose={() => {
@@ -749,9 +763,20 @@ export function LiveInspector({
       : message?.startsWith(commit?.subject + '\n')
         ? message.slice((commit?.subject ?? '').length).trimStart()
         : message
-  const tab = state.tab === 'Changes' ? 'Changes' : 'Commit'
+  const tab = state.tab === 'File Tree' && !target.filesEnabled ? 'Commit' : state.tab
   const parents = commit?.parents ?? []
   const parent = Math.min(state.parent, Math.max(0, parents.length - 1))
+  const revision = { oid, parent: parents[parent], generation }
+  function revealPath(file: Change) {
+    if (!target.filesEnabled || !file.remote) return
+    update({
+      tab: 'File Tree',
+      collapsed: false,
+      path: file.remote.pathId,
+      treeDisplayPath: file.path,
+      treeDirectoryPathIds: file.remote.directoryPathIds ?? [],
+    })
+  }
   const paths = useQuery({
     ...commitChangesQuery(
       target,
@@ -760,7 +785,7 @@ export function LiveInspector({
       renewal,
       parents.length ? parent + 1 : undefined,
     ),
-    enabled: !!commit && !state.collapsed,
+    enabled: !!commit && !state.collapsed && tab !== 'File Tree',
   })
   const files = paths.data ?? []
   const detailsScroll = useRef<HTMLDivElement>(null)
@@ -794,15 +819,17 @@ export function LiveInspector({
     <section className={'inspector ' + (state.collapsed ? 'collapsed' : '')}>
       <Tabs
         value={tab}
-        onValueChange={(value) =>
-          update({ tab: value === 'Changes' ? 'Changes' : 'Commit', collapsed: false })
-        }
+        onValueChange={(value) => {
+          const next = inspectorTabs.find((tab) => tab === value)
+          if (next) update({ tab: next, collapsed: false })
+        }}
       >
         <div className="tabs">
           {back && <Action icon="left" label="Back to previous commit" click={back} />}
           <TabsList aria-label="Commit inspector" className="h-full">
             <TabsTrigger value="Commit">Commit</TabsTrigger>
             <TabsTrigger value="Changes">Changes</TabsTrigger>
+            {target.filesEnabled && <TabsTrigger value="File Tree">File Tree</TabsTrigger>}
           </TabsList>
           <div className="actions">
             <Action
@@ -819,7 +846,37 @@ export function LiveInspector({
         </div>
         <TabsContent value={tab} className="inspector-tab-content">
           {!state.collapsed &&
-            (!commit ? (
+            (tab === 'File Tree' ? (
+              <>
+                <div className="revisions">
+                  <div>
+                    <code title={oid}>{oid.slice(0, 12)}</code>
+                    <strong className="truncate" title={commit?.subject}>
+                      {commit?.subject}
+                    </strong>
+                  </div>
+                </div>
+                <RevisionTree
+                  snapshot={{ target, generation, oid, renewal, restart }}
+                  selection={
+                    state.path
+                      ? {
+                          pathId: state.path,
+                          displayPath: state.treeDisplayPath ?? state.path,
+                          directoryPathIds: state.treeDirectoryPathIds ?? [],
+                        }
+                      : undefined
+                  }
+                  choose={(entry) =>
+                    update({
+                      path: entry.pathId,
+                      treeDisplayPath: entry.displayPath,
+                      treeDirectoryPathIds: entry.directoryPathIds,
+                    })
+                  }
+                />
+              </>
+            ) : !commit ? (
               <ReadState result={detail} label="commit" retry={retry(detail.error)} />
             ) : tab === 'Commit' ? (
               <div className="commit-detail scroll" ref={detailsScroll}>
@@ -885,8 +942,10 @@ export function LiveInspector({
                 <CommitFiles
                   {...props}
                   target={target}
-                  key={oid + ':' + parent}
+                  key={generation + ':' + oid + ':' + renewal + ':' + parent}
                   files={files}
+                  revision={revision}
+                  reveal={target.filesEnabled ? revealPath : undefined}
                   comparison={comparison}
                   open={(file) => update({ historyPath: file.remote?.pathId, tab: 'Changes' })}
                   render={(file, preview) =>
@@ -928,6 +987,8 @@ export function LiveInspector({
                     root={target.path}
                     sections={{ Changes: files }}
                     chosen={chosen}
+                    revision={revision}
+                    reveal={target.filesEnabled ? revealPath : undefined}
                     choose={(file) => update({ historyPath: file.remote?.pathId })}
                     preview={props.preview}
                     show={() => props.setPreview(true)}
@@ -1151,7 +1212,7 @@ export function Inspector(
                   reveal={
                     snapshot || pair || localComparison
                       ? undefined
-                      : (path) => update({ tab: 'File Tree', path })
+                      : (file) => update({ tab: 'File Tree', path: file.path })
                   }
                   sections={{ [snapshot ? 'File Tree' : 'Changes']: files }}
                   chosen={chosen}

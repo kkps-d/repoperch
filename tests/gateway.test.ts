@@ -15,6 +15,10 @@ import {
   envelopeSchema,
   historyPageSchema,
   searchPageSchema,
+  treePageSchema,
+  revisionBlobSchema,
+  fileHistoryPageSchema,
+  blamePageSchema,
   locationsSchema,
   pairingSchema,
   sessionSchema,
@@ -383,6 +387,26 @@ test('routes two real Git agents independently and persists offline registration
       expect(envelopeSchema(searchPageSchema).parse(search.body).data.items).toEqual([
         expect.objectContaining({ subject: 'initial change on host ' + index, paths: ['app.txt'] }),
       ])
+      const pin = new URLSearchParams({ generation: generation!, oid: data.items[0].oid })
+      const base = api + targetPath(targets[index])
+      const tree = await fixture.send(base + '/tree?' + pin)
+      const entry = envelopeSchema(treePageSchema).parse(tree.body).data.items[0]
+      expect(entry.name).toBe('app.txt')
+      pin.set('pathId', entry.pathId)
+      const blob = await fixture.send(base + '/blob?' + pin)
+      const history = await fixture.send(base + '/file-history?' + pin)
+      const blame = await fixture.send(base + '/blame?' + pin)
+      expect(envelopeSchema(revisionBlobSchema).parse(blob.body).data.text).toBe(
+        data.items[0].subject,
+      )
+      expect(envelopeSchema(fileHistoryPageSchema).parse(history.body).data.items[0].oid).toBe(
+        data.items[0].oid,
+      )
+      expect(envelopeSchema(blamePageSchema).parse(blame.body).data.items[0].text).toBe(
+        data.items[0].subject,
+      )
+      const other = api + targetPath(targets[1 - index])
+      expect((await fixture.send(other + '/blob?' + pin)).status).toBe(410)
     }
     const wrong = { ...first, host: second.host }
     expect((await fixture.send(api + targetPath(wrong) + '/status')).status).toBe(404)

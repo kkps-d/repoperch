@@ -1,9 +1,33 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 import { mockProvider } from '../src/data/mock'
+import { checkout } from '../src/data/live'
 import { identity, type Checkout } from '../src/data/model'
 import { initialWorkspace, restore, serialize, type Page, type Workspace } from '../src/workspace'
 
 describe('workspace persistence', () => {
+  test('only restores revision trees on hosts advertising file reads', () => {
+    const target = checkout(
+      {
+        name: 'app',
+        displayPath: '/app',
+        objectFormat: 'sha1',
+        bare: false,
+        target: { host: 'local', repo: 'app', worktree: 'main' },
+      },
+      true,
+    )
+    const state = restore([target], [0])
+    const selection = {
+      tab: 'File Tree' as const,
+      path: 'b'.repeat(64),
+      treeDisplayPath: 'lib/code.ts',
+      treeDirectoryPathIds: ['a'.repeat(64)],
+    }
+    Object.assign(state.pages[0], selection)
+    const saved = serialize([target], state)
+    expect(restore([target], [], saved).pages[0]).toMatchObject(selection)
+    expect(restore([{ ...target, filesEnabled: false }], [], saved).pages[0].tab).toBe('Commit')
+  })
   let targets: Checkout[]
   let defaults: number[]
   let initial: Workspace

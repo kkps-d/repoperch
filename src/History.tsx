@@ -179,6 +179,9 @@ export function History({
       selection: {
         historyOid: oid,
         historyPath: state.historyPath,
+        path: state.path,
+        treeDisplayPath: state.treeDisplayPath,
+        treeDirectoryPathIds: state.treeDirectoryPathIds,
         parent: state.parent,
         tab: state.tab,
       },
@@ -256,6 +259,7 @@ export function History({
           }}
         >
           <HistoryGraph
+            filesEnabled={target.filesEnabled}
             search={search}
             rows={rows}
             first={first}
@@ -307,6 +311,7 @@ export function History({
 }
 
 function HistoryGraph({
+  filesEnabled,
   search,
   rows,
   first,
@@ -322,6 +327,7 @@ function HistoryGraph({
   loading,
   hasNext,
 }: {
+  filesEnabled: boolean
   search?: SearchHighlights
   rows: GraphRow[]
   first: HistoryPage
@@ -332,7 +338,7 @@ function HistoryGraph({
   revealed: (reveal: undefined) => void
   choose: (oid: string) => void
   visible: (end: number) => void
-  inspect: (tab: 'Commit' | 'Changes') => void
+  inspect: (tab: 'Commit' | 'Changes' | 'File Tree') => void
   expand: () => void
   loading: boolean
   hasNext: boolean
@@ -392,6 +398,7 @@ function HistoryGraph({
       [
         ['Open Commit', () => inspect('Commit')],
         ['Show Changes', () => inspect('Changes')],
+        filesEnabled && ['Show File Tree', () => inspect('File Tree')],
         null,
         ['Copy Subject', () => copy(row.subject)],
         ['Copy Commit SHA', () => copy(row.oid)],

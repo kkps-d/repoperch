@@ -26,6 +26,7 @@ export type Snapshot = {
   status: Status
   changes: Record<Side, Change[]>
   pairs: Map<string, Pair>
+  paths: Map<string, Buffer>
 }
 
 const nonce = randomUUID()
@@ -181,6 +182,7 @@ async function scanOnce(git: Git, repo: Repository, signal?: AbortSignal): Promi
     conflict: [],
   }
   const versions: string[] = []
+  const paths = new Map<string, Buffer>()
   const pending: { change: Change; pairs: Pair[] }[] = []
   const distinct = new Set<string>()
   for (let index = 0; index < records.length; index++) {
@@ -199,6 +201,7 @@ async function scanOnce(git: Git, repo: Repository, signal?: AbortSignal): Promi
     const previous = type === '2' ? records[++index] : undefined
     if (!raw || (type === '2' && !previous)) throw unavailable()
     const pathId = hash(checkout.target.worktree, raw)
+    paths.set(pathId, Buffer.from(raw))
     distinct.add(pathId)
     function add(side: Side, kind: Change['kind'], pairs: Pair[]) {
       const { left, right } = pairs[0]
@@ -210,7 +213,11 @@ async function scanOnce(git: Git, repo: Repository, signal?: AbortSignal): Promi
         oldMode: left?.mode ?? null,
         newMode: right?.mode ?? null,
       }
-      if (side === 'staged' && previous) change.previousPath = display(previous)
+      if (side === 'staged' && previous) {
+        change.previousPath = display(previous)
+        change.previousPathId = hash(checkout.target.worktree, previous)
+        paths.set(change.previousPathId, Buffer.from(previous))
+      }
       changes[side].push(change)
       pending.push({ change, pairs })
     }
@@ -278,5 +285,5 @@ async function scanOnce(git: Git, repo: Repository, signal?: AbortSignal): Promi
     change.comparisonId = handles[0].comparisonId
     if (change.kind === 'conflict') change.conflictPairs = handles
   }
-  return { status, changes, pairs }
+  return { status, changes, pairs, paths }
 }

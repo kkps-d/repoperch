@@ -39,6 +39,8 @@ const pageSchema = z.object({
   parent: index,
   scope: index.nullable(),
   path: z.string(),
+  treeDisplayPath: z.string().optional(),
+  treeDirectoryPathIds: z.array(z.string()).optional(),
   side: z.string(),
   file: z.string(),
   historyOid: z
@@ -46,7 +48,10 @@ const pageSchema = z.object({
     .regex(/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/)
     .optional(),
   historyPath: z.string().optional(),
-  stashOid: z.string().regex(/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/).optional(),
+  stashOid: z
+    .string()
+    .regex(/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/)
+    .optional(),
   filter: z.string(),
   search: z.string(),
   mode: z.enum(['Refs', ...searchModes]),
@@ -124,7 +129,10 @@ export function restore(
           stashOid: value.stashOid,
           historyPath: value.historyPath,
           view: t.bare || !value.initialized ? 'All Commits' : value.view,
-          tab: value.tab === 'File Tree' ? 'Commit' : value.tab,
+          tab: value.tab === 'File Tree' && !t.filesEnabled ? 'Commit' : value.tab,
+          path: t.filesEnabled ? value.path : '',
+          treeDisplayPath: value.treeDisplayPath,
+          treeDirectoryPathIds: value.treeDirectoryPathIds,
           parent: value.parent,
           expanded: !!value.historyOid && value.expanded,
           collapsed: value.collapsed,

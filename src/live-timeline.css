@@ -1,0 +1,50 @@
+.timeline-reader {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  background: var(--background);
+}
+
+.timeline-reader-tools,
+.timeline-reader-tools form {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.timeline-reader-tools {
+  padding: 4px 10px;
+  border-bottom: 1px solid var(--border);
+  color: var(--muted-foreground);
+}
+
+.timeline-reader-tools input {
+  width: 7ch;
+  padding: 2px 4px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--card);
+  color: var(--foreground);
+}
+
+.timeline-reader .attribution {
+  flex: 1;
+}
+
+.timeline-reader .origin {
+  flex-shrink: 0;
+}
+
+.timeline-reader .line[data-highlighted='true'] {
+  background: var(--accent);
+  box-shadow: inset 2px 0 var(--primary);
+}
+
+.timeline-note {
+  padding: 6px 12px;
+  color: var(--muted-foreground);
+  font-size: 12px;
+}

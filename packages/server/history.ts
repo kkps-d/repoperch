@@ -182,7 +182,7 @@ type RefState = Omit<Awaited<ReturnType<typeof readRefs>>, 'names' | 'worktrees'
 type Lane = { oid: string; color: number }
 type Checkpoint = { offset: number; lanes: Lane[]; color: number }
 type Cursor = Checkpoint & { limit: number }
-type Traversal = RefState & {
+export type Traversal = RefState & {
   nonce: string
   target: string
   updated: number
@@ -215,7 +215,7 @@ const metadataSuffix = {
   message: '%x00%B',
   author: '%x00%ae',
 }
-async function metadata(
+export async function metadata(
   git: Git,
   repo: Repository,
   oids: string[],
@@ -362,13 +362,34 @@ function branchOrder(traversal: Traversal) {
   return order
 }
 
-function pathLabel(raw: Buffer) {
-  return isUtf8(raw)
-    ? display(raw.toString())
-    : Array.from(raw, (byte) => '\\x' + byte.toString(16).padStart(2, '0')).join('')
+export function pathLabel(raw: Buffer) {
+  return raw
+    .toString('latin1')
+    .split('/')
+    .map((part) => {
+      const bytes = Buffer.from(part, 'latin1')
+      return isUtf8(bytes)
+        ? display(bytes.toString())
+        : Array.from(bytes, (byte) => '\\x' + byte.toString(16).padStart(2, '0')).join('')
+    })
+    .join('/')
 }
 
-function* rawChanges(output: Buffer, width: number, singleOid?: string) {
+type RawChange = {
+  oid: string
+  oldMode: string
+  newMode: string
+  oldId: string
+  newId: string
+  kind: string
+  path: Buffer
+  previous?: Buffer
+}
+export function* rawChanges(
+  output: Buffer,
+  width: number,
+  singleOid?: string,
+): Generator<RawChange> {
   let start = 0
   function read() {
     const end = output.indexOf(0, start)
@@ -467,6 +488,8 @@ export function historyReader(git: Git) {
   const cursors = new Map<string, Traversal>()
   const searchCursors = new Map<string, { key: string; offset: number }>()
   const comparisons = new Map<string, { traversal: Traversal; pair: Pair }>()
+  const paths = new Map<string, { target: string; path: Buffer }>()
+  let pathBytes = 0
   const changeLists = new Map<
     string,
     {
@@ -474,6 +497,7 @@ export function historyReader(git: Git) {
       key: string
       items: Change[]
       pairs: Map<string, Pair>
+      rawPaths: Map<string, { path: Buffer; previous?: Buffer }>
     }
   >()
 
@@ -492,6 +516,45 @@ export function historyReader(git: Git) {
     for (const traversal of traversals.values()) {
       if (Date.now() - traversal.updated > idle) discard(traversal)
     }
+  }
+
+  function deletePath(id: string, path: Buffer) {
+    paths.delete(id)
+    pathBytes -= path.length
+  }
+
+  function rememberPath(target: string, path: Buffer) {
+    const id = hash(target, path)
+    const prior = paths.get(id)
+    if (prior) deletePath(id, prior.path)
+    while (paths.size >= 50000 || pathBytes + path.length > 16 * MiB) {
+      const [oldest, entry] = paths.entries().next().value!
+      deletePath(oldest, entry.path)
+    }
+    paths.set(id, { target, path: prior?.path ?? Buffer.from(path) })
+    pathBytes += path.length
+    return id
+  }
+
+  function pathInfo(target: string, path: Buffer, remember = true) {
+    const id = (raw: Buffer) => (remember ? rememberPath(target, raw) : hash(target, raw))
+    const directoryPathIds: string[] = []
+    for (let slash = path.indexOf(47); slash >= 0; slash = path.indexOf(47, slash + 1)) {
+      directoryPathIds.push(id(path.subarray(0, slash)))
+    }
+    return {
+      pathId: id(path),
+      displayPath: pathLabel(path),
+      directoryPathIds,
+    }
+  }
+
+  function path(repo: Repository, id: string) {
+    const target = repo.checkout.target.worktree
+    const entry = paths.get(id)
+    if (entry?.target !== target) return undefined
+    rememberPath(target, entry.path)
+    return entry.path
   }
 
   async function current(
@@ -726,6 +789,36 @@ export function historyReader(git: Git) {
     return { traversal, data }
   }
 
+  async function pin(repo: Repository, generation: string, oid: string, signal: AbortSignal) {
+    const traversal = await current(repo, signal, generation)
+    if (!traversal.positions.has(oid)) throw revisionMissing()
+    return traversal
+  }
+
+  function fileChange(
+    traversal: Traversal,
+    parentKey: string,
+    { oid, oldMode, newMode, oldId, newId, kind, path, previous }: RawChange,
+    remember = true,
+  ) {
+    const info = pathInfo(traversal.target, path, remember)
+    const comparisonId = hash(traversal.nonce, 'commit comparison', oid, parentKey, info.pathId)
+    const pair = {
+      left: blob('Parent ' + (parentKey || '1'), oldMode, oldId),
+      right: blob('Commit', newMode, newId),
+    }
+    const change: Change = {
+      ...info,
+      previousPath: previous ? pathLabel(previous) : undefined,
+      previousPathId: previous ? pathInfo(traversal.target, previous, remember).pathId : undefined,
+      kind: kinds[kind],
+      oldMode: pair.left?.mode ?? null,
+      newMode: pair.right?.mode ?? null,
+      comparisonId,
+    }
+    return { change, pair }
+  }
+
   async function changes(
     repo: Repository,
     oid: string,
@@ -771,34 +864,20 @@ export function historyReader(git: Git) {
     )
     const items: Change[] = []
     const pairs = new Map<string, Pair>()
-    for (const { oldMode, newMode, oldId, newId, kind, path, previous } of rawChanges(
-      output,
-      width,
-      oid,
-    )) {
+    const rawPaths = new Map<string, { path: Buffer; previous?: Buffer }>()
+    for (const record of rawChanges(output, width, oid)) {
       if (items.length >= 50000) throw unsupported()
-      const pathId = hash(traversal.target, path)
-      const comparisonId = hash(traversal.nonce, 'commit comparison', oid, parentKey, pathId)
-      const pair = {
-        left: blob('Parent ' + (parent ?? 1), oldMode, oldId),
-        right: blob('Commit', newMode, newId),
-      }
-      items.push({
-        pathId,
-        displayPath: pathLabel(path),
-        previousPath: previous ? pathLabel(previous) : undefined,
-        kind: kinds[kind],
-        oldMode: pair.left?.mode ?? null,
-        newMode: pair.right?.mode ?? null,
-        comparisonId,
-      })
-      pairs.set(comparisonId, pair)
+      const { change, pair } = fileChange(traversal, parentKey, record, false)
+      items.push(change)
+      pairs.set(change.comparisonId, pair)
+      rawPaths.set(change.comparisonId, { path: record.path, previous: record.previous })
     }
     const list = {
       traversal,
       key: hash(traversal.nonce, oid, parentKey),
       items,
       pairs,
+      rawPaths,
     }
     if (traversals.get(traversal.generation) !== traversal) throw cursorExpired()
     if (changeLists.size >= 8) changeLists.delete(changeLists.keys().next().value!)
@@ -806,9 +885,19 @@ export function historyReader(git: Git) {
     return list
   }
 
-  function issue(traversal: Traversal, items: Change[], pairs: Map<string, Pair>) {
+  function issue(
+    traversal: Traversal,
+    items: Change[],
+    pairs: Map<string, Pair>,
+    rawPaths?: Map<string, { path: Buffer; previous?: Buffer }>,
+  ) {
     if (traversals.get(traversal.generation) !== traversal) throw cursorExpired()
     for (const { comparisonId } of items) {
+      const record = rawPaths?.get(comparisonId)
+      if (record) {
+        pathInfo(traversal.target, record.path)
+        if (record.previous) pathInfo(traversal.target, record.previous)
+      }
       if (comparisons.has(comparisonId)) continue
       comparisons.set(comparisonId, {
         traversal,
@@ -833,11 +922,16 @@ export function historyReader(git: Git) {
     detail,
     changes,
     issue,
+    fileChange,
+    pin,
+    path,
+    pathInfo,
     comparison,
     forget(target: string) {
       for (const traversal of traversals.values()) {
         if (traversal.target === target) discard(traversal)
       }
+      for (const [id, entry] of paths) if (entry.target === target) deletePath(id, entry.path)
     },
   }
 }

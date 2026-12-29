@@ -8,6 +8,10 @@ import {
   navigatorSchema,
   pageSchema,
   searchPageSchema,
+  treePageSchema,
+  revisionBlobSchema,
+  fileHistoryPageSchema,
+  blamePageSchema,
   statusSchema,
   type Checkout,
   type Target,
@@ -77,7 +81,7 @@ async function pages<T extends z.ZodType>(
   return items
 }
 
-export function checkout(item: Checkout): LiveCheckout {
+export function checkout(item: Checkout, filesEnabled = false): LiveCheckout {
   const { target } = item
   const url =
     '/hosts/' +
@@ -86,9 +90,43 @@ export function checkout(item: Checkout): LiveCheckout {
     encodeURIComponent(target.repo) +
     '/worktrees/' +
     encodeURIComponent(target.worktree)
+  function fileUrl(route: string, input: Parameters<LiveCheckout['tree']>[0]) {
+    const { generation, oid, pathId, cursor, limit } = input
+    const params = new URLSearchParams({ generation, oid })
+    if (pathId) params.set('pathId', pathId)
+    if (cursor) params.set('cursor', cursor)
+    if (limit !== undefined) params.set('limit', String(limit))
+    return url + '/' + route + '?' + params
+  }
   return {
     ...target,
     live: true,
+    filesEnabled,
+    async tree(input, signal) {
+      return (await read(fileUrl('tree', input), treePageSchema, signal, target, input.generation))
+        .data
+    },
+    async blob(input, signal) {
+      return (
+        await read(fileUrl('blob', input), revisionBlobSchema, signal, target, input.generation)
+      ).data
+    },
+    async fileHistory(input, signal) {
+      return (
+        await read(
+          fileUrl('file-history', input),
+          fileHistoryPageSchema,
+          signal,
+          target,
+          input.generation,
+        )
+      ).data
+    },
+    async blame(input, signal) {
+      return (
+        await read(fileUrl('blame', input), blamePageSchema, signal, target, input.generation)
+      ).data
+    },
     linked: item.linked,
     name: item.name,
     path: item.displayPath,
@@ -213,7 +251,8 @@ export function liveProvider(): Provider<LiveCheckout> {
       )
       const items = repositories.flat()
       return items.map((item) => {
-        const target = checkout(item)
+        const host = hosts.find((host) => host.id === item.target.host)
+        const target = checkout(item, host?.capabilities.includes('files'))
         if (
           items.some(
             (other) =>

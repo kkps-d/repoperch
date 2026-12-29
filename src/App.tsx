@@ -192,7 +192,13 @@ export function App({
     client.setQueryData<AnyCheckout[]>(inventory, (current = []) =>
       current.some((entry) => identity(entry) === identity(item.target))
         ? current
-        : [...current, checkout(item)],
+        : [
+            ...current,
+            checkout(
+              item,
+              hosts.data?.find((h) => h.id === item.target.host)?.capabilities.includes('files'),
+            ),
+          ],
     )
     openManagedCheckout(item.target)
     publishInventory()
@@ -392,7 +398,17 @@ function Workspace({
     requested >= 0
       ? requested
       : Math.max(0, tabs.includes(ids.indexOf(activeId)) ? ids.indexOf(activeId) : (tabs[0] ?? 0))
-  const target = targets[active]
+  const current = targets[active]
+  const agent = hosts?.find((host) => host.id === current.host)
+  // A reconnected agent may have upgraded while its checkout stayed open.
+  const filesEnabled = agent?.online ? agent.capabilities.includes('files') : undefined
+  const target = useMemo(
+    () =>
+      current.live && filesEnabled !== undefined && current.filesEnabled !== filesEnabled
+        ? { ...current, filesEnabled }
+        : current,
+    [current, filesEnabled],
+  )
   function tabName(item: AnyCheckout) {
     const peers = targets.filter((t) => t.host === item.host && t.name === item.name)
     if (!item.live || peers.length < 2)
@@ -1551,7 +1567,26 @@ function Workspace({
             {comparing ? (
               <CompareClones {...clones.props} />
             ) : (
-              <FileTools key={checkoutKey} target={target} state={state} update={update}>
+              <FileTools
+                key={checkoutKey}
+                target={target}
+                state={state}
+                update={update}
+                live={
+                  target.live
+                    ? {
+                        supported: target.filesEnabled,
+                        branch,
+                        head: head && head.kind !== 'unborn' ? head.oid : undefined,
+                        reveal: (oid, generation) => {
+                          const stash = state.view === 'All Commits' && state.stashOid
+                          revealCommit(oid, generation)
+                          if (stash) update({ stashOid: stash })
+                        },
+                      }
+                    : undefined
+                }
+              >
                 {state.stashOid && state.view === 'All Commits' && (
                   <div className="banner history-banner">
                     Stash comparison{' '}

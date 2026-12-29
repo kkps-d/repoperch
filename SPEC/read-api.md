@@ -32,6 +32,10 @@ Subscribe to T/events with the same API header. The stream emits a `watch` frame
 | T/changes | snapshot, side, optional filter and cursor | Page of Change records. Side is staged, unstaged or conflict. |
 | T/history | Optional cursor and limit | Page of GraphRow records. First response binds the roots and ref generation. |
 | T/search | History generation, mode, scope, query, optional cursor and limit | Matching commits with up to ten paths each, nextCursor, scanned and total. |
+| T/tree | generation, oid, optional pathId, cursor and limit | One directory of TreeEntry records at a pinned revision. Omit pathId for the root. |
+| T/blob | generation, oid, pathId | RevisionBlob with object ID, mode, size when known, content classification and optional text. |
+| T/file-history | generation, oid, pathId, optional cursor and limit | FileRevision records, nextCursor and incomplete flag. |
+| T/blame | generation, oid, pathId, optional cursor and limit | BlameLine records and nextCursor, in current file line order. |
 | T/commits/{oid} | Reachable commit ID | CommitDetail with ordered parents, decorations and message |
 | T/commits/{oid}/changes | Optional one-based parent number and cursor | Page of Change records for this parent. Omit parent for a root. |
 | T/diff | comparisonId, optional context, whitespace and size | Diff with versioned endpoints. Context is 0–100 lines, whitespace is exact or ignore, size is normal or expanded. |
@@ -151,6 +155,16 @@ Require the search capability. Send the selected history generation, `mode=messa
 
 Scanned and total count commits examined and available in scope. An empty page can still have a next cursor. Only a null cursor establishes completion. Abort superseded requests through to the Git process and retain a visible retry path for failed scans. The incomplete flag means the batch skipped unavailable parent comparisons. Accumulate that warning across pages. Report the count as a lower bound until the last page. A native agent advertises support with `X-Forkette-Search: 1` at connection time. Older agents retain their other read capabilities.
 
+## Revision files
+
+An agent advertises `X-Forkette-Files: 1` on its outbound connection. The gateway exposes the `files` capability for that host and checks support again when routing a request. Standalone exposes the same four reads. A host without this capability keeps the existing Commit and Changes views.
+
+- Pin all four requests to the authorized checkout's history generation and a full reachable commit ID. Never accept a raw filesystem path, tree expression or blob ID as a substitute. Bind cursors to the same read, path and revision. Reject expired handles and cross-target pins.
+- A tree entry names its kind, mode, object ID, display path, opaque path ID and ordered ancestor directory IDs. Use the IDs to reveal a selection through lazily loaded pages. Only a user-selected file should trigger a content read.
+- A file revision gives the path and path ID at that point in history, author, date, subject and change kind. When available, include the parent ID, previous path and comparison details so the ordinary diff reader can show the change.
+- Each attributed line includes the displayed and original line numbers, original revision and path ID, readable path, author, date, subject, text and boundary flag. Keep unknown ancestry explicit. Preserve text as data, including lines containing markup.
+- A blob may be text, binary, large, a symlink, a submodule or an LFS pointer. Read only objects already present locally. Never execute content, follow a link into the working tree, initialize a submodule or download missing data.
+
 ## Further reads
 
-P1 adds paged target routes for directory entries, path history and blame. Compare accepts two authorized revisions and an explicit endpoint or merge-base mode. Reuse Change and Diff for the result. Keep search input out of shared logs.
+Compare accepts two authorized revisions and an explicit endpoint or merge-base mode. Reuse Change and Diff for the result.

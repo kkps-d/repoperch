@@ -6,6 +6,10 @@ import type {
   NavigatorData,
   SearchPage,
   SearchQuery,
+  TreePage,
+  RevisionBlob,
+  FileHistoryPage,
+  BlamePage,
   Status,
   Target,
 } from '@forkette/contracts'
@@ -85,8 +89,18 @@ export type DiffOptions = {
   ignore: boolean
   expanded: boolean
 }
+export type FilePin = { generation: string; oid: string; pathId: string }
+type FilePage = FilePin & { cursor?: string; limit?: number }
 export interface LiveCheckout extends Repository {
   live: true
+  filesEnabled: boolean
+  tree(
+    input: Omit<FilePage, 'pathId'> & { pathId?: string },
+    signal: AbortSignal,
+  ): Promise<TreePage>
+  blob(input: FilePin, signal: AbortSignal): Promise<RevisionBlob>
+  fileHistory(input: FilePage, signal: AbortSignal): Promise<FileHistoryPage>
+  blame(input: FilePage, signal: AbortSignal): Promise<BlamePage>
   linked?: boolean
   navigator(signal: AbortSignal): Promise<{ data: NavigatorData; generation?: string }>
   snapshot(signal: AbortSignal): Promise<Snapshot>

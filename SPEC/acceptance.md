@@ -26,6 +26,10 @@ Use disposable, writable fixtures. Run the agent under the account that owns the
 
 ## P1 and P2
 
+- From a changed path, open history for a file that was renamed after its first commit. Confirm that an earlier revision displays its old name and content. Edit the working copy during review and verify that the pinned source stays unchanged. Open blame, inspect an unchanged line's original author and commit, then reveal it in the graph.
+- In File Tree, open a nested folder at an older commit. Check that unopened folders have no content requests. Reveal the path from Changes, step to a revision where the file is absent, then return. Check binary content, a symlink and a gitlink without reading external targets. Verify that a limited host hides unsupported actions.
+- Register two agents with the same checkout name and a different version of the same file. Verify tree, content, history and attribution on each. Reject a request that combines the other checkout's history generation and revision with this target.
+
 - In real history, open Search Commits, type a mixed-case message and verify no search before Enter. Check first-result selection, highlighting, navigation beyond the first page, clearing and recovery after no matches. Check author, hash, path and changed-line matches. A commit reachable only from a different branch must disappear under Current Branch.
 - Expand a changed file on Commit and verify the diff against the selected parent. Switch merge parents, then use the file icon action to open that path on Changes. Also check a non-first file, independent expansion and Collapse All.
 
