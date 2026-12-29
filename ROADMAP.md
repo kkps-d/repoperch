@@ -80,7 +80,10 @@ The packaged Windows x64 agent paired with a Docker gateway using the same compu
 | 4B · [File history and blame](SPEC/ui/commit-inspector.md#history-and-line-attribution) | Implemented | Follow detected renames and trace a line to its original revision. |
 | 4C · [Revision trees](SPEC/ui/commit-inspector.md#revision-tree) | Implemented | Browse files at a selected commit. |
 | 4D · [Revision comparisons](SPEC/ui/commit-inspector.md#two-revisions) | Implemented | Select commits or branches, swap endpoints and inspect a merge-base diff. |
-| Later · P2 | Image comparisons, statistics and reflog browsing. | Prioritize independently based on actual review workflows. |
+| 4E · Compare to Local Changes | Fork workflow verified, demo only in Forkette | Compare one selected commit to the current working copy in Changes. |
+| 4F · Image comparisons | Proposed | Review changed images. |
+| 4H · Repository Statistics | Fork workflow verified, pending implementation | Filter commit activity and contributor totals by date range. |
+| 4G · Reflog | Deferred | Revisit if lost-commit review becomes a common workflow. |
 
 **Writes are deferred.** Staging, committing, branch changes, remote operations and running project tools require a separate decision and an explicitly enabled write service. Keep the [interaction design](SPEC/future/interactions.md), [execution rules](SPEC/future/execution.md), [API](SPEC/future/service.md) and [acceptance tests](SPEC/future/acceptance.md) for that work.
 

@@ -20,7 +20,7 @@ The [Phase 3 LAN design](lan.md) covers authentication, pairing and dynamic repo
 | P0 | [Change review and diffs](diffs.md), [live refresh](live-refresh.md) | See both sides of a partially staged file and inspect agent edits without losing the review position. |
 | P0 | [History and graph](history.md) | Page through merges, inspect a commit, choose its parent and read changed files. |
 | P1 | [Reference and file navigation](history.md#reference-and-file-navigation) | Browse refs, stashes and linked worktrees, search, compare, inspect trees, history and blame. |
-| P2 | Additional read views | Image comparisons, repository statistics and reflog browsing. |
+| P2 | Additional read views | [Commit to working copy and repository statistics](ui/fork-review.md), plus image comparisons. Reflog browsing is deferred. |
 
 Run the [read-only acceptance checks](acceptance.md) before shipping P0. P1 and P2 features may ship independently when the host advertises support.
 
