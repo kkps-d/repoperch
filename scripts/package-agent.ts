@@ -17,7 +17,7 @@ const main = join(work, 'agent.cjs')
 const blob = join(work, 'agent.blob')
 const config = join(work, 'sea.json')
 const assets = Object.fromEntries(
-  ['install.ps1', 'install.sh', 'access.ps1'].map((file) => [file, resolve('deploy', file)]),
+  ['install.ps1', 'install.sh'].map((file) => [file, resolve('deploy', file)]),
 )
 try {
   mkdirSync(dirname(output), { recursive: true })

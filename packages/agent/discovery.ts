@@ -53,25 +53,13 @@ type Cursor = Folder & { offset: number; hidden: boolean; version: string }
 export async function createAgentService(
   stateDirectory: string,
   hostId: string,
-  guard: (paths: readonly string[]) => Promise<void> | void,
   volumes = localLocations(),
 ) {
   const server = await createGitService({
     hostId,
     repositories: [],
     scope: volumes.scope,
-    async guard(paths) {
-      try {
-        await guard(paths)
-      } catch (error) {
-        if (error instanceof ReadError) throw error
-        throw new ReadError(
-          403,
-          'FORBIDDEN',
-          'This checkout requires a read-only agent account or mount.',
-        )
-      }
-    },
+    exactSafeDirectory: true,
   })
   const saved = await readState(stateDirectory, registrationFile, registrySchema)
   const registrations = new Map<string, Repository>()

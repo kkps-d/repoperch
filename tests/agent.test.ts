@@ -1,5 +1,13 @@
 import { randomUUID } from 'node:crypto'
-import { mkdirSync, readFileSync, realpathSync, renameSync } from 'node:fs'
+import {
+  accessSync,
+  constants,
+  mkdirSync,
+  readFileSync,
+  realpathSync,
+  renameSync,
+  statSync,
+} from 'node:fs'
 import { join, relative } from 'node:path'
 import { expect, test } from 'vitest'
 import type {
@@ -20,19 +28,27 @@ test('scopes discovery, persists linked worktrees and forwards real Git events',
   mkdirSync(state, { mode: 0o700 })
   const linked = join(root, 'linked')
   fixture.git('worktree', 'add', '-b', 'agent', linked)
+  const index = join(fixture.path, '.git', 'index')
+  const file = join(fixture.path, 'file with spaces.txt')
+  for (const path of [fixture.path, index, file]) accessSync(path, constants.W_OK)
+  const before = {
+    index: readFileSync(index),
+    modified: statSync(index).mtimeMs,
+    refs: fixture.git('show-ref'),
+    file: readFileSync(file),
+  }
   const hostId = randomUUID()
+  const checked: string[][] = []
+  let blocked = false
   const volumes = {
     roots: async () => [root],
     allows: async (path: string) => !relative(root, path).startsWith('..'),
-    scope: async () => {},
+    scope: async (paths: readonly string[]) => {
+      checked.push([...paths])
+      if (blocked) throw new ReadError(403, 'FORBIDDEN', 'Read permission was revoked.')
+    },
   }
-  const guarded: string[][] = []
-  let blocked = false
-  const guard = (paths: readonly string[]) => {
-    guarded.push([...paths])
-    if (blocked) throw new ReadError(403, 'FORBIDDEN', 'Read permission was revoked.')
-  }
-  let service = await createAgentService(state, hostId, guard, volumes)
+  let service = await createAgentService(state, hostId, volumes)
   const signal = new AbortController()
   const request = (
     input: AgentRequest['input'],
@@ -83,7 +99,7 @@ test('scopes discovery, persists linked worktrees and forwards real Git events',
       },
     })
     expect(
-      guarded.some((paths) => paths.includes(join(checkout.displayPath, '.git', 'objects'))),
+      checked.some((paths) => paths.includes(join(checkout.displayPath, '.git', 'objects'))),
     ).toBe(true)
     const frames: string[] = []
     let ended = false
@@ -108,13 +124,15 @@ test('scopes discovery, persists linked worktrees and forwards real Git events',
       await request({ target: checkout.target, resource: 'status', query: '' }, 'read'),
     ).toMatchObject({ status: 403 })
     blocked = false
-    const before = readFileSync(join(checkout.displayPath, 'file with spaces.txt'))
     await request({ target: checkout.target }, 'forget')
     expect(ended).toBe(true)
     stop()
-    expect(readFileSync(join(checkout.displayPath, 'file with spaces.txt'))).toEqual(before)
+    expect(readFileSync(file)).toEqual(before.file)
+    expect(readFileSync(index)).toEqual(before.index)
+    expect(statSync(index).mtimeMs).toBe(before.modified)
+    expect(fixture.git('show-ref')).toBe(before.refs)
     await service.close()
-    service = await createAgentService(state, hostId, guard, volumes)
+    service = await createAgentService(state, hostId, volumes)
     expect(service.inventory()).toEqual([other])
     expect(
       await request(

@@ -27,7 +27,7 @@ COPY --from=agent-build /app/agent /usr/local/bin/agent
 RUN apt-get update && apt-get install -y --no-install-recommends git && git --no-lazy-fetch --version \
     && git init -b main /sample && echo initial >/sample/hello.txt \
     && git -C /sample add hello.txt && git -C /sample -c user.name=Fixture -c user.email=fixture@example.invalid commit -m initial \
-    && echo changed >/sample/hello.txt
+    && echo changed >/sample/hello.txt && chown -R 1000:1000 /sample
 USER 1000:1000
 ENV FORKETTE_AGENT_DATA=/tmp/state
 CMD ["sleep", "infinity"]

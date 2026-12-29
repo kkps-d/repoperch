@@ -1,6 +1,6 @@
 # Trying Forkette across machines
 
-Phase 3 is in testing. Start with disposable, trusted checkouts. The [release checklist](SPEC/lan.md#3f--release-checks) still needs physical LAN, service and OS isolation tests. The original `pnpm start` and `pnpm dev` commands serve an unauthenticated local workspace. Keep those ports private.
+Phase 3 is in testing. Start with disposable, trusted checkouts. The [release checklist](SPEC/lan.md#3f--release-checks) still needs physical LAN and platform tests. The original `pnpm start` and `pnpm dev` commands serve an unauthenticated local workspace. Keep those ports private.
 
 ## 1. Start one gateway
 
@@ -22,9 +22,9 @@ Open the exact HTTPS address printed by `ca-info` and sign in. The default is `h
 
 ## 2. Prepare each agent
 
-Use an unprivileged account and native Git on PATH. Check `git --no-lazy-fetch --version` as that account. Give it read and traverse access only to the intended files and directories, including the Git directory, common directory, objects and linked worktrees. Give it a separate writable private state directory. A read-only mount is useful on Linux. Keep unrelated secrets inaccessible.
+Run the agent in a terminal under your usual account. Install native Git on PATH and check `git --no-lazy-fetch --version`. Use only repositories you trust, including their Git configuration. You can review the same writable checkout that your coding tools use.
 
-**The owner can browse names and metadata throughout the agent account’s accessible filesystem.** Registered repositories expose Git content and local changes. The CLI probes important directories for write access and rejects writable checkouts. These checks cannot detect every writable child, prevent helper execution or guarantee network isolation. Apply OS restrictions separately. Avoid using your ordinary development account.
+**The owner can browse names and metadata throughout the agent account’s accessible filesystem.** Registered repositories expose Git content and local changes. Forkette offers read-only review through its UI and API. The agent and Git inherit your account's filesystem permissions.
 
 Build on the target platform using the [project prerequisites](README.md#run-locally) and `pnpm package:agent`. Use the executable under `release/` by its full path or place it on PATH as `forkette-agent` (`.exe` on Windows). These development builds have no verified publisher signature. Windows packaging reported an invalidated signature. For foreground source testing, use `pnpm agent` in place of `forkette-agent`.
 
@@ -35,7 +35,7 @@ forkette-agent pair --gateway https://192.168.1.50:4317 --name workstation
 forkette-agent run
 ```
 
-Enter the fingerprint and single-use code when prompted. Pair once per machine. The agent initiates outbound connections. Keep `~/.forkette/agent` private, or pass the same `--state DIR` on every command using a dedicated empty directory for initial pairing. Never share an identity between computers.
+Enter the fingerprint and single-use code when prompted. Pair once per machine. The agent initiates outbound connections. Keep the terminal open during review. Stop the agent with Ctrl+C and restart it with `forkette-agent run` using the same state. Keep `~/.forkette/agent` private, or pass the same `--state DIR` on every command using a dedicated empty directory for initial pairing. Never share an identity between computers.
 
 ## 3. Review a checkout
 
@@ -65,4 +65,4 @@ docker compose -f compose.yaml -f deploy/verify.yaml build gateway first
 node scripts/verify-compose.mjs
 ```
 
-The test creates a temporary Compose project with two packaged Linux agents and read-only Git fixtures, then removes its containers and volume. It uses browser trust scoped to the test process. The [release workflow](.github/workflows/release.yml) defines platform builds and checksum artifacts, with publication of the gateway image and agent releases gated on version tags. Local checks do not publish anything.
+The test creates a temporary Compose project with two packaged Linux agents and writable Git fixtures, then removes its containers and volume. It uses browser trust scoped to the test process. The [release workflow](.github/workflows/release.yml) defines platform builds and checksum artifacts, with publication of the gateway image and agent releases gated on version tags. Local checks do not publish anything.

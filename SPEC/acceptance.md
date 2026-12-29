@@ -2,7 +2,7 @@
 
 [Specification index](README.md)
 
-Use local disposable fixtures. Make fixture edits with an independent Git process while the review service runs under its restricted identity. The P0 gate is every P0 row below. Record OS, Git version, fixture size, storage, latency and browser for performance runs.
+Use disposable, writable fixtures. Run the agent under the account that owns the checkout and edit the fixture with a separate Git process. The P0 gate is every P0 row below. Record OS, Git version, fixture size, storage, latency and browser for performance runs.
 
 ## P0
 
@@ -20,7 +20,7 @@ Use local disposable fixtures. Make fixture edits with an independent Git proces
 | Open linked worktrees. Change a common ref and edit a file in only one checkout. | Shared labels refresh in both tabs. Each checkout keeps its own index and file data. |
 | Disconnect one host, reconnect after an event gap, then revoke authorization. | Stale data is labeled, other hosts work, a full resync follows the gap and revoked data is purged. |
 | Request a foreign target, forged path ID, arbitrary object, traversal path and a write method. | Reject before exposing content or running unauthorized commands. |
-| Run all read routes against a static fixture under filesystem and process monitoring. | No writes, lockfiles, ref changes, hooks, external diff helpers, network Git operations or lazy object downloads. Compare index bytes, refs, working bytes and Git metadata before and after. |
+| Register a writable checkout and run all read routes against it under filesystem and process monitoring. | Registration succeeds. Review creates no repository writes, lockfiles, ref changes, hooks, external diff helpers, network Git operations or lazy object downloads. Compare index bytes, refs, working bytes and Git metadata before and after. |
 | Trigger a busy index, missing object, canceled diff and Git timeout. | Bounded retries, visible errors and no fabricated clean state. Other tabs stay usable. |
 | Scroll 100,000 commits and load a checkout with 1,000 changed paths. | Bounded rendered rows and cache usage. Measure the warm first page and refresh against [performance targets](live-refresh.md#performance-and-failure-handling). |
 

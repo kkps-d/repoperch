@@ -8,10 +8,7 @@ services:
       target: agent-test
     image: forkette-test-agent:local
     network_mode: service:gateway
-    read_only: true
     cap_drop: [ALL]
-    tmpfs:
-      - /tmp:mode=1777
   second:
     <<: *fixture
     build: !reset null

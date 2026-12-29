@@ -6,13 +6,14 @@ import { join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 import { createInterface } from 'node:readline'
 import { pairAgent, relocateAgent, runAgent } from '../packages/agent/index.ts'
-import { assertReadOnly } from './read-only.ts'
 
 const windows = process.platform === 'win32'
 const ps = join(
   process.env.SystemRoot || 'C:\\Windows',
   'System32/WindowsPowerShell/v1.0/powershell.exe',
 )
+// A parent PowerShell 7 shell may pass modules incompatible with Windows PowerShell.
+const systemModules = "$env:PSModulePath = Join-Path $PSHOME 'Modules'\n"
 function asset(name: string) {
   return isSea() ? getAsset(name, 'utf8') : readFileSync(resolve('deploy', name), 'utf8')
 }
@@ -64,7 +65,8 @@ async function main() {
           '-NoProfile',
           '-NonInteractive',
           '-Command',
-          `
+          systemModules +
+            `
         $ErrorActionPreference='Stop'
         $path=$env:FORKETTE_STATE
         if (Get-ChildItem -LiteralPath $path -Force) { throw 'Choose an empty directory for pairing' }
@@ -98,7 +100,6 @@ async function main() {
       stateDirectory,
       signal: stop.signal,
       log: console.log,
-      assertReadOnly: (paths) => assertReadOnly(paths, () => asset('access.ps1')),
     })
   } else if (commands === 'service install') {
     if (!isSea()) throw new Error('Install using the packaged agent executable')
@@ -108,10 +109,14 @@ async function main() {
       FORKETTE_STATE: stateDirectory,
     }
     if (windows)
-      execFileSync(ps, ['-NoProfile', '-NonInteractive', '-Command', asset('install.ps1')], {
-        env,
-        stdio: 'inherit',
-      })
+      execFileSync(
+        ps,
+        ['-NoProfile', '-NonInteractive', '-Command', systemModules + asset('install.ps1')],
+        {
+          env,
+          stdio: 'inherit',
+        },
+      )
     else execFileSync('/bin/sh', ['-c', asset('install.sh')], { env, stdio: 'inherit' })
   } else throw new Error('Unknown agent command. See --help.')
 }

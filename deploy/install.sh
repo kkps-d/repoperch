@@ -21,10 +21,6 @@ ExecStart="$FORKETTE_BINARY" run --state "$FORKETTE_STATE"
 Restart=on-failure
 RestartSec=10
 UMask=0077
-NoNewPrivileges=true
-PrivateTmp=true
-ProtectSystem=strict
-ReadWritePaths="$FORKETTE_STATE"
 
 [Install]
 WantedBy=default.target

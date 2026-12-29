@@ -33,7 +33,7 @@ type Options = {
   origins?: string[]
   hostId?: string
   scope?: ReadGuard
-  guard?: ReadGuard
+  exactSafeDirectory?: boolean
 }
 const prefix = '/api/v1'
 const targetPath = prefix + '/hosts/:host/repositories/:repo/worktrees/:worktree'
@@ -80,7 +80,7 @@ export async function createGitService(options: Options) {
     logger: false,
     requestIdHeader: false,
   })
-  const git = await gitReader(options.gitPath, Boolean(options.guard))
+  const git = await gitReader(options.gitPath, options.exactSafeDirectory)
   const history = historyReader(git)
   const events = createRepositoryEvents()
   server.addHook('preClose', async () => events.close())
@@ -89,7 +89,6 @@ export async function createGitService(options: Options) {
     discover(git, path, {
       hostId,
       scope: options.scope,
-      guard: options.guard,
       signal,
     })
   for (const registered of options.repositories) {
@@ -285,7 +284,7 @@ export async function createGitService(options: Options) {
     // A changes cursor enumerates a frozen status result, even while an agent
     // edits files. Only status and diff need to touch the checkout again.
     const repo = registeredRequest(request)
-    if (options.guard) await authorized(repo)
+    if (options.scope) await authorized(repo)
     const snapshot = previous.get(repo.checkout.target.worktree)
     if (!snapshot || query.snapshot !== snapshot.status.snapshot) throw stale()
     const filter = (query.filter ?? '').toLowerCase()

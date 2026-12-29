@@ -1,4 +1,4 @@
-// End-to-end test with two packaged agents in isolated, read-only Linux fixtures.
+// End-to-end test with two packaged agents and writable Linux checkouts.
 // Build gateway and first with both Compose files before running this script.
 import { execFileSync } from 'node:child_process'
 import { createHash, randomUUID } from 'node:crypto'
@@ -107,6 +107,14 @@ async function register(host) {
   assert.equal((await api(path + '/history')).items[0].subject, 'initial')
   return target
 }
+function checkoutState(name) {
+  const paths = ['/sample/hello.txt', '/sample/.git/index', '/sample/.git/HEAD']
+  for (const path of ['/sample', ...paths]) exec(name, ['test', '-w', path])
+  return {
+    files: exec(name, ['sha256sum', ...paths]),
+    refs: exec(name, ['git', '-C', '/sample', 'show-ref']),
+  }
+}
 async function checkBrowser() {
   // Trust only the ephemeral server key authenticated above, in this browser process.
   const browser = await chromium.launch({
@@ -135,6 +143,7 @@ async function checkBrowser() {
 }
 try {
   compose(['up', '--wait', '--pull', 'never', '--no-build'])
+  const before = [checkoutState('first'), checkoutState('second')]
   ca = exec('gateway', ['cat', '/data/tls/ca.crt'])
   exec(
     'gateway',
@@ -156,6 +165,7 @@ try {
   assert.equal((await api(second + '/repositories')).items.length, 1)
   await api('/session', undefined, 'DELETE')
   await api('/hosts', undefined, 'GET', 401)
+  assert.deepEqual([checkoutState('first'), checkoutState('second')], before)
   console.log(
     'Passed owner login, pairing, two-host discovery, status, diff, history, forget, revoke and logout.',
   )

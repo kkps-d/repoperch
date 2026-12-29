@@ -332,7 +332,6 @@ test('routes two real Git agents independently and persists offline registration
         runAgent({
           stateDirectory,
           signal: stopping[index].signal,
-          assertReadOnly: () => {},
           log: (message) => {
             if (message === 'Connected to the gateway.') onConnect()
           },

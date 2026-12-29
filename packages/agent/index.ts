@@ -24,7 +24,6 @@ type Identity = Awaited<ReturnType<typeof loadIdentity>>
 type Service = Awaited<ReturnType<typeof createAgentService>>
 type Options = {
   stateDirectory: string
-  assertReadOnly: (paths: readonly string[]) => Promise<void> | void
   signal?: AbortSignal
   log?: (message: string) => void
 }
@@ -290,10 +289,9 @@ function attach(
 
 export async function runAgent(options: Options) {
   options.signal?.throwIfAborted()
-  await options.assertReadOnly([])
   const directory = await statePath(options.stateDirectory)
   let identity = await loadIdentity(directory)
-  const service = await createAgentService(directory, identity.hostId, options.assertReadOnly)
+  const service = await createAgentService(directory, identity.hostId)
   const log = options.log ?? (() => {})
   let backoff = 500
   try {

@@ -8,7 +8,7 @@ Forkette lets you review Git checkouts on several headless computers from one br
 
 ## Running the current milestone
 
-See the [frontend architecture and technology choices](frontend.md) for the implementation boundary. Start with the [UI specification](ui/README.md) and [mock walkthroughs](ui/mock-data.md). The [setup guide](../README.md) covers the loopback service and registered checkouts. Local Changes, All Commits, historical comparisons and automatic refresh use the live service. The demo still includes simulated P1 screens. The [gateway and agent guide](../DEPLOYMENT.md) covers authenticated multi-host review. Physical LAN and OS isolation checks remain open.
+See the [frontend architecture and technology choices](frontend.md) for the implementation boundary. Start with the [UI specification](ui/README.md) and [mock walkthroughs](ui/mock-data.md). The [setup guide](../README.md) covers the loopback service and registered checkouts. Local Changes, All Commits, historical comparisons and automatic refresh use the live service. The demo still includes simulated P1 screens. The [gateway and agent guide](../DEPLOYMENT.md) covers authenticated multi-host review. Physical LAN and platform checks remain open.
 
 ## Implementation order
 

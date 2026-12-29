@@ -146,6 +146,8 @@ export async function gitReader(path?: string, exactSafeDirectory = false) {
     signal?: AbortSignal,
     options?: { input?: string; allowedExitCodes?: readonly number[] },
   ) {
+    // A literal trailing /* would make safe.directory trust every repository below it.
+    if (exactSafeDirectory && (cwd.endsWith('/*') || cwd.endsWith('\\*'))) throw unsupported()
     const started = Date.now()
     await acquire(signal)
     try {
@@ -308,7 +310,6 @@ export async function discover(
   registered: string,
   options: {
     hostId?: string
-    guard?: ReadGuard
     scope?: ReadGuard
     signal?: AbortSignal
   } = {},
@@ -328,8 +329,6 @@ export async function discover(
   }
   const { gitDir, common } = await directories(root, options.scope)
   await options.scope?.([gitDir, common, join(common, 'objects')])
-  if (options.guard && (root.endsWith('/*') || root.endsWith('\\*'))) throw unsupported()
-  await options.guard?.([...new Set([root, gitDir, common, join(common, 'objects')])])
   const identity = (await Promise.all([root, gitDir, common].map(directoryIdentity))).join('/')
   await checkConfig(git, gitDir, common)
   const details = await git(

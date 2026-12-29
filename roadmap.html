@@ -61,7 +61,7 @@
     <span class="label">3A–3E built · 3F in testing</span>
   </header>
   <h1>Development roadmap</h1>
-  <p>Review changes across hosts in one browser. Two agents passed local Docker tests. Physical LAN checks come next.</p>
+  <p>Review changes across hosts in one browser. Two Linux agents passed Docker tests. A Windows agent also passed using this PC’s LAN IP. Next, connect from a second device.</p>
   <div class="grid">
     <section>
       <div class="heading"><h2>Local review</h2><small>Complete</small></div>
@@ -76,12 +76,12 @@
     <section class="next">
       <div class="heading"><h2>One workspace on the LAN</h2><small>Testing</small></div>
       <dl>
-        <dt>3A</dt><dd><strong>Gateway and agents</strong>Deploy one Docker Compose gateway and run a native agent on each computer.</dd>
+        <dt>3A</dt><dd><strong>Gateway and agents</strong>Run one Docker Compose gateway and a native agent under your usual account on each computer.</dd>
         <dt>3B</dt><dd><strong>Owner login</strong>Use a username and password over HTTPS by IP. No local DNS required.</dd>
         <dt>3C</dt><dd><strong>Machine pairing</strong>Pair once, reconnect automatically and revoke access from the gateway.</dd>
-        <dt>3D</dt><dd><strong>Repository discovery</strong>Browse a machine’s folders and add repositories without restarting.</dd>
+        <dt>3D</dt><dd><strong>Repository discovery</strong>Browse a machine’s folders and add trusted, writable checkouts for read-only review.</dd>
         <dt>3E</dt><dd><strong>Host controls</strong>Switch machines from the header and keep tabs from several hosts open.</dd>
-        <dt>3F</dt><dd><strong>Release checks <span class="tag">Up next</span></strong>Verify services, upgrades, read isolation and performance on separate machines.</dd>
+        <dt>3F</dt><dd><strong>Release checks <span class="tag">Up next</span></strong>Verify agent packages, optional services, upgrades and performance on separate machines.</dd>
       </dl>
     </section>
   </div>

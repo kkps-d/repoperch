@@ -2,13 +2,13 @@
 
 [Roadmap](../ROADMAP.md) · [Workspace](workspace.md) · [Git worker rules](git-reads.md)
 
-The [deployment guide](../DEPLOYMENT.md) covers the current implementation. 3A–3E have been exercised on loopback. The 3F checks below remain release criteria. The deployment assumes one owner, a trusted gateway and several headless machines on the same LAN. No directory service, public internet, local DNS or port forwarding is required.
+The [deployment guide](../DEPLOYMENT.md) covers the current implementation. 3A–3E have been exercised on loopback and on one computer using its LAN IP. The 3F checks below remain release criteria. The deployment assumes one owner, a trusted gateway and several headless machines on the same LAN. No directory service, public internet, local DNS or port forwarding is required.
 
 ## 3A · Process boundaries
 
 Ship the gateway as a single Linux container with a Compose example. Bundle the React production build, Fastify and SQLite. Persist the database, signing material and certificates under `/data` on a named volume. Bind the browser and enrollment endpoint on 4317 and the mutually authenticated agent channel on 4318 to an explicit host IP. Default Compose publishing to loopback. Run unprivileged, without the Docker socket, host repository mounts or host networking. Provide a health check and a backup and upgrade procedure.
 
-Install agents directly on Windows, Linux and macOS, including the gateway machine if its files should be available. Use the host's Git and OS permissions. Target a standalone executable and service installation for each supported OS. Publish versioned artifacts with checksums and Linux images for amd64 and arm64 via CI. Version the gateway-agent protocol independently and reject incompatible peers with a clear error.
+Install agents directly on Windows, Linux and macOS, including the gateway machine if its files should be available. Run the native agent in the foreground under the owner's usual account with the host's Git. Target a standalone executable and optional service installation for each supported OS. Publish versioned artifacts with checksums and Linux images for amd64 and arm64 via CI. Version the gateway-agent protocol independently and reject incompatible peers with a clear error.
 
 | Mode | Responsibility |
 | --- | --- |
@@ -45,7 +45,7 @@ The owner can browse the node's local filesystem through the gateway without fir
 | --- | --- |
 | List locations and directory entries | Agent returns display names, types and opaque, expiring handles scoped to the host and session. Exclude network volumes and special devices by default. |
 | Inspect selected folder | Revalidate the directory identity and permissions. Resolve Git root, common directory, worktree, bare status and linked checkouts. Show the actual target before adding it. |
-| Add and open | Register the selected checkout immediately. Persist the canonical identity, deduplicate concurrent requests and refresh inventory. Linked worktrees share the repository ID and keep distinct checkout IDs. |
+| Add and open | Register the selected trusted checkout, including writable working trees. Persist the canonical identity, deduplicate concurrent requests and refresh inventory. Linked worktrees share the repository ID and keep distinct checkout IDs. |
 | Forget | Remove the registration, stop watchers and close related tabs. Never delete local files. Reopening an inaccessible or replaced directory requires fresh discovery. |
 
 Handle permission changes, expired handles, renamed directories, symlinks and junctions explicitly. Recheck resolved destinations before use. Do not implicitly traverse links to network shares. The browser can inspect names and metadata to find repositories. Arbitrary file downloads, shell execution and filesystem writes are outside this phase. Registration updates Forkette state only. The [Git worker restrictions](git-reads.md) apply to each registered target.
@@ -58,6 +58,6 @@ Use the existing **Hosts** header control for connected and offline nodes, last 
 
 ## 3F · Release checks
 
-The Compose smoke test uses two read-only Linux fixtures sharing a loopback network. It exercises the packaged CLI and production UI. The Windows binary has passed a startup check. CI targets Linux x64/arm64, Windows x64 and macOS Intel/Apple silicon. Verify installation, restart, upgrade, rollback and removal on each target before advertising support. Test with the actual service identity. Check nested writable files, helper execution and outbound Git traffic independently of the agent directory probes.
+The Compose smoke test uses two writable Linux fixtures sharing a loopback network. It exercises the packaged CLI and production UI. The Windows x64 binary passed pairing, discovery, Git reads, live refresh and restart checks against Docker on the same computer’s LAN IP. CI targets Linux x64/arm64, Windows x64 and macOS Intel/Apple silicon. Verify foreground operation, restart, upgrade and rollback on each target before advertising support. Check optional service installation and removal separately. Run the read checks on a writable checkout and verify that review leaves its files and Git state intact.
 
 Test on two machines with DNS disabled. Verify first login by IP, untrusted certificate rejection, password reset during an active stream, pairing replay rejection, certificate renewal, host revocation and restart persistence. Exercise an agent address change, two identical clone names, permission denial, a replaced folder, linked worktrees, offline recovery and forgetting a dirty checkout. Confirm no changes to Git or working files. Complete the [P0 checks](acceptance.md#p0) before normal LAN deployment.
