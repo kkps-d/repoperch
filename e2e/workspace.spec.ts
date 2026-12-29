@@ -161,7 +161,7 @@ test('simulated staging updates the working files without switching targets', as
   await page.getByRole('button', { name: /^Local Changes/ }).first().click()
   const paths = page.locator('main .file-row').filter({ hasText: 'options.ts' })
   await expect(paths).toHaveCount(2)
-  await page.getByRole('button', { name: 'View', exact: true }).click()
+  await page.getByRole('button', { name: 'More', exact: true }).click()
   await page.getByRole('button', { name: 'Mock scenarios' }).click()
   await page.getByRole('button', { name: 'Agent stages options.ts' }).click()
   await expect(paths).toHaveCount(1)
@@ -253,6 +253,24 @@ test('Escape dismisses a revision menu before its history dialog', async ({ page
   await page.keyboard.press('Escape')
   await expect(dialog).toHaveCount(0)
   await expect(row).toBeFocused()
+})
+
+test('panel toggles preserve the layout until reset from More', async ({ page }) => {
+  await page.goto('/?demo=1')
+  const tabs = page.locator('.tab-strip')
+  await tabs.getByRole('button', { name: 'Hide navigator' }).click()
+  await expect(page.locator('aside')).toHaveCount(0)
+  await page.getByRole('button', { name: 'Collapse details' }).click()
+  await expect(page.locator('.commit-detail')).toHaveCount(0)
+  await page.reload()
+  await tabs.getByRole('button', { name: 'Show navigator' }).click()
+  await expect(page.locator('aside')).toBeVisible()
+  await page.getByRole('button', { name: 'Show details' }).click()
+  await expect(page.locator('.commit-detail')).toBeVisible()
+  await tabs.getByRole('button', { name: 'Hide navigator' }).click()
+  await page.getByRole('button', { name: 'More', exact: true }).click()
+  await page.getByRole('button', { name: 'Reset layout' }).click()
+  await expect(page.locator('aside')).toBeVisible()
 })
 
 test('mobile navigator and inspector tabs work with a keyboard', async ({ page }) => {

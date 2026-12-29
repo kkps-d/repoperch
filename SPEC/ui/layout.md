@@ -8,9 +8,9 @@
 
 ```text
 ┌─────────────────────────────────────────────────────────────────────────┐
-│ Open   Refresh   Find       forge / atlas  ·  main        View   Hosts  │
+│ Open   Refresh   Find       forge / atlas  ·  main        Hosts   More  │
 ├─────────────────────────────────────────────────────────────────────────┤
-│ forge / atlas ●     studio / atlas      forge / tools                +  │
+│ ◧  Repositories   forge / atlas ●    studio / atlas   forge / tools  +  │
 ├─────────────────┬───────────────────────────────────────────────────────┤
 │ Local Changes 3 │ Graph   Refs and subject          Author   ID   Date  │
 │ All Commits     │                                                       │

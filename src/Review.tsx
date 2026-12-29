@@ -1261,7 +1261,7 @@ export function LiveInspector({
               click={() => update({ expanded: !state.expanded, collapsed: false })}
             />
             <Action
-              icon={state.collapsed ? 'up' : 'down'}
+              icon={state.collapsed ? 'openBottom' : 'closeBottom'}
               label={state.collapsed ? 'Show details' : 'Collapse details'}
               click={() => update({ collapsed: !state.collapsed, expanded: false })}
             />
@@ -1537,7 +1537,7 @@ export function Inspector(
               click={() => update({ expanded: !state.expanded, collapsed: false })}
             />
             <Action
-              icon={state.collapsed ? 'up' : 'down'}
+              icon={state.collapsed ? 'openBottom' : 'closeBottom'}
               label={state.collapsed ? 'Show details' : 'Collapse details'}
               click={() => update({ collapsed: !state.collapsed, expanded: false })}
             />

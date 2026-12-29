@@ -38,6 +38,6 @@ A UI pass succeeds when each walkthrough works without invoking Git or contactin
 
 ## Repeatable review checks
 
-- In View → Mock scenarios, choose Simulate live agent edits. The foreground forge/atlas working copy changes every five seconds. Hide the tab to pause polling. Returning to it catches up once. Click the live timestamp to pause. Verify a folded folder, the active side and scroll position survive the edit. The staged side remains unchanged. Reset scenarios stops the timer.
+- In More → Mock scenarios, choose Simulate live agent edits. The foreground forge/atlas working copy changes every five seconds. Hide the tab to pause polling. Returning to it catches up once. Click the live timestamp to pause. Verify a folded folder, the active side and scroll position survive the edit. The staged side remains unchanged. Reset scenarios stops the timer.
 - Use the unstaged options file to compare separated hunks. Ignore whitespace removes the indentation-only change. Ctrl+Down and Ctrl+Up navigate hunks. Find with / and use Enter and Shift+Enter for matches. In split view both columns share a scroll viewport.
 - In forge/archive, navigate Home and End in 100,000 commits. The generated graph repeats a 20-row branch pattern and terminates at two roots. Filter 5,001 snapshot files for component-4999.ts, select it and clear the filter. The file must remain in view. Search all revisions by path and reveal the oldest result.

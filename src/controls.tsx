@@ -10,7 +10,10 @@ import {
   Search,
   GitBranch,
   Monitor,
-  PanelsTopLeft,
+  PanelLeftClose,
+  PanelLeftOpen,
+  PanelBottomClose,
+  PanelBottomOpen,
   ChevronDown,
   ChevronRight,
   ChevronLeft,
@@ -35,7 +38,6 @@ import {
   Ellipsis,
   ListFilter,
   GitCommitHorizontal,
-  Menu,
 } from 'lucide-react'
 
 const icons = {
@@ -45,7 +47,10 @@ const icons = {
   find: Search,
   branch: GitBranch,
   host: Monitor,
-  view: PanelsTopLeft,
+  closeLeft: PanelLeftClose,
+  openLeft: PanelLeftOpen,
+  closeBottom: PanelBottomClose,
+  openBottom: PanelBottomOpen,
   down: ChevronDown,
   right: ChevronRight,
   left: ChevronLeft,
@@ -70,7 +75,6 @@ const icons = {
   more: Ellipsis,
   filter: ListFilter,
   commit: GitCommitHorizontal,
-  menu: Menu,
 }
 export type Symbol = keyof typeof icons
 export function Icon({ name }: { name: Symbol }) {

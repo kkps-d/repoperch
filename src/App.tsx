@@ -1383,9 +1383,6 @@ function Workspace({
     <>
       <header>
         <div className={'toolbar' + (standalone ? ' local-toolbar' : '')}>
-          {narrow && visible && !overview && (
-            <Action icon="menu" label="Navigator" click={() => setDrawer(true)} />
-          )}
           <div className="brand">
             <GitFork aria-hidden size={20} strokeWidth={2.2} />
             Forkette
@@ -1432,10 +1429,6 @@ function Workspace({
           {narrow && visible && !overview && <CloneMenu {...clones.props} />}
           <div className="tools">
             {visible && !narrow && !overview && <CloneMenu {...clones.props} />}
-            <Action icon="view" label="View" click={() => show('View')} disabled={!visible}>
-              View
-              <Icon name="down" />
-            </Action>
             {!standalone && (
               <Action icon="host" label="Hosts" click={openHosts ?? (() => show('Hosts'))}>
                 Hosts <Icon name="down" />
@@ -1458,6 +1451,16 @@ function Workspace({
           )}
         </div>
         <div className="tab-strip">
+          {visible && !overview && (
+            <Action
+              icon={narrow || hidden ? 'openLeft' : 'closeLeft'}
+              label={narrow ? 'Navigator' : hidden ? 'Show navigator' : 'Hide navigator'}
+              click={() => {
+                if (narrow) setDrawer(true)
+                else setHidden(!hidden)
+              }}
+            />
+          )}
           <div className="tab-bar" ref={tabBar}>
             <div className={'repo-tab overview-tab ' + (overview ? 'active' : '')}>
               <button
@@ -1902,50 +1905,29 @@ function Workspace({
                 )}
               </div>
             ))}
-          {(panel === 'View' || panel === 'More') && (
+          {panel === 'More' && (
             <>
-              {panel === 'More' && (
-                <>
-                  {commands.map((command) => (
-                    <Button
-                      key={command.name}
-                      onClick={() => {
-                        setPanel('')
-                        command.run()
-                      }}
-                    >
-                      {command.name}
-                    </Button>
-                  ))}
-                  <Button
-                    onClick={() => {
-                      if (openHosts) {
-                        setPanel('')
-                        openHosts()
-                      } else show('Hosts')
-                    }}
-                  >
-                    {standalone ? 'Local repositories' : 'Hosts'}
-                  </Button>
-                </>
-              )}
+              {commands.map((command) => (
+                <Button
+                  key={command.name}
+                  onClick={() => {
+                    setPanel('')
+                    command.run()
+                  }}
+                >
+                  {command.name}
+                </Button>
+              ))}
               <Button
                 onClick={() => {
-                  setHidden(!hidden)
-                  setPanel('')
+                  if (openHosts) {
+                    setPanel('')
+                    openHosts()
+                  } else show('Hosts')
                 }}
               >
-                {hidden ? 'Show' : 'Hide'} navigator
+                {standalone ? 'Local repositories' : 'Hosts'}
               </Button>
-              <Button
-                onClick={() => {
-                  setSplit(!split)
-                  setPanel('')
-                }}
-              >
-                {split ? 'Unified' : 'Split'} diff
-              </Button>
-              <Button onClick={reset}>Reset layout</Button>
               {demo && <Button onClick={() => show('Scenarios')}>Mock scenarios</Button>}
             </>
           )}
