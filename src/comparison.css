@@ -51,6 +51,10 @@
   color: var(--status-added);
 }
 
+.comparison-local {
+  grid-column: 3 / -1;
+}
+
 .comparison-commit time {
   color: var(--muted-foreground);
 }

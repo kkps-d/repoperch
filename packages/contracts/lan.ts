@@ -70,6 +70,14 @@ export const inspectInputSchema = z.strictObject({ handle })
 export const forgetInputSchema = z.strictObject({ target: z.lazy(() => targetSchema) })
 const idFields = { id }
 const requestFields = { ...idFields, type: z.literal('request'), scope: z.string().min(1).max(128) }
+export const optionalAgentReads = [
+  'search',
+  'files',
+  'compare',
+  'compare-working',
+  'statistics',
+] as const
+
 export const readResourceSchema = z.enum([
   'navigator',
   'clones',
@@ -78,6 +86,8 @@ export const readResourceSchema = z.enum([
   'history',
   'search',
   'compare',
+  'compare-working',
+  'statistics',
   'tree',
   'blob',
   'file-history',

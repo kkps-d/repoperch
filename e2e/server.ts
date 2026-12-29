@@ -1,6 +1,7 @@
 import { createServer } from '@forkette/server'
 import { startUI } from '../scripts/vite.ts'
 import { partiallyStaged, repository } from '../tests/repository.ts'
+import { reviewFixture } from '../tests/review-fixture.ts'
 import { join } from 'node:path'
 import { execFileSync } from 'node:child_process'
 
@@ -41,14 +42,16 @@ export default async function start() {
       GIT_CONFIG_GLOBAL: '/dev/null',
     },
   })
+  const review = reviewFixture()
   const server = await createServer({
-    repositories: [repo.path, history.path, long.path],
+    repositories: [repo.path, history.path, long.path, review.path],
     localDataDirectory: join(repo.root, 'registry'),
   })
   try {
     const api = await server.listen({ host: '127.0.0.1', port: 0 })
     const ui = await startUI(api)
     process.env.FORKETTE_BASE_URL = ui.resolvedUrls!.local[0]
+    process.env.FORKETTE_REVIEW_REPO = review.path
     process.env.FORKETTE_TEST_REPO = repo.path
     process.env.FORKETTE_HISTORY_REPO = history.path
     return async () => {
@@ -56,12 +59,14 @@ export default async function start() {
       repo.dispose()
       history.dispose()
       long.dispose()
+      review.dispose()
     }
   } catch (error) {
     await server.close()
     repo.dispose()
     history.dispose()
     long.dispose()
+    review.dispose()
     throw error
   }
 }

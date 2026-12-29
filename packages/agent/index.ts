@@ -3,6 +3,7 @@ import { setTimeout as delay } from 'node:timers/promises'
 import WebSocket, { type RawData } from 'ws'
 import {
   agentMessageLimit,
+  optionalAgentReads,
   agentMessageSchema,
   agentProtocolVersion,
   gatewayMessageSchema,
@@ -61,9 +62,7 @@ function attach(
       // Advertise optional v1 reads on the authenticated upgrade. Older gateways ignore this.
       headers: {
         'X-Forkette-Reads': 'clones',
-        'X-Forkette-Search': '1',
-        'X-Forkette-Files': '1',
-        'X-Forkette-Compare': '1',
+        ...Object.fromEntries(optionalAgentReads.map((read) => ['X-Forkette-' + read, '1'])),
       },
       ca: identity.issuer,
       cert: identity.certificate,

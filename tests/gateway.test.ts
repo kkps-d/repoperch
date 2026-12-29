@@ -15,6 +15,8 @@ import {
   envelopeSchema,
   historyPageSchema,
   comparePageSchema,
+  compareWorkingPageSchema,
+  statisticsSchema,
   searchPageSchema,
   treePageSchema,
   revisionBlobSchema,
@@ -30,6 +32,7 @@ import { certificateRequest, loadIdentity } from '../packages/agent/enrollment.t
 import { hashPassword } from '../packages/gateway/auth.ts'
 import { createGateway } from '../packages/gateway/index.ts'
 import { openStore } from '../packages/gateway/store.ts'
+import { blue } from './review-fixture.ts'
 import { repository } from './repository.ts'
 
 const api = '/api/v1'
@@ -425,6 +428,25 @@ test('routes two real Git agents independently and persists offline registration
         data.items[0].subject,
       )
       const other = api + targetPath(targets[1 - index])
+      const statistics = await fixture.send(base + '/statistics')
+      expect(envelopeSchema(statisticsSchema).parse(statistics.body).data.total).toBe(2)
+      if (index === 1) {
+        repos[index].write('swatch.png', blue)
+        repos[index].git('add', 'swatch.png')
+        const local = '/compare-working?' + new URLSearchParams({
+          generation: generation!,
+          from: data.items[0].oid,
+        })
+        const changes = await fixture.send(base + local)
+        const { items, snapshot } = envelopeSchema(compareWorkingPageSchema).parse(changes.body).data
+        expect(items).toMatchObject([{ displayPath: 'swatch.png', kind: 'add' }])
+        const image = await fixture.send(base + '/diff?comparisonId=' + items[0].comparisonId)
+        expect(image.body).toMatchObject({
+          generation: snapshot,
+          data: { kind: 'image', images: { left: null, right: { width: 100, height: 80 } } },
+        })
+        expect((await fixture.send(other + local)).status).toBe(410)
+      }
       expect((await fixture.send(other + '/compare?' + comparison)).status).toBe(410)
       expect((await fixture.send(other + '/blob?' + pin)).status).toBe(410)
     }

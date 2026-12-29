@@ -1,0 +1,21 @@
+import { expect, test } from '@playwright/test'
+
+test('opens an added image from an expanded Commit row in the file preview', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Open', exact: true }).click()
+  await page.getByRole('option', { name: /Local \/ review/ }).click()
+  const graph = page.getByRole('listbox', { name: 'Commit history' })
+  await graph.getByText('First version', { exact: true }).click({ timeout: 15000 })
+  const commit = page.locator('.commit-detail')
+  await commit.getByRole('button', { name: 'Expand All' }).click()
+  const viewer = commit.locator('.image-diff')
+  await expect(viewer).toContainText('No image')
+  await expect(viewer).toContainText('100 × 80 px')
+  await expect(viewer.getByRole('slider')).toHaveCount(0)
+  await viewer.getByRole('button', { name: 'Open preview' }).click()
+  const preview = page.getByRole('dialog', { name: 'File preview' })
+  await expect(preview).toContainText('colors.png')
+  await expect(preview.locator('.image-diff img')).toHaveCount(1)
+  await page.keyboard.press('Escape')
+  await expect(preview).toHaveCount(0)
+})

@@ -6,6 +6,7 @@ import {
   checkoutSchema,
   commitDetailSchema,
   comparePageSchema,
+  compareWorkingPageSchema,
   diffSchema,
   envelopeSchema,
   historyPageSchema,
@@ -69,6 +70,10 @@ async function serve(...repositories: string[]) {
     target + '/compare?' + new URLSearchParams({ mode: 'direct', ...query })
   const compare = async (query: Record<string, string>) =>
     envelopeSchema(comparePageSchema).parse(await get(compareUrl(query)))
+  const workingUrl = (query: Record<string, string>, target = base) =>
+    target + '/compare-working?' + new URLSearchParams(query)
+  const compareWorking = async (query: Record<string, string>) =>
+    envelopeSchema(compareWorkingPageSchema).parse(await get(workingUrl(query)))
   return {
     base,
     bases,
@@ -79,8 +84,122 @@ async function serve(...repositories: string[]) {
     diff,
     compareUrl,
     compare,
+    workingUrl,
+    compareWorking,
   }
 }
+
+test(
+  'compares a commit to a tracked working snapshot and rejects expired pages and previews',
+  { timeout: 60000 },
+  async () => {
+    const repo = fixture()
+    const foreign = fixture()
+    const from = repo.commit('before', {
+      'partial.txt': 'base value\n',
+      'unchanged.txt': 'base value\n',
+      'old.txt': 'rename me\n',
+      'removed.txt': 'delete me\n',
+    })
+    repo.git('mv', '--', 'old.txt', 'renamed.txt')
+    repo.git('rm', '--', 'removed.txt')
+    const tip = repo.commit('after', {
+      'partial.txt': 'committed value\n',
+      'unchanged.txt': 'committed value\n',
+    })
+    const foreignOid = foreign.commit('outside', { 'other.txt': 'outside\n' })
+    const api = await serve(repo.path, foreign.path)
+    const generation = (await api.history()).generation!
+    const query = { generation, from }
+    const clean = await api.compareWorking(query)
+    expect(clean.data.items.map((item) => [item.displayPath, item.kind])).toEqual([
+      ['partial.txt', 'modify'],
+      ['removed.txt', 'delete'],
+      ['renamed.txt', 'rename'],
+      ['unchanged.txt', 'modify'],
+    ])
+    const cleanDiff = await api.diff(clean.data.items[3].comparisonId)
+    expect(cleanDiff.generation).toBe(clean.data.snapshot)
+    expect(cleanDiff.data).toMatchObject({
+      before: 'base value\n',
+      after: 'committed value\n',
+    })
+    expect((await api.compareWorking({ generation, from: tip })).data.items).toEqual([])
+
+    repo.write('partial.txt', 'staged value\n')
+    repo.write('staged.txt', 'staged addition\n')
+    repo.git('add', '--', 'partial.txt', 'staged.txt')
+    repo.write('partial.txt', 'working value\n')
+    repo.write('unchanged.txt', 'base value\n')
+    repo.write('untracked.txt', 'untracked value\n')
+    const index = readFileSync(join(repo.path, '.git', 'index'))
+    const objects = repo.git('count-objects', '-v')
+
+    const first = await api.compareWorking({ ...query, limit: '1' })
+    expect(first.data.items).toMatchObject([{ displayPath: 'partial.txt', kind: 'modify' }])
+    const partialHandle = first.data.items[0].comparisonId
+    const patch = await api.diff(partialHandle)
+    expect(patch.generation).toBe(first.data.snapshot)
+    expect(patch.data).toMatchObject({
+      before: 'base value\n',
+      after: 'working value\n',
+      right: { label: 'Local Changes' },
+    })
+    const cursor = first.data.nextCursor!
+    const second = await api.compareWorking({ ...query, limit: '1', cursor })
+    expect(second.data.snapshot).toBe(first.data.snapshot)
+    expect(second.data.items).toMatchObject([{ displayPath: 'removed.txt', kind: 'delete' }])
+    const complete = await api.compareWorking(query)
+    expect(complete.data.items.map((item) => [item.displayPath, item.kind])).toEqual([
+      ['partial.txt', 'modify'],
+      ['removed.txt', 'delete'],
+      ['renamed.txt', 'rename'],
+      ['staged.txt', 'add'],
+    ])
+    expect((await api.request(api.workingUrl({ ...query, from: foreignOid }))).statusCode).toBe(404)
+    expect((await api.request(api.workingUrl(query, api.bases[1]))).statusCode).toBe(410)
+    expect((await api.request(api.workingUrl({ ...query, from: 'HEAD' }))).statusCode).toBe(400)
+    expect(
+      (await api.request(api.bases[1] + '/diff?comparisonId=' + partialHandle)).statusCode,
+    ).toBe(400)
+
+    repo.write('partial.txt', 'another value\n')
+    const stale = await api.request(api.base + '/diff?comparisonId=' + partialHandle)
+    expect(stale.statusCode).toBe(409)
+    expect(stale.json().error.code).toBe('SNAPSHOT_CHANGED')
+    expect((await api.request(api.workingUrl({ ...query, limit: '1', cursor }))).statusCode).toBe(
+      410,
+    )
+    expect(readFileSync(join(repo.path, '.git', 'index'))).toEqual(index)
+    expect(repo.git('rev-parse', 'HEAD')).toBe(tip)
+    expect(repo.git('count-objects', '-v')).toBe(objects)
+  },
+)
+
+test('compares conflicted working content and a staged gitlink to a commit', async () => {
+  const repo = fixture()
+  const from = repo.commit('base', {
+    'conflict.txt': 'base\n',
+    link: 'file\n',
+  })
+  repo.git('switch', '-c', 'other')
+  repo.commit('other', { 'conflict.txt': 'other\n' })
+  repo.git('switch', '-')
+  repo.commit('current', { 'conflict.txt': 'current\n' })
+  expect(() => repo.git('merge', 'other')).toThrow()
+  repo.git('update-index', '--add', '--cacheinfo', '160000,' + from + ',link')
+  unlinkSync(join(repo.path, 'link'))
+
+  const api = await serve(repo.path)
+  const generation = (await api.history()).generation!
+  const { items } = (await api.compareWorking({ generation, from })).data
+  expect(items).toMatchObject([
+    { displayPath: 'conflict.txt', kind: 'modify' },
+    { displayPath: 'link', kind: 'type', newMode: '160000' },
+  ])
+  expect((await api.diff(items[0].comparisonId)).data.after).toContain('<<<<<<< HEAD')
+  expect((await api.diff(items[1].comparisonId)).data.kind).toBe('submodule')
+}, 30000)
 
 test(
   'compares pinned endpoint trees, pages changes and reverses the native diff',

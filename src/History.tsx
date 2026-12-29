@@ -62,6 +62,7 @@ export function History({
   target,
   position,
   manualRefresh,
+  workingSnapshot,
   search,
   height,
   maxHeight,
@@ -72,6 +73,7 @@ export function History({
   target: LiveCheckout
   position: HistoryPosition
   manualRefresh: number
+  workingSnapshot?: string
   search?: SearchHighlights
   height: number
   maxHeight: number
@@ -87,6 +89,8 @@ export function History({
   const head = first?.head.kind === 'unborn' ? undefined : first?.head.oid
   const oid = state.historyOid ?? first?.items.find((row) => row.oid === head)?.oid ?? rows[0]?.oid
   const canCompare = target.compareEnabled && !state.stashOid
+  const canCompareLocal = target.compareWorkingEnabled && !target.bare && !state.stashOid
+  const localComparison = canCompareLocal && state.compareLocal
   const comparison = canCompare ? state.comparison : undefined
   const historySelection = canCompare ? state.historySelection : undefined
   const members = comparison
@@ -139,7 +143,9 @@ export function History({
         const kind = query.queryKey[3]
         return (
           error instanceof ApiError &&
-          ((['history', 'commit', 'commit-changes', 'compare'].includes(String(kind)) &&
+          ((['history', 'commit', 'commit-changes', 'compare', 'compare-working'].includes(
+            String(kind),
+          ) &&
             error.code === 'CURSOR_EXPIRED') ||
             (kind === 'diff' &&
               query.queryKey[4] === first?.generation &&
@@ -171,12 +177,14 @@ export function History({
   ])
 
   function choose(next: string, selection = [next]) {
-    if (oid !== next || comparison || historySelection || selection.length > 1) {
+    if (oid !== next || comparison || historySelection || localComparison || selection.length > 1) {
       setInspectorRestore(undefined)
       update({
         historyOid: next,
         parent: 0,
         historyPath: undefined,
+        compareLocal: false,
+        compareLocalPath: undefined,
         collapsed: false,
         historySelection: selection.length > 2 ? selection : undefined,
         comparison:
@@ -199,6 +207,21 @@ export function History({
       tab: 'Changes',
       collapsed: false,
     })
+  }
+
+  function compareLocal(next: string) {
+    setInspectorRestore(undefined)
+    update({
+      historyOid: next,
+      historySelection: undefined,
+      comparison: undefined,
+      compareLocal: true,
+      compareLocalPath: undefined,
+      tab: 'Changes',
+      collapsed: false,
+    })
+    props.setPreview(false)
+    setReveal({ oid: next })
   }
 
   function comparisonActions() {
@@ -228,6 +251,8 @@ export function History({
         tab: state.tab,
         historySelection,
         comparison,
+        compareLocal: !!localComparison,
+        compareLocalPath: state.compareLocalPath,
       },
       position: { top: position.top, left: position.left },
       inspectorTop,
@@ -312,6 +337,7 @@ export function History({
             members={members}
             canCompare={canCompare}
             compareHead={compareHead}
+            compareLocal={canCompareLocal ? compareLocal : undefined}
             comparisonActions={comparisonActions}
             position={position}
             reveal={reveal}
@@ -347,6 +373,8 @@ export function History({
             detail={detail}
             generation={first.generation}
             renewal={position.renewal}
+            workingSnapshot={workingSnapshot}
+            manualRefresh={manualRefresh}
             restart={() => void restart()}
             head={first.head}
             follow={follow}
@@ -369,6 +397,7 @@ function HistoryGraph({
   members,
   canCompare,
   compareHead,
+  compareLocal,
   comparisonActions,
   position,
   reveal,
@@ -389,6 +418,7 @@ function HistoryGraph({
   members: string[]
   canCompare: boolean
   compareHead: (oid: string) => void
+  compareLocal?: (oid: string) => void
   comparisonActions: () => { swap?: () => void; copy: () => Promise<void> } | undefined
   position: HistoryPosition
   reveal?: { oid: string; position?: Position }
@@ -500,7 +530,10 @@ function HistoryGraph({
         ['Open Commit', () => inspect('Commit')],
         ['Show Changes', () => inspect('Changes')],
         filesEnabled && ['Show File Tree', () => inspect('File Tree')],
-        canCompare && !!head && head !== row.oid && ['Compare with HEAD', () => compareHead(row.oid)],
+        canCompare &&
+          !!head &&
+          head !== row.oid && ['Compare with HEAD', () => compareHead(row.oid)],
+        !!compareLocal && ['Compare to Local Changes', () => compareLocal(row.oid)],
         null,
         ['Copy Subject', () => copy(row.subject)],
         ['Copy Commit SHA', () => copy(row.oid)],

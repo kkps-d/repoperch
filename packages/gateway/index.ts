@@ -19,6 +19,8 @@ import {
   historyPageSchema,
   searchPageSchema,
   comparePageSchema,
+  compareWorkingPageSchema,
+  statisticsSchema,
   treePageSchema,
   revisionBlobSchema,
   fileHistoryPageSchema,
@@ -82,6 +84,8 @@ const resources = {
   history: historyPageSchema,
   search: searchPageSchema,
   compare: comparePageSchema,
+  'compare-working': compareWorkingPageSchema,
+  statistics: statisticsSchema,
   tree: treePageSchema,
   blob: revisionBlobSchema,
   'file-history': fileHistoryPageSchema,
@@ -98,6 +102,8 @@ const readRoutes = {
   history: '/history',
   search: '/search',
   compare: '/compare',
+  'compare-working': '/compare-working',
+  statistics: '/statistics',
   tree: '/tree',
   blob: '/blob',
   'file-history': '/file-history',
@@ -201,12 +207,7 @@ export function createGateway(options: Options) {
       name: device.name,
       online: agents.online(device.id),
       lastContact: new Date(device.last_contact).toISOString(),
-      capabilities: [
-        ...capabilities,
-        ...(agents.supportsSearch(device.id) ? ['search'] : []),
-        ...(agents.supportsCompare(device.id) ? ['compare'] : []),
-        ...(agents.supportsFiles(device.id) ? ['files'] : []),
-      ],
+      capabilities: [...capabilities, ...agents.reads(device.id)],
     }
   }
 

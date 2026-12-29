@@ -31,6 +31,8 @@ Subscribe to T/events with the same API header. The stream emits a `watch` frame
 | T/status | Optional If-None-Match | Status including counts and snapshot ID. Return 304 only for an unchanged authorized representation. |
 | T/changes | snapshot, side, optional filter and cursor | Page of Change records. Side is staged, unstaged or conflict. |
 | T/history | Optional cursor and limit | Page of GraphRow records. First response binds the roots and ref generation. |
+| T/compare-working | generation, from, optional cursor and limit | Commit to tracked working copy. Returns from, snapshot, items and nextCursor. |
+| T/statistics | Optional start and end dates in YYYY-MM-DD | Full date bounds, shallow flag, total, contributors and monthly, weekday and hourly counts. |
 | T/compare | generation, from, to, mode, optional auto, base, limit and cursor | Ordered endpoints, merge bases, status and page of Change records. |
 | T/search | History generation, mode, scope, query, optional cursor and limit | Matching commits with up to ten paths each, nextCursor, scanned and total. |
 | T/tree | generation, oid, optional pathId, cursor and limit | One directory of TreeEntry records at a pinned revision. Omit pathId for the root. |
@@ -112,11 +114,13 @@ type DiffLine = {
   ending: "lf" | "crlf" | "none";
 };
 type Endpoint = { label: string; version: string; bytes: number | null };
+type Raster = { mediaType: "image/png" | "image/jpeg" | "image/gif" | "image/webp"; base64: string; width: number; height: number };
 type Diff = {
   comparisonId: string;
   left: Endpoint | null;
   right: Endpoint | null;
-  kind: "text" | "binary" | "large" | "symlink" | "submodule" | "lfs" | "mode";
+  images?: { left: Raster | null; right: Raster | null };
+  kind: "text" | "image" | "binary" | "large" | "symlink" | "submodule" | "lfs" | "mode";
   truncated: boolean;
   before: string | null;
   after: string | null;
@@ -155,6 +159,12 @@ Return `{ error: { code, message, retryable, requestId } }`. Avoid leaking host 
 Require the host's `compare` capability. Resolve both full OIDs in the same authorized history generation. Use `mode=direct` for endpoint trees. With `auto=1` put a known ancestor first, then use commit time and full ID for independent tips. Omit auto for an explicit order, including Swap. The response reports the resolved from and to. Direct mode leaves base null.
 
 For `mode=merge-base`, use `git merge-base --all` and validate candidates against the traversal. Return `multiple` and all best bases until the user supplies a candidate as base. Distinguish `none` from `shallow` when missing ancestry could affect the result. Only `ready` has reviewable files. Compare the effective left tree with to using the existing raw change reader. Paginate with the same request and opaque cursor, at most 100 paths per page. Read patches with the issued comparison IDs through T/diff. The gateway forwards only to the target agent. Older agents keep existing reads.
+
+## Working-copy comparisons and statistics
+
+Require the matching agent capability for each route. For `compare-working`, pin the selected full OID to the authorized traversal and exclude bare repositories. Compare the commit with current tracked content using Git's raw and numstat output. Resolve submodule pointers from the index. Do not descend into submodule checkouts. A page carries the history generation and a separate working snapshot. Bind pagination to that snapshot. Recheck it around each diff read and return the snapshot as the diff generation. Reload the comparison when the snapshot expires.
+
+For `statistics`, traverse the All Commits roots once per request, excluding stash-only history. Group by exact author name and email, with inclusive UTC author dates. Preserve overall bounds while filtering. Report shallow history and reject invalid ranges. Limit input to 250,000 commits and 32 MiB of Git output, with an 8 MiB response budget for the aggregate. See [review behavior](ui/fork-review.md).
 
 ## Commit search
 

@@ -1,6 +1,6 @@
 # Forkette roadmap
 
-**Implemented through 4D. 3F platform and LAN verification remains open.**
+**4E, 4F and 4H implemented. 4G deferred. 3F platform and LAN verification remains open.**
 
 Forkette lets one person review work by coding agents across headless computers from a browser on their LAN. The first release is read-only. A typical review starts with an agent's checkout, follows edits as they arrive, then traces a changed line back through Git history.
 
@@ -8,9 +8,13 @@ Forkette lets one person review work by coding agents across headless computers 
 
 ## Where to resume
 
-**4D implemented.** Compare two commits or branch tips in one checkout on standalone and compare-capable LAN agents. Swap reverses the direct diff. Merge-base review shows what one side introduced and asks for a choice when several bases qualify. This is separate from comparing clones across machines. Local working snapshot versus an arbitrary commit remains demo-only.
+**4E, 4F and 4H implemented.** [Review workflows](SPEC/ui/fork-review.md) now use real Git. Right-click one commit to compare with tracked local changes, inspect supported raster diffs or open Repository Statistics from the checkout header. The gateway and native agent need updating together. The demo retains its simulated local comparison. Reflog remains deferred.
 
-**4D verification.** The production build passed with a bundle-size warning. All 68 Vitest and 42 Chrome tests passed across runs. Three native tests and two browser tests needed isolated reruns after timeouts. Coverage includes two agents through the gateway, selection and reload, reversed renames, paging, shallow history and multiple best bases. The two-agent test now allows 60 seconds for the additional Git reads. Verified the offline roadmap at 390 and 1440 pixels. The previously packaged agent predates 4D.
+**4E, 4F and 4H verification.** All 76 Vitest and 46 Chrome tests passed, including two local agents through the gateway, live edits on a partially staged path, image controls and inclusive date filtering. The four affected Chrome tests passed again after the image layout fix. Checked the offline roadmap at 390 and 1440 pixels. The production build passed with a bundle-size warning. Rebuilt the Windows x64 agent and verified its checksum and startup. No services were installed.
+
+**4D implemented.** Compare two commits or branch tips in one checkout on standalone and compare-capable LAN agents. Swap reverses the direct diff. Merge-base review shows what one side introduced and asks for a choice when several bases qualify. This is separate from comparing clones across machines.
+
+**4D verification.** The production build passed with a bundle-size warning. All 68 Vitest and 42 Chrome tests passed across runs. Three native tests and two browser tests needed isolated reruns after timeouts. Coverage includes two agents through the gateway, selection and reload, reversed renames, paging, shallow history and multiple best bases. The two-agent test now allows 60 seconds for the additional Git reads. Verified the offline roadmap at 390 and 1440 pixels.
 
 **Next step.** Resume 3F by connecting a second physical device to the gateway over HTTPS by IP and checking discovery, comparison and reconnect. Keep writes deferred.
 
@@ -80,9 +84,9 @@ The packaged Windows x64 agent paired with a Docker gateway using the same compu
 | 4B · [File history and blame](SPEC/ui/commit-inspector.md#history-and-line-attribution) | Implemented | Follow detected renames and trace a line to its original revision. |
 | 4C · [Revision trees](SPEC/ui/commit-inspector.md#revision-tree) | Implemented | Browse files at a selected commit. |
 | 4D · [Revision comparisons](SPEC/ui/commit-inspector.md#two-revisions) | Implemented | Select commits or branches, swap endpoints and inspect a merge-base diff. |
-| 4E · Compare to Local Changes | Fork workflow verified, demo only in Forkette | Compare one selected commit to the current working copy in Changes. |
-| 4F · Image comparisons | Proposed | Review changed images. |
-| 4H · Repository Statistics | Fork workflow verified, pending implementation | Filter commit activity and contributor totals by date range. |
+| 4E · Compare to Local Changes | Implemented | Compare one selected commit to the current working copy in Changes. |
+| 4F · Image comparisons | Implemented | Compare static rasters side by side, with Swipe or with Onion Skin. |
+| 4H · Repository Statistics | Implemented | Filter commit activity and contributor totals by date range. |
 | 4G · Reflog | Deferred | Revisit if lost-commit review becomes a common workflow. |
 
 **Writes are deferred.** Staging, committing, branch changes, remote operations and running project tools require a separate decision and an explicitly enabled write service. Keep the [interaction design](SPEC/future/interactions.md), [execution rules](SPEC/future/execution.md), [API](SPEC/future/service.md) and [acceptance tests](SPEC/future/acceptance.md) for that work.

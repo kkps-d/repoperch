@@ -59,6 +59,10 @@ Right-click a tracked file and choose **History…** or **Blame/Timeline…**. S
 
 To compare revisions in **All Commits**, Ctrl-click (Cmd-click on macOS) a second commit. Use Swap to reverse the diff. Switch to merge-base review to see only changes on the destination side since the branches diverged. Both revisions must belong to one checkout. On the LAN, update the gateway and agent to enable comparisons.
 
+Right-click a commit and select **Compare to Local Changes** to see the cumulative diff against tracked files on disk. This includes staged additions and the final contents of partially staged files. Untracked files remain in **Local Changes**.
+
+For supported images, switch between **Side-by-Side**, **Swipe** and **Onion Skin** in the diff viewer. To see commit activity, click the active repository name in the header, then **Repository Statistics**. Dates use UTC. Update the gateway and native agents together for these features.
+
 For simulated edits and scenario controls, open [demo mode](http://127.0.0.1:5173/?demo=1). Demo fixtures do not access the repositories.
 
 ## Compare clones
@@ -76,7 +80,7 @@ The [comparison rules](SPEC/clone-comparison.md) use local Git data only. The ga
 - History currently supports up to 250,000 reachable commits. The server freezes their order and returns graph pages of 100 rows. Idle traversals expire after five minutes. Refresh history if a comparison has expired.
 - Use trusted repositories in both modes. Forkette offers read-only review through its UI and API. The local service, native agent and Git run with your account's permissions and support ordinary writable checkouts. Keep the unauthenticated local ports private.
 - Register standard repositories, linked worktrees and initialized submodules using the standard .git/modules layout. The service rejects local config includes, clean/process filters, alternate object stores and non-UTF-8 filenames. It skips submodule changes. System and user Git settings are disabled, so ignored paths and line endings may differ from your terminal.
-- Binary files are identified without displaying their contents. The default preview limit is 2 MiB per side and 10,000 lines. **Load Diff** raises these limits to 8 MiB and 40,000 lines. Large or slow comparisons can remain unavailable.
+- Static PNG, JPEG, GIF and WebP previews are limited to 2 MiB per side, 4096 pixels per edge and 8,388,608 pixels per image. Other binary files show metadata. The default preview limit is 2 MiB per side and 10,000 lines. **Load Diff** raises these limits to 8 MiB and 40,000 lines. Large or slow comparisons can remain unavailable.
 - Snapshot text and blame are limited to 1 MiB per file. Blame requires a UTF-8 path and UTF-8 text. File history follows renames detected by Git. A shallow clone may only contain part of a file's history.
 
 ## Verify

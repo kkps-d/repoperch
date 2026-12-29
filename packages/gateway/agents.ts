@@ -4,6 +4,7 @@ import type { TLSSocket } from 'node:tls'
 import { WebSocket, WebSocketServer } from 'ws'
 import {
   agentMessageLimit,
+  optionalAgentReads,
   agentMessageSchema,
   agentProtocolVersion,
   type AgentFrame,
@@ -66,18 +67,14 @@ function waitForReply(signal: AbortSignal, callback: (pending: Pending) => () =>
 function channel(
   socket: WebSocket,
   clones: boolean,
-  search: boolean,
-  files: boolean,
-  compare: boolean,
+  reads: (typeof optionalAgentReads)[number][],
 ) {
   const pending = new Map<string, Pending>()
   const subscriptions = new Map<string, Subscription>()
   return {
     socket,
     clones,
-    search,
-    files,
-    compare,
+    reads,
     send(data: GatewayMessage | Result) {
       if (socket.readyState !== WebSocket.OPEN || socket.bufferedAmount > agentMessageLimit) {
         socket.terminate()
@@ -195,9 +192,7 @@ export function createAgentListener(store: Store, certificates: Certificates) {
       const peer = channel(
         ws,
         request.headers['x-forkette-reads'] === 'clones',
-        request.headers['x-forkette-search'] === '1',
-        request.headers['x-forkette-files'] === '1',
-        request.headers['x-forkette-compare'] === '1',
+        optionalAgentReads.filter((read) => request.headers['x-forkette-' + read] === '1'),
       )
       let ready = false
       let renewing = false
@@ -304,14 +299,8 @@ export function createAgentListener(store: Store, certificates: Certificates) {
     online(host: string) {
       return connections.get(host)?.socket.readyState === WebSocket.OPEN
     },
-    supportsSearch(host: string) {
-      return connections.get(host)?.search === true
-    },
-    supportsCompare(host: string) {
-      return connections.get(host)?.compare === true
-    },
-    supportsFiles(host: string) {
-      return connections.get(host)?.files === true
+    reads(host: string) {
+      return connections.get(host)?.reads ?? []
     },
     request<T extends keyof AgentInputs>(
       host: string,
@@ -324,22 +313,29 @@ export function createAgentListener(store: Store, certificates: Certificates) {
       if (
         operation === 'read' &&
         'resource' in input &&
-        input.resource === 'compare' &&
-        !connection.compare
+        input.resource === 'statistics' &&
+        !connection.reads.includes('statistics')
+      )
+        throw new GatewayError(422, 'UNSUPPORTED', 'Update this agent to view statistics.')
+      if (
+        operation === 'read' &&
+        'resource' in input &&
+        (input.resource === 'compare' || input.resource === 'compare-working') &&
+        !connection.reads.includes(input.resource)
       )
         throw new GatewayError(422, 'UNSUPPORTED', 'Update this agent to compare revisions.')
       if (
         operation === 'read' &&
         'resource' in input &&
         ['tree', 'blob', 'file-history', 'blame'].includes(input.resource) &&
-        !connection.files
+        !connection.reads.includes('files')
       )
         throw new GatewayError(422, 'UNSUPPORTED', 'Update this agent to inspect revision files.')
       if (
         operation === 'read' &&
         'resource' in input &&
         input.resource === 'search' &&
-        !connection.search
+        !connection.reads.includes('search')
       )
         throw new GatewayError(
           422,

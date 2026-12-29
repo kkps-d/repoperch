@@ -14,7 +14,7 @@ describe('workspace persistence', () => {
         bare: false,
         target: { host: 'local', repo: 'app', worktree: 'main' },
       },
-      true,
+      ['files'],
     )
     const state = restore([target], [0])
     const selection = {

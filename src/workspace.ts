@@ -37,6 +37,7 @@ const pageSchema = z.object({
   selected: z.array(index),
   tab: z.enum(inspectorTabs),
   compareLocal: z.boolean().optional(),
+  compareLocalPath: z.string().optional(),
   parent: index,
   scope: index.nullable(),
   path: z.string(),
@@ -145,6 +146,15 @@ export function restore(
           filter: value.filter,
           file: value.file,
           historyOid: value.historyOid,
+          compareLocal:
+            t.compareWorkingEnabled &&
+            !t.bare &&
+            !value.stashOid &&
+            !!value.historyOid &&
+            !value.historySelection &&
+            !value.comparison &&
+            value.compareLocal,
+          compareLocalPath: value.compareLocalPath,
           historySelection:
             t.compareEnabled &&
             !value.stashOid &&

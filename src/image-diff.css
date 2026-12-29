@@ -1,0 +1,126 @@
+.image-diff {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  padding: 0 12px 12px;
+}
+
+.image-diff-content {
+  padding: 8px 2px;
+}
+
+.image-diff-controls,
+.image-diff-modes {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.image-diff-controls {
+  flex-direction: column;
+  padding-top: 8px;
+}
+
+.image-diff-range {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) 4ch;
+  align-items: center;
+  gap: 12px;
+  width: min(100%, 17rem);
+  font-size: 12px;
+  color: var(--muted-foreground);
+}
+
+.image-diff-pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 8px;
+  text-align: center;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.image-diff-size {
+  display: block;
+  margin-top: 4px;
+  color: var(--muted-foreground);
+}
+
+.image-diff-before {
+  color: var(--diff-removed);
+}
+
+.image-diff-after {
+  color: var(--diff-added);
+}
+
+.image-diff-checkerboard {
+  background: repeating-conic-gradient(var(--muted) 0% 25%, var(--background) 0% 50%) 0 0 / 16px
+    16px;
+}
+
+.image-diff-frame {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.image-diff-frame img {
+  width: auto;
+  max-width: 100%;
+  height: auto;
+  max-height: 22rem;
+  margin-top: 4px;
+  object-fit: contain;
+}
+
+.image-diff-overlay {
+  position: relative;
+  overflow: hidden;
+  margin: 4px auto 0;
+  outline: 1px solid var(--border);
+}
+
+.image-diff-overlay-layer {
+  position: absolute;
+  inset: 0;
+}
+
+.image-diff-overlay img {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+}
+
+.image-diff-swipe {
+  cursor: ew-resize;
+  touch-action: pan-y;
+}
+
+.image-diff-divider {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: var(--foreground);
+  pointer-events: none;
+  box-shadow: 0 0 3px #0008;
+  transform: translateX(-50%);
+}
+
+.image-diff-divider svg {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  padding: 3px;
+  border: 1px solid var(--input);
+  border-radius: 50%;
+  background: var(--popover);
+  color: var(--foreground);
+  box-shadow: 0 1px 4px #0005;
+}

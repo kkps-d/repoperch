@@ -6,12 +6,16 @@ import type {
   NavigatorData,
   CompareQuery,
   ComparePage,
+  CompareWorkingQuery,
+  CompareWorkingPage,
   SearchPage,
   SearchQuery,
   TreePage,
   RevisionBlob,
   FileHistoryPage,
   BlamePage,
+  Statistics,
+  StatisticsQuery,
   Status,
   Target,
 } from '@forkette/contracts'
@@ -98,6 +102,10 @@ export interface LiveCheckout extends Repository {
   filesEnabled: boolean
   compareEnabled: boolean
   compare(input: CompareQuery, signal: AbortSignal): Promise<ComparePage>
+  compareWorkingEnabled: boolean
+  compareWorking(input: CompareWorkingQuery, signal: AbortSignal): Promise<CompareWorkingPage>
+  statisticsEnabled: boolean
+  statistics(input: StatisticsQuery, signal: AbortSignal): Promise<Statistics>
   tree(
     input: Omit<FilePage, 'pathId'> & { pathId?: string },
     signal: AbortSignal,

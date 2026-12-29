@@ -35,6 +35,10 @@ Use disposable, writable fixtures. Run the agent under the account that owns the
 - In real history, open Search Commits, type a mixed-case message and verify no search before Enter. Check first-result selection, highlighting, navigation beyond the first page, clearing and recovery after no matches. Check author, hash, path and changed-line matches. A commit reachable only from a different branch must disappear under Current Branch.
 - Expand a changed file on Commit and verify the diff against the selected parent. Switch merge parents, then use the file icon action to open that path on Changes. Also check a non-first file, independent expansion and Collapse All.
 
-Verify that selecting a ref never switches branches, a stash preview never applies it, and reversing a comparison exchanges both endpoints. Follow a renamed file, inspect blame at a pinned revision and cancel a long changed-text search. For P2 exercise local image comparisons, statistics ranges and reflog entries with expired objects.
+Verify that selecting a ref never switches branches, a stash preview never applies it, and reversing a comparison exchanges both endpoints. Follow a renamed file, inspect blame at a pinned revision and cancel a long changed-text search. For the additional review views, check the following cases.
+
+- Compare a commit with staged, unstaged, partially staged and untracked paths. Verify cumulative tracked content and exclude untracked files. Edit the selected path on disk and verify its comparison refreshes. Return to a normal commit and confirm the parent diff is restored.
+- Open a static image addition from an inline Commit diff. On a two-sided image diff drag the Swipe divider and adjust Onion Skin with the keyboard. Confirm unsupported binaries, oversized images and malformed content fail safely.
+- Check all five statistics sections and an inclusive author-date range with two contributors. Reset to all dates, test an empty range and ensure the dialog scrolls on narrow screens. Verify shallow history is labeled.
 
 See [future acceptance scenarios](future/acceptance.md) for the original 24 end-to-end checks.

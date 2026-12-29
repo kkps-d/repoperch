@@ -10,6 +10,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { diffQuery, snapshotQuery } from './data/queries'
 import { ApiError } from './data/live'
 import { ReadState } from './ReadState'
+import { ImageDiff } from './ImageDiff'
 import type { Change as ApiChange, Diff as ApiDiff } from '@forkette/contracts'
 import type { LiveCheckout } from './data/model'
 import { diffWordsWithSpace } from 'diff'
@@ -59,7 +60,8 @@ function Preview({ children, close }: { children: React.ReactNode; close: () => 
           dialog.current?.focus()
         }}
         onEscapeKeyDown={(event) => {
-          if (document.activeElement instanceof HTMLInputElement) event.preventDefault()
+          const focused = document.activeElement
+          if (focused instanceof HTMLInputElement && focused.type !== 'range') event.preventDefault()
         }}
         onKeyDown={(event) => {
           if (event.key === ' ' && event.target === event.currentTarget) {
@@ -124,7 +126,7 @@ export function RemoteDiff({
     pairs.find((item) => pairKey(item) === pair)?.comparisonId ?? file.comparisonId
   // Review keys this component by checkout-scoped path ID and side. Keep the
   // same pane mounted across snapshot changes so refresh preserves its view.
-  const working = side === 'Unstaged' || side === 'Staged' || side === 'Conflicts'
+  const working = ['Unstaged', 'Staged', 'Conflicts', 'Local Changes'].includes(side)
   const result = useQuery({
     ...diffQuery(target, { comparisonId, snapshot, context, ignore, expanded }),
     placeholderData: working ? (prior) => prior : undefined,
@@ -136,8 +138,11 @@ export function RemoteDiff({
   const path = file.previousPath ? file.previousPath + ' → ' + file.displayPath : file.displayPath
   const modes =
     file.oldMode !== file.newMode && (file.oldMode ?? '—') + ' → ' + (file.newMode ?? '—')
+  const compactHeader =
+    (props.inline && !props.preview && data?.kind === 'text') ||
+    (data?.kind === 'image' && pairs.length < 2 && !result.isPlaceholderData)
   const details =
-    props.inline && !props.preview && data?.kind === 'text' && !modes && !data.truncated ? null : (
+    compactHeader && !modes && !data?.truncated ? null : (
       <div className="diff-info">
         <span>{side}</span>
         {result.isPlaceholderData && <span role="status">Updating…</span>}
@@ -171,7 +176,7 @@ export function RemoteDiff({
     result.error instanceof ApiError &&
     ['INVALID_QUERY', 'CURSOR_EXPIRED'].includes(result.error.code)
   const retry =
-    expired && refreshComparison
+    (expired || stale) && refreshComparison
       ? refreshComparison
       : stale
         ? () =>
@@ -218,13 +223,22 @@ export function RemoteDiff({
           {path}
         </strong>
         <span className="caption">{caption}</span>
-        {props.preview && (
+        {props.preview ? (
           <Action icon="close" label="Close preview" click={() => props.setPreview(false)} />
-        )}
+        ) : data?.kind === 'image' && !props.inline ? (
+          <Action icon="expand" label="Open preview" click={() => props.setPreview(true)} />
+        ) : null}
       </div>
       {details}
       {error}
-      {data && (
+      {data?.kind === 'image' && data.images && (
+        <ImageDiff
+          data={data}
+          images={data.images}
+          openPreview={props.inline && !props.preview ? () => props.setPreview(true) : undefined}
+        />
+      )}
+      {data && data.kind !== 'image' && (
         <>
           <div className="empty">
             {data.kind === 'mode'

@@ -6,12 +6,14 @@ import { z } from 'zod'
 import {
   browseInputSchema,
   compareQuerySchema,
+  compareWorkingQuerySchema,
   eventId,
   forgetInputSchema,
   inspectInputSchema,
   oidSchema,
   searchQuerySchema,
   sideSchema,
+  statisticsQuerySchema,
   targetSchema,
   type Host,
   type Target,
@@ -33,11 +35,13 @@ import {
 } from './git.ts'
 import { scan, type Snapshot } from './status.ts'
 import { preview } from './diff.ts'
+import { compareWorking } from './working-comparison.ts'
 import { historyReader, readRefs, symbolicHead } from './history.ts'
 import { fileReader } from './files.ts'
 import { navigatorData, type LinkResolver } from './navigator.ts'
 import { observeClone } from './clones.ts'
 import { createRepositoryEvents } from './events.ts'
+import { repositoryStatistics } from './statistics.ts'
 
 type Options = {
   repositories: string[]
@@ -317,10 +321,12 @@ export async function createGitService(options: Options & LocalOptions) {
         'history',
         'search',
         'compare',
+        'compare-working',
         'files',
         'navigator',
         'events',
         'clones',
+        'statistics',
         ...(options.localDataDirectory ? ['discovery'] : []),
       ],
     }
@@ -419,6 +425,33 @@ export async function createGitService(options: Options & LocalOptions) {
       const data = page(result.items, query, result.key)
       history.issue(result.traversal, data.items, result.pairs, result.rawPaths)
       return envelope({ ...result.comparison, ...data }, repo.checkout.target, query.generation)
+    })
+  })
+  server.get(targetPath + '/compare-working', async (request, reply) => {
+    const query = compareWorkingQuerySchema
+      .extend({ limit: integer(1, 100).default(100) })
+      .parse(request.query)
+    const repo = registeredRequest(request)
+    return whileConnected(reply, async (signal) => {
+      await authorized(repo, signal)
+      const { from, generation } = query
+      const traversal = await history.pin(repo, generation, from, signal)
+      const result = await compareWorking(git, repo, traversal.nonce, from, signal)
+      await authorized(repo, signal)
+      const data = page(result.items, query, result.snapshot)
+      const working = { snapshot: result.snapshot, from }
+      history.issue(traversal, data.items, result.pairs, undefined, working)
+      return envelope({ ...working, ...data }, repo.checkout.target, generation)
+    })
+  })
+  server.get(targetPath + '/statistics', async (request, reply) => {
+    const query = statisticsQuerySchema.parse(request.query)
+    const repo = registeredRequest(request)
+    return whileConnected(reply, async (signal) => {
+      await authorized(repo, signal)
+      const { data, generation } = await repositoryStatistics(git, repo, query, signal)
+      await authorized(repo, signal)
+      return envelope(data, repo.checkout.target, generation)
     })
   })
   server.get(targetPath + '/commits/:oid', async (request, reply) => {
@@ -538,11 +571,22 @@ export async function createGitService(options: Options & LocalOptions) {
     const target = repo.checkout.target
     const historical = history.comparison(repo, query.comparisonId)
     if (historical) {
-      await authorized(repo)
-      const data = await whileConnected(reply, (signal) =>
-        preview(git, repo, historical.pair, query, signal),
-      )
-      return envelope(data, target, historical.generation)
+      return whileConnected(reply, async (signal) => {
+        await authorized(repo, signal)
+        const working = historical.working
+        if (!working) {
+          const data = await preview(git, repo, historical.pair, query, signal)
+          return envelope(data, target, historical.generation)
+        }
+        const read = () => compareWorking(git, repo, historical.nonce, working.from, signal)
+        const before = await read()
+        const pair = before.pairs.get(query.comparisonId)
+        if (before.snapshot !== working.snapshot || !pair) throw stale()
+        const data = await preview(git, repo, pair, query, signal)
+        if ((await read()).snapshot !== working.snapshot) throw stale()
+        await authorized(repo, signal)
+        return envelope(data, target, working.snapshot)
+      })
     }
     if (!previous.get(target.worktree)?.pairs.has(query.comparisonId)) {
       if (expired.get(query.comparisonId) === target.worktree) throw stale()

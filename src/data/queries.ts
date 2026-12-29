@@ -130,6 +130,44 @@ export function compareQuery(
   })
 }
 
+export function compareWorkingQuery(
+  t: LiveCheckout,
+  generation: string,
+  from: string,
+  observation: string | undefined,
+  renewal: number,
+  manualRefresh: number,
+  retry: number,
+) {
+  return infiniteQueryOptions({
+    queryKey: [
+      ...targetKey(t),
+      'compare-working',
+      generation,
+      from,
+      observation,
+      renewal,
+      manualRefresh,
+      retry,
+    ],
+    // Reopening a comparison must obtain fresh handles for the current checkout.
+    gcTime: 0,
+    initialPageParam: undefined as { cursor: string; snapshot: string } | undefined,
+    queryFn: async ({ pageParam, signal }) => {
+      const page = await t.compareWorking({ generation, from, cursor: pageParam?.cursor }, signal)
+      if (page.from !== from || (pageParam && pageParam.snapshot !== page.snapshot))
+        throw new Error('Unexpected working comparison')
+      if (page.nextCursor && page.nextCursor === pageParam?.cursor)
+        throw new Error('Repeated comparison cursor')
+      return page
+    },
+    getNextPageParam: (page, _pages, _param, params) =>
+      page.nextCursor && !params.some((param) => param?.cursor === page.nextCursor)
+        ? { cursor: page.nextCursor, snapshot: page.snapshot }
+        : undefined,
+  })
+}
+
 export function searchQuery(t: AnyCheckout, mode: string, text: string) {
   return queryOptions({
     queryKey: [...targetKey(t), 'search', mode, text],

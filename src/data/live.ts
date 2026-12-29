@@ -8,12 +8,14 @@ import {
   navigatorSchema,
   pageSchema,
   comparePageSchema,
+  compareWorkingPageSchema,
   searchPageSchema,
   treePageSchema,
   revisionBlobSchema,
   fileHistoryPageSchema,
   blamePageSchema,
   statusSchema,
+  statisticsSchema,
   type Checkout,
   type Target,
 } from '@forkette/contracts'
@@ -82,11 +84,16 @@ async function pages<T extends z.ZodType>(
   return items
 }
 
-export function checkout(
-  item: Checkout,
-  filesEnabled = false,
-  compareEnabled = false,
-): LiveCheckout {
+export function checkoutFeatures(capabilities: readonly string[]) {
+  return {
+    filesEnabled: capabilities.includes('files'),
+    compareEnabled: capabilities.includes('compare'),
+    compareWorkingEnabled: capabilities.includes('compare-working'),
+    statisticsEnabled: capabilities.includes('statistics'),
+  }
+}
+
+export function checkout(item: Checkout, capabilities: readonly string[] = []): LiveCheckout {
   const { target } = item
   const url =
     '/hosts/' +
@@ -106,8 +113,14 @@ export function checkout(
   return {
     ...target,
     live: true,
-    filesEnabled,
-    compareEnabled,
+    ...checkoutFeatures(capabilities),
+    async statistics(input, signal) {
+      const params = new URLSearchParams()
+      if (input.start) params.set('start', input.start)
+      if (input.end) params.set('end', input.end)
+      const path = url + '/statistics' + (params.size ? '?' + params : '')
+      return (await read(path, statisticsSchema, signal, target)).data
+    },
     async tree(input, signal) {
       return (await read(fileUrl('tree', input), treePageSchema, signal, target, input.generation))
         .data
@@ -209,6 +222,15 @@ export function checkout(
         await read(url + '/compare?' + params, comparePageSchema, signal, target, input.generation)
       ).data
     },
+    async compareWorking(input, signal) {
+      const { generation, from, cursor, limit } = input
+      const params = new URLSearchParams({ generation, from })
+      if (cursor) params.set('cursor', cursor)
+      if (limit !== undefined) params.set('limit', String(limit))
+      return (
+        await read(url + '/compare-working?' + params, compareWorkingPageSchema, signal, target, generation)
+      ).data
+    },
     async search(input, signal) {
       const { generation, query, mode, scope, cursor } = input
       const params = new URLSearchParams({ generation, query, mode, scope })
@@ -267,11 +289,7 @@ export function liveProvider(): Provider<LiveCheckout> {
       const items = repositories.flat()
       return items.map((item) => {
         const host = hosts.find((host) => host.id === item.target.host)
-        const target = checkout(
-          item,
-          host?.capabilities.includes('files'),
-          host?.capabilities.includes('compare'),
-        )
+        const target = checkout(item, host?.capabilities)
         if (
           items.some(
             (other) =>

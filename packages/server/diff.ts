@@ -4,6 +4,7 @@ import { isUtf8 } from 'node:buffer'
 import { diffArrays } from 'diff'
 import type { Diff } from '@forkette/contracts'
 import { hash, stale, unavailable, type Git, type Repository } from './git.ts'
+import { imagePreview } from './images.ts'
 import { fileVersion, type Input, type Pair } from './status.ts'
 
 type Options = {
@@ -142,6 +143,15 @@ export async function preview(
   if (!left.data || !right.data) return result
   const sides = [left.data, right.data]
   if (sides.some((data) => data.includes(0) || !isUtf8(data))) {
+    const oldImage = pair.left ? imagePreview(pair.left.mode, left.data) : null
+    const newImage = pair.right ? imagePreview(pair.right.mode, right.data) : null
+    if ((oldImage || newImage) && (!pair.left || oldImage) && (!pair.right || newImage))
+      return {
+        ...result,
+        kind: 'image',
+        truncated: false,
+        images: { left: oldImage, right: newImage },
+      }
     return { ...result, kind: 'binary', truncated: false }
   }
   const before = left.data.toString()

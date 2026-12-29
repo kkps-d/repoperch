@@ -129,6 +129,21 @@ export const comparePageSchema = z.object({
 export type CompareQuery = z.infer<typeof compareQuerySchema>
 export type ComparePage = z.infer<typeof comparePageSchema>
 
+export const compareWorkingQuerySchema = z.strictObject({
+  generation: handle,
+  from: oidSchema,
+  cursor: handle.optional(),
+  limit: z.int().min(1).max(100).optional(),
+})
+export const compareWorkingPageSchema = z.object({
+  from: oidSchema,
+  snapshot: handle,
+  items: z.array(changeSchema).max(100),
+  nextCursor: handle.nullable(),
+})
+export type CompareWorkingQuery = z.infer<typeof compareWorkingQuerySchema>
+export type CompareWorkingPage = z.infer<typeof compareWorkingPageSchema>
+
 export type Commit = z.infer<typeof commitSchema>
 export type GraphRow = z.infer<typeof graphRowSchema>
 export type CommitDetail = z.infer<typeof commitDetailSchema>

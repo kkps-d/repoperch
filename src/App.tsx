@@ -44,6 +44,7 @@ import { Action, Divider, Filter, Icon } from './controls'
 import { Graph } from './Graph'
 import { Navigator } from './Navigator'
 import { CommitSearch, useCommitSearch } from './Search'
+import { RepositoryStatistics } from './RepositoryStatistics'
 import { History, type HistoryPosition } from './History'
 import { skipToken, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
@@ -66,12 +67,16 @@ import { initialWorkspace, page, searchModes, serialize, type Page } from './wor
 import { ReadState, EmptyInventory } from './ReadState'
 import { FileTools } from './Timeline'
 import { Inspector, Review } from './Review'
-import { checkout, readHosts } from './data/live'
+import { checkout, checkoutFeatures, readHosts } from './data/live'
 import { HostsDialog } from './Hosts'
 import { workspaceKey, type Account } from './Session'
 import './style.css'
 
 const panelControls = 'input, button:not(.header button):not(:disabled)'
+
+function initialPanelControl(panel: string) {
+  return panel === 'Open' || panel === 'Repository Statistics' ? 'input' : panelControls
+}
 
 function dialogKey(event: ReactKeyboardEvent<HTMLElement>) {
   const choices = [...event.currentTarget.querySelectorAll<HTMLElement>(panelControls)]
@@ -193,10 +198,7 @@ export function App({
     client.setQueryData<AnyCheckout[]>(inventory, (current = []) =>
       current.some((entry) => identity(entry) === identity(item.target))
         ? current
-        : [
-            ...current,
-            checkout(item, capabilities?.includes('files'), capabilities?.includes('compare')),
-          ],
+        : [...current, checkout(item, capabilities)],
     )
     openManagedCheckout(item.target)
     publishInventory()
@@ -399,21 +401,13 @@ function Workspace({
   const current = targets[active]
   const agent = hosts?.find((host) => host.id === current.host)
   // A reconnected agent may have upgraded while its checkout stayed open.
-  const filesEnabled = agent?.online ? agent.capabilities.includes('files') : undefined
-  const compareEnabled = agent?.online ? agent.capabilities.includes('compare') : undefined
-  const target = useMemo(
-    () =>
-      current.live &&
-      (current.filesEnabled !== (filesEnabled ?? current.filesEnabled) ||
-        current.compareEnabled !== (compareEnabled ?? current.compareEnabled))
-        ? {
-            ...current,
-            filesEnabled: filesEnabled ?? current.filesEnabled,
-            compareEnabled: compareEnabled ?? current.compareEnabled,
-          }
-        : current,
-    [current, filesEnabled, compareEnabled],
-  )
+  const capabilities = agent?.online ? agent.capabilities : undefined
+  const target = useMemo(() => {
+    if (!current.live || !capabilities) return current
+    const features = checkoutFeatures(capabilities)
+    const keys = Object.keys(features) as (keyof typeof features)[]
+    return keys.every((key) => features[key] === current[key]) ? current : { ...current, ...features }
+  }, [current, capabilities])
   function tabName(item: AnyCheckout) {
     const peers = targets.filter((t) => t.host === item.host && t.name === item.name)
     if (!item.live || peers.length < 2)
@@ -619,7 +613,7 @@ function Workspace({
   useLayoutEffect(() => {
     if (panel)
       panelContent.current
-        ?.querySelector<HTMLElement>(panel === 'Open' ? 'input' : panelControls)
+        ?.querySelector<HTMLElement>(initialPanelControl(panel))
         ?.focus()
   }, [panel])
   const narrow = size.width < 1000
@@ -639,6 +633,7 @@ function Workspace({
     reconcile(checkout, areas, signal),
   )
   const working = target.live ? snapshot : demoWorking
+  const showWorking = state.view === 'Local Changes' || (!target.live && state.compareLocal)
   const files = (target.live ? snapshot.data?.files : demoWorking.data) ?? {}
   const status = snapshot.data?.status
   const head = status?.head
@@ -763,7 +758,11 @@ function Workspace({
       : undefined
     const head = first?.head && first.head.kind !== 'unborn' ? first.head.oid : undefined
     const selected =
-      state.view === 'All Commits' && !state.stashOid && !state.comparison && !state.historySelection
+      state.view === 'All Commits' &&
+      !state.stashOid &&
+      !state.comparison &&
+      !state.historySelection &&
+      !state.compareLocal
         ? (state.historyOid ??
           first?.items.find((row) => row.oid === head)?.oid ??
           first?.items[0]?.oid)
@@ -891,6 +890,11 @@ function Workspace({
       queryKey: [...targetKey(checkout), 'clones'],
     })
     const refs = areas.includes('refs') || areas.includes('resync')
+    if (refs)
+      void client.invalidateQueries({
+        queryKey: [...targetKey(checkout), 'statistics'],
+        refetchType: 'active',
+      })
     if (refs || areas.includes('paths'))
       void client.invalidateQueries({
         queryKey: [...targetKey(checkout), 'navigator'],
@@ -1406,7 +1410,12 @@ function Workspace({
           </div>
           {standalone && narrow && <Action icon="open" label="Open" click={() => show('Open')} />}
           {visible && !overview && (
-            <Button className="context" onClick={() => show('Repository')} title={target.path}>
+            <Button
+              className="context"
+              aria-label={'Repository: ' + target.name}
+              onClick={() => show('Repository')}
+              title={target.path}
+            >
               <Icon name="host" />
               {hostName(target.host)}
               <span>/</span>
@@ -1656,12 +1665,10 @@ function Workspace({
                     Polling for repository updates
                   </div>
                 )}
-                {(state.view === 'Local Changes' || state.compareLocal) && working.isError && (
+                {showWorking && working.isError && (
                   <ReadState result={working} label="local changes" />
                 )}
-                {(state.view === 'Local Changes' || state.compareLocal) &&
-                !working.data &&
-                !target.bare ? (
+                {showWorking && !working.data && !target.bare ? (
                   working.isError ? null : (
                     <ReadState result={working} label="local changes" />
                   )
@@ -1680,6 +1687,7 @@ function Workspace({
                     target={target}
                     position={historyPosition}
                     search={state.stashOid ? undefined : commitSearch.highlights}
+                    workingSnapshot={status?.snapshot}
                     manualRefresh={
                       manualHistoryRefresh?.key === checkoutKey ? manualHistoryRefresh.time : 0
                     }
@@ -1771,15 +1779,15 @@ function Workspace({
         <DialogContent
           ref={panelContent}
           aria-describedby={undefined}
-          className={'popup ' + panel}
-          onKeyDown={panel === 'Open' ? undefined : dialogKey}
+          className={panel === 'Repository Statistics' ? 'statistics-dialog' : 'popup ' + panel}
+          onKeyDown={panel === 'Open' || panel === 'Repository Statistics' ? undefined : dialogKey}
           onOpenAutoFocus={(event) => {
             const opener = document.activeElement
             if (opener instanceof HTMLElement && !panelContent.current?.contains(opener)) {
               panelOpener.current = opener
             }
             const first = panelContent.current?.querySelector<HTMLElement>(
-              panel === 'Open' ? 'input' : panelControls,
+              initialPanelControl(panel),
             )
             if (first) {
               event.preventDefault()
@@ -1793,9 +1801,13 @@ function Workspace({
             if (opener?.isConnected && document.activeElement === document.body) opener.focus()
           }}
         >
-          <div className="header">
+          <div className={panel === 'Repository Statistics' ? 'statistics-header' : 'header'}>
             <DialogTitle asChild>
-              <strong>{panel === 'Open' ? 'Quick Launch' : panel}</strong>
+              {panel === 'Repository Statistics' ? (
+                <h2>Repository Statistics</h2>
+              ) : (
+                <strong>{panel === 'Open' ? 'Quick Launch' : panel}</strong>
+              )}
             </DialogTitle>
             <DialogClose asChild>
               <Button title="Close" aria-label="Close">
@@ -1867,7 +1879,13 @@ function Workspace({
               <Button onClick={() => navigator.clipboard.writeText(target.path)}>
                 Copy host path
               </Button>
+              {target.live && target.statisticsEnabled && (
+                <Button onClick={() => show('Repository Statistics')}>Repository Statistics…</Button>
+              )}
             </>
+          )}
+          {panel === 'Repository Statistics' && target.live && (
+            <RepositoryStatistics key={checkoutKey} target={target} />
           )}
           {panel === 'Hosts' &&
             [...new Set(targets.map((t) => t.host))].map((host) => (

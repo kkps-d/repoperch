@@ -184,6 +184,54 @@ describe('Git read service', () => {
     expect((await api.diff(list[0].comparisonId)).kind).toBe('binary')
   })
 
+  test('previews bounded raster content from commits, the index and the working tree', async () => {
+    const repo = fixture()
+    const original =
+      'iVBORw0KGgoAAAANSUhEUgAAACAAAAAQCAYAAAB3AH1ZAAAAJElEQVR4nO3OIQEAAAwEoetf+hdjBoGn1T4lICAgICAgsOfAAdkA/C6VBtp+AAAAAElFTkSuQmCC'
+    const replacement =
+      'iVBORw0KGgoAAAANSUhEUgAAABAAAAAgCAYAAAAbifjMAAAAIElEQVR4nGNg+E8hHDVg1IBRA0YNGDVg1IBRA/4PMwMAvNL8LmJCNAYAAAAASUVORK5CYII='
+    const oldImage = { mediaType: 'image/png', width: 32, height: 16, base64: original }
+    const newImage = { mediaType: 'image/png', width: 16, height: 32, base64: replacement }
+    const path = 'design.data'
+    repo.write(path, Buffer.from(original, 'base64'))
+    repo.git('add', path)
+    repo.git('commit', '-m', 'Add design image')
+    const root = repo.git('rev-parse', 'HEAD')
+    repo.write(path, Buffer.from(replacement, 'base64'))
+    repo.git('add', path)
+    repo.write(path, Buffer.from(original, 'base64'))
+    const api = await serve(repo.path)
+
+    const commit = await api.get(api.base + '/commits/' + root + '/changes')
+    const [added] = pageSchema(changeSchema).parse(commit.data).items
+    expect(await api.diff(added.comparisonId)).toMatchObject({
+      kind: 'image',
+      images: { left: null, right: oldImage },
+    })
+    const { snapshot } = await api.status()
+    const [index] = await api.changes(snapshot, 'staged')
+    const [working] = await api.changes(snapshot, 'unstaged')
+    expect(await api.diff(index.comparisonId)).toMatchObject({
+      kind: 'image',
+      images: { left: oldImage, right: newImage },
+      hunks: [],
+      before: null,
+      after: null,
+    })
+    expect(await api.diff(working.comparisonId)).toMatchObject({
+      kind: 'image',
+      images: { left: newImage, right: oldImage },
+    })
+
+    unlinkSync(join(repo.path, path))
+    const latest = await api.status()
+    const [removed] = await api.changes(latest.snapshot, 'unstaged')
+    expect(await api.diff(removed.comparisonId)).toMatchObject({
+      kind: 'image',
+      images: { left: newImage, right: null },
+    })
+  }, 15000)
+
   test('resolves rename endpoints, deletions and detached HEAD', async () => {
     const repo = fixture()
     repo.write('old.txt', 'old name\n')
