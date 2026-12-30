@@ -17,7 +17,7 @@ export function Command({ className, ...props }: ComponentProps<typeof Primitive
 }
 export function CommandInput({ className, ...props }: ComponentProps<typeof Primitive.Input>) {
   return (
-    <div className="flex items-center gap-2 rounded-md border border-solid border-input bg-background px-2 focus-within:border-highlight">
+    <div className="flex items-center gap-2 rounded-md border border-solid border-input bg-background px-2 focus-within:border-ring">
       <Search aria-hidden size={15} />
       <Primitive.Input
         data-slot="command-input"

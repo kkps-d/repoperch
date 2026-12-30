@@ -1769,9 +1769,6 @@ aside select {
   background: var(--card);
   border-right: 1px solid var(--input);
 }
-.revisions-feed .chosen {
-  background: var(--selection);
-}
 .revisions-feed button {
   display: grid;
   grid-template-columns: minmax(0, 1fr);

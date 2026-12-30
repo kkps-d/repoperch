@@ -195,9 +195,16 @@
   background: var(--accent);
 }
 .fp-column button[aria-pressed='true']:not(:disabled) {
-  background: #245dc2;
-  color: white;
+  background: var(--selection);
+  color: var(--foreground);
   font-weight: 550;
+}
+@media (forced-colors: active) {
+  .fp-column button[aria-pressed='true']:not(:disabled) {
+    background: Highlight;
+    color: HighlightText;
+    forced-color-adjust: none;
+  }
 }
 .fp-date,
 .fp-kind {
