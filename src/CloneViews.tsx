@@ -43,6 +43,7 @@ import {
   DropdownMenuTrigger,
 } from './components/ui/dropdown-menu'
 import { NativeSelect } from './components/ui/native-select'
+import { ScrollArea } from './components/ui/scroll-area'
 import { Filter } from './controls'
 import { identity, type AnyCheckout } from './data/model'
 import { copy } from './Menu'
@@ -764,24 +765,26 @@ function PairEditor({ props, sides }: { props: CloneProps; sides: Side[] }) {
             </Button>
           </DialogClose>
         </div>
-        {pair.map((item, index) => (
-          <div className="clone-line" key={index}>
-            {index ? 'Right' : 'Left'}
-            <Picker
-              value={identity(item)}
-              label={index ? 'Right checkout' : 'Left checkout'}
-              icon={Monitor}
-              options={choices.map((choice) => ({
-                value: identity(choice),
-                label: props.hostName(choice.host) + ' / ' + choice.name + ' · ' + choice.path,
-              }))}
-              change={(value) => {
-                const choice = choices.find((c) => identity(c) === value)
-                if (choice) setPair(index ? [pair[0], choice] : [choice, pair[1]])
-              }}
-            />
-          </div>
-        ))}
+        <ScrollArea className="clone-pair-fields">
+          {pair.map((item, index) => (
+            <div className="clone-line" key={index}>
+              {index ? 'Right checkout' : 'Left checkout'}
+              <Picker
+                value={identity(item)}
+                label={index ? 'Right checkout' : 'Left checkout'}
+                icon={Monitor}
+                options={choices.map((choice) => ({
+                  value: identity(choice),
+                  label: props.hostName(choice.host) + ' / ' + choice.name + ' · ' + choice.path,
+                }))}
+                change={(value) => {
+                  const choice = choices.find((c) => identity(c) === value)
+                  if (choice) setPair(index ? [pair[0], choice] : [choice, pair[1]])
+                }}
+              />
+            </div>
+          ))}
+        </ScrollArea>
         <div className="clone-line clone-footer">
           <DialogClose asChild>
             <Button onClick={props.manage}>

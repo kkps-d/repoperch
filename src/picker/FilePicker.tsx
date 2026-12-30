@@ -31,6 +31,7 @@ import {
   DropdownMenuTrigger,
 } from '../components/ui/dropdown-menu'
 import type { FilePickerProps, PickerPreview, PickerSelection } from './types'
+import { ScrollArea } from '../components/ui/scroll-area'
 import './FilePicker.css'
 
 type SortField = 'name' | 'modifiedAt' | 'kind'
@@ -165,7 +166,7 @@ function Places({
     })
   }
   return (
-    <nav className="fp-places" aria-label="Places">
+    <ScrollArea className="fp-places" viewport={{ role: 'navigation', 'aria-label': 'Places' }}>
       <h3>Favorites</h3>
       <button
         disabled={disabled || !recent.length}
@@ -178,7 +179,7 @@ function Places({
       {rows(favorites)}
       {roots.length > 0 && <h3>Locations</h3>}
       {rows(roots)}
-    </nav>
+    </ScrollArea>
   )
 }
 
@@ -206,7 +207,14 @@ function Preview({
   if (entry?.modifiedAt) details.push(['Modified', modified(entry.modifiedAt)])
   if (!preview && entry) details.push(['Location', dir.location.name])
   return (
-    <aside className="fp-preview" aria-label="Preview" aria-live="polite">
+    <ScrollArea
+      className="fp-preview"
+      viewport={{
+        role: 'complementary',
+        'aria-label': 'Preview',
+        'aria-live': 'polite',
+      }}
+    >
       <div className="fp-summary">
         <div className="fp-art">
           {preview?.icon ?? <ItemIcon item={entry} repository={Boolean(preview)} />}
@@ -244,7 +252,7 @@ function Preview({
           <span className="truncate">{item.displayPath}</span>
         </button>
       ))}
-    </aside>
+    </ScrollArea>
   )
 }
 
@@ -493,7 +501,7 @@ export function FilePicker({
 
   useEffect(() => {
     const path = pathBar.current
-    const container = list.current?.parentElement
+    const container = list.current?.closest<HTMLElement>('.fp-columns, .fp-list')
     if (!path || !container) return
     const showEnd = () => {
       path.scrollLeft = path.scrollWidth
@@ -629,13 +637,14 @@ export function FilePicker({
           <div className={columnView ? 'fp-columns' : 'fp-list'}>
             {columnView &&
               columns.slice(0, -1).map((folder, i) => (
-                <div key={folder.location.displayPath} className="fp-column">
+                <ScrollArea key={folder.location.displayPath} className="fp-column">
                   {sortItems(folder.items, sort, '').map((item) => (
                     <button
                       key={item.name}
                       title={item.name}
                       disabled={disabled || !item.handle || item.kind !== 'directory'}
                       aria-pressed={itemPath(folder, item) === columns[i + 1].location.displayPath}
+                      className="fp-row"
                       aria-label={'Open ' + item.name}
                       onClick={() => activate(item, folder)}
                     >
@@ -644,17 +653,23 @@ export function FilePicker({
                       {item.kind === 'directory' && <ChevronRight size={14} />}
                     </button>
                   ))}
-                </div>
+                </ScrollArea>
               ))}
-            <div
-              ref={list}
+            <ScrollArea
               className="fp-column"
-              role="group"
-              tabIndex={0}
-              aria-label="Folder contents"
-              aria-busy={browsing}
-              onClick={(event) => {
-                if (event.target === event.currentTarget) select()
+              viewport={{
+                ref: list,
+                role: 'group',
+                tabIndex: 0,
+                'aria-label': 'Folder contents',
+                'aria-busy': browsing,
+                onClick: (event) => {
+                  if (
+                    event.target === event.currentTarget ||
+                    event.target === event.currentTarget.firstElementChild
+                  )
+                    select()
+                },
               }}
             >
               {!columnView && (
@@ -676,6 +691,7 @@ export function FilePicker({
                 items.map((item) => (
                   <button
                     key={item.name}
+                    className="fp-row"
                     tabIndex={-1}
                     title={item.name}
                     aria-label={item.name}
@@ -711,14 +727,14 @@ export function FilePicker({
               )}
               {dir?.nextCursor && (
                 <button
-                  className="fp-more"
+                  className="fp-row fp-more"
                   disabled={disabled}
                   onClick={() => navigate(dir.location, { cursor: dir.nextCursor! })}
                 >
                   More entries
                 </button>
               )}
-            </div>
+            </ScrollArea>
           </div>
           {showPreview && dir && (
             <Preview

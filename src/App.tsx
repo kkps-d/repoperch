@@ -28,6 +28,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { Dialog, DialogClose, DialogContent, DialogTitle } from '@/components/ui/dialog'
+import { ScrollArea } from '@/components/ui/scroll-area'
 import {
   Command,
   CommandEmpty,
@@ -40,7 +41,7 @@ import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet'
 import { toast } from 'sonner'
 import { NativeSelect } from '@/components/ui/native-select'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { Action, Divider, Filter, Icon } from './controls'
+import { Action, Divider, Filter, Icon, type Symbol as IconName } from './controls'
 import { Graph } from './Graph'
 import { Navigator } from './Navigator'
 import { CommitSearch, useCommitSearch } from './Search'
@@ -545,6 +546,7 @@ function Workspace({
   const [width, setWidth] = useState(saved.width)
   const [height, setHeight] = useState(saved.height)
   const [query, setQuery] = useState('')
+  const [launchValue, setLaunchValue] = useState('')
   const [groups, setGroups] = useState([
     'Branches',
     'Remotes',
@@ -869,6 +871,7 @@ function Workspace({
   function show(name: string) {
     setPanel(panel === name ? '' : name)
     setQuery('')
+    setLaunchValue('')
   }
   function find() {
     if (!canFind) return
@@ -1032,17 +1035,29 @@ function Workspace({
     window.addEventListener('keydown', keys)
     return () => window.removeEventListener('keydown', keys)
   })
-  const commands = !visible
+  const commands: { name: string; icon: IconName; run: () => void }[] = !visible
     ? []
     : [
-        { name: 'Repositories', run: clones.props.overview },
-        { name: 'Compare clones', run: clones.showCompare },
-        { name: 'Manage clones', run: clones.props.manage },
-        { name: 'Refresh', run: comparing || overview ? clones.props.refresh : refresh },
-        ...(canFind ? [{ name: 'Find', run: find }] : []),
-        { name: 'All Commits', run: () => view('All Commits') },
-        ...(target.bare ? [] : [{ name: 'Local Changes', run: () => view('Local Changes') }]),
-        { name: 'Reset layout', run: reset },
+        { name: 'Repositories', icon: 'folder', run: clones.props.overview },
+        { name: 'Compare clones', icon: 'swap', run: clones.showCompare },
+        { name: 'Manage clones', icon: 'host', run: clones.props.manage },
+        {
+          name: 'Refresh',
+          icon: 'refresh',
+          run: comparing || overview ? clones.props.refresh : refresh,
+        },
+        ...(canFind ? [{ name: 'Find', icon: 'find' as const, run: find }] : []),
+        { name: 'All Commits', icon: 'commit', run: () => view('All Commits') },
+        ...(target.bare
+          ? []
+          : [
+              {
+                name: 'Local Changes',
+                icon: 'changes' as const,
+                run: () => view('Local Changes'),
+              },
+            ]),
+        { name: 'Reset layout', icon: 'split', run: reset },
       ]
   const matchingCommands = commands.filter((command) =>
     command.name.toLowerCase().includes(query.toLowerCase()),
@@ -1062,6 +1077,30 @@ function Workspace({
         .toLowerCase()
         .includes(query.toLowerCase()),
     )
+  function navigateLaunch(event: ReactKeyboardEvent) {
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
+    if (
+      event.altKey ||
+      event.ctrlKey ||
+      event.metaKey ||
+      event.shiftKey ||
+      event.nativeEvent.isComposing
+    )
+      return
+    const right = event.key === 'ArrowRight'
+    if (event.target instanceof HTMLInputElement && event.target.value) {
+      const { selectionStart, selectionEnd, value } = event.target
+      if (selectionStart !== selectionEnd || selectionStart !== (right ? value.length : 0)) return
+    }
+    const checkoutValues = results.map((item) => 'checkout-' + item.index)
+    const commandValues = matchingCommands.map((command) => command.name)
+    const from = right ? checkoutValues : commandValues
+    const to = right ? commandValues : checkoutValues
+    const index = from.indexOf(launchValue)
+    if (index < 0 || !to.length) return
+    event.preventDefault()
+    setLaunchValue(to[Math.min(index, to.length - 1)])
+  }
   const visibleRefs = target.live
     ? []
     : target.refs.filter((ref) => ref.name.toLowerCase().includes(state.filter.toLowerCase()))
@@ -1816,59 +1855,100 @@ function Workspace({
               </Button>
             </DialogClose>
           </div>
-          {panel === 'Open' && browseFolders && (
-            <BrowseFoldersAction
-              browse={() => {
-                setPanel('')
-                browseFolders()
-              }}
-            />
-          )}
           {panel === 'Open' && (
-            <Command label="Search repositories and commands" loop shouldFilter={false}>
+            <Command
+              label="Search repositories and commands"
+              loop
+              shouldFilter={false}
+              value={launchValue}
+              onValueChange={setLaunchValue}
+              onKeyDown={navigateLaunch}
+            >
               <CommandInput
                 value={query}
                 placeholder="Search repositories and commands"
-                onValueChange={setQuery}
+                onValueChange={(value) => {
+                  setQuery(value)
+                  setLaunchValue('')
+                }}
               />
               <CommandList>
-                <CommandEmpty>No repositories or commands found</CommandEmpty>
+                {!results.length && !matchingCommands.length && (
+                  <CommandEmpty>No repositories or commands found</CommandEmpty>
+                )}
                 {results.length > 0 && (
-                  <CommandGroup
-                    heading={openHosts ? 'Registered checkouts' : 'Recent repositories'}
-                  >
-                    {results.map((item) => (
-                      <CommandItem
-                        key={ids[item.index]}
-                        value={'checkout-' + item.index}
-                        onSelect={() => open(item.index)}
-                      >
-                        <Icon name="host" />
-                        {hostName(item.host)} / {item.name}
-                        {hostOffline(item.host) && ' · Offline'}
-                        <span>{item.path}</span>
-                      </CommandItem>
-                    ))}
-                  </CommandGroup>
+                  <ScrollArea>
+                    <CommandGroup
+                      heading={openHosts ? 'Registered checkouts' : 'Recent repositories'}
+                    >
+                      {results.map((item) => (
+                        <CommandItem
+                          key={ids[item.index]}
+                          value={'checkout-' + item.index}
+                          onSelect={() => open(item.index)}
+                        >
+                          <Icon name="host" />
+                          <span
+                            className="truncate"
+                            title={hostName(item.host) + ' / ' + item.name}
+                          >
+                            {hostName(item.host)} / <strong>{item.name}</strong>
+                            {hostOffline(item.host) && ' · Offline'}
+                          </span>
+                          <code className="truncate" title={item.path}>
+                            {item.path}
+                          </code>
+                        </CommandItem>
+                      ))}
+                    </CommandGroup>
+                  </ScrollArea>
                 )}
                 {matchingCommands.length > 0 && (
-                  <CommandGroup heading="Commands">
-                    {matchingCommands.map((command) => (
-                      <CommandItem
-                        key={command.name}
-                        value={command.name}
-                        onSelect={() => {
-                          setPanel('')
-                          command.run()
-                        }}
-                      >
-                        {command.name}
-                      </CommandItem>
-                    ))}
-                  </CommandGroup>
+                  <ScrollArea>
+                    <CommandGroup heading="Commands">
+                      {matchingCommands.map((command) => (
+                        <CommandItem
+                          key={command.name}
+                          value={command.name}
+                          onSelect={() => {
+                            setPanel('')
+                            command.run()
+                          }}
+                        >
+                          <Icon name={command.icon} />
+                          {command.name}
+                        </CommandItem>
+                      ))}
+                    </CommandGroup>
+                  </ScrollArea>
                 )}
               </CommandList>
             </Command>
+          )}
+          {panel === 'Open' && (
+            <div className="quick-launch-actions">
+              {browseFolders && (
+                <Button
+                  onClick={() => {
+                    setPanel('')
+                    browseFolders()
+                  }}
+                >
+                  <Icon name="folder" /> Browse folders
+                </Button>
+              )}
+              <span>
+                <kbd>↑↓</kbd> Navigate
+              </span>
+              {results.length > 0 && matchingCommands.length > 0 && (
+                <span>
+                  <kbd>←→</kbd> Switch column
+                </span>
+              )}
+              <span>
+                <kbd>Enter</kbd> Select
+              </span>
+            </div>
           )}
           {panel === 'Repository' && (
             <>

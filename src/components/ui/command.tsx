@@ -17,11 +17,11 @@ export function Command({ className, ...props }: ComponentProps<typeof Primitive
 }
 export function CommandInput({ className, ...props }: ComponentProps<typeof Primitive.Input>) {
   return (
-    <div className="mt-2 flex items-center gap-2 rounded-md border border-solid border-input bg-background px-2 focus-within:border-ring">
+    <div className="flex items-center gap-2 rounded-md border border-solid border-input bg-background px-2 focus-within:border-highlight">
       <Search aria-hidden size={15} />
       <Primitive.Input
         data-slot="command-input"
-        className={cn('h-10 w-full bg-transparent focus-visible:outline-none', className)}
+        className={cn('h-8 w-full bg-transparent focus-visible:outline-none', className)}
         {...props}
       />
     </div>
@@ -31,7 +31,7 @@ export function CommandList(props: ComponentProps<typeof Primitive.List>) {
   return (
     <Primitive.List
       data-slot="command-list"
-      className="max-h-[min(65dvh,480px)] overflow-y-auto"
+      className="min-h-0"
       {...props}
     />
   )
@@ -49,7 +49,7 @@ export function CommandItem(props: ComponentProps<typeof Primitive.Item>) {
   return (
     <Primitive.Item
       data-slot="command-item"
-      className="flex min-h-9 cursor-pointer items-center gap-2 rounded-md px-2 select-none data-[selected=true]:bg-selection data-[selected=true]:text-foreground [&_span]:ml-auto [&_span]:text-xs [&_span]:text-muted-foreground"
+      className="flex min-h-9 cursor-pointer items-center gap-2 rounded-md px-2 select-none data-[selected=true]:bg-selection data-[selected=true]:text-foreground"
       {...props}
     />
   )

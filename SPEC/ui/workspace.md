@@ -25,6 +25,8 @@ Use the same [picker](../../src/picker/FilePicker.tsx) for file, folder and repo
 
 ## Quick Launch
 
+Place repositories on the left and commands on the right, with independent scrolling below the search field. Stack the lists on narrow screens. Left and Right switch lists at the same row, using the last result if the destination is shorter. With search text, allow the caret to reach the corresponding edge before switching.
+
 Focus the search field. With an empty query show Recent repositories and Commands. Rank exact name, name prefix, then fuzzy matches across host and path. Show matching segments and a stable secondary sort by recent use. Separate group headings from selectable results. Up and Down skip headings. Enter activates a result, Escape restores focus. Opening an already active tuple focuses its tab. Unavailable results display their reason and allow retry.
 
 ## State ownership

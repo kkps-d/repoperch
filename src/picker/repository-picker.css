@@ -6,10 +6,10 @@
   display: flex;
   flex-direction: column;
   width: min(1056px, 95vw);
-  height: min(616px, 94dvh);
+  height: min(560px, 94dvh);
   overflow: hidden;
   border: 1px solid var(--input);
-  border-radius: 16px;
+  border-radius: var(--radius-panel);
   background: var(--popover);
   box-shadow: 0 16px 48px #0007;
 }
@@ -18,14 +18,16 @@
   flex: none;
   align-items: center;
   gap: 12px;
-  height: 58px;
-  padding: 0 16px 0 20px;
+  height: 42px;
+  padding: 0 12px 0 15px;
+  background: var(--control);
   border-bottom: 1px solid var(--border);
 }
 .repository-picker-heading h2 {
-  font-size: 17px;
+  font-size: 14px;
   font-weight: 600;
   margin-right: auto;
+  min-width: 0;
 }
 .repository-picker-host {
   display: inline-flex;
@@ -58,9 +60,6 @@
   .repository-picker-heading {
     gap: 6px;
     padding: 0 8px 0 12px;
-  }
-  .repository-picker-heading h2 {
-    font-size: 15px;
   }
   .repository-picker-host {
     font-size: 13px;

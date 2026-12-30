@@ -232,20 +232,43 @@
   position: fixed;
   inset: 0;
   margin: auto;
+  display: flex;
+  flex-direction: column;
   height: fit-content;
   width: min(460px, 96vw);
   max-height: 90dvh;
-  overflow: auto;
+  overflow: hidden;
+  border-radius: var(--radius-panel);
 }
-.clone-editor > .clone-line:not(.clone-heading, .clone-footer) {
-  margin: 18px;
-  justify-content: space-between;
+.clone-editor .clone-heading,
+.clone-editor .clone-footer {
+  padding: 8px 15px;
+  background: var(--control);
+  min-height: 42px;
+  flex: none;
+}
+.clone-editor .clone-heading [data-slot='dialog-title'] {
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: -0.012em;
+}
+.clone-pair-fields .clone-line {
+  margin: 12px 15px;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 5px;
+  color: var(--foreground);
+  font-weight: 500;
 }
 .clone-editor .clone-picker {
-  max-width: 85%;
+  max-width: none;
+  background: var(--background);
+  border-radius: 5px;
 }
 .clone-editor select {
   width: 100%;
+  max-width: none;
+  flex: 1;
 }
 .clone-overview {
   width: 100%;
