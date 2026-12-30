@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-label="RepoPerch, a chickadee on a mint Git branch in a dark app icon">
+  <rect width="256" height="256" rx="60" fill="#101c2c"/>
+  <g fill="#101c2c" stroke="#53e1bb" stroke-width="11">
+    <path fill="none" d="M43 171H213M155 171v10q0 26-29 26H75"/>
+    <circle cx="43" cy="171" r="11"/>
+    <circle cx="213" cy="171" r="11"/>
+    <circle cx="75" cy="207" r="11"/>
+  </g>
+  <path fill="#fff9ec" d="M44 123 83 99Q92 78 115 70C115 22 183 19 195 59l23 9-24 10c10 39-12 72-57 72q-36 0-52-25l-41 11Z"/>
+  <path fill="#101c2c" d="M115 70C115 22 183 19 195 59l23 9-24 10q2 8 2.4 16-26 22-58.4 0Z"/>
+  <path fill="#8eabc9" d="M115 70C115 22 183 19 195 59l23 9-24 10 12-10-16-6C178 27 120 29 115 70Z"/>
+  <path fill="#fff9ec" d="M117 71q13-14 30-13c15-12 34-6 42 10q-24 28-72 3Z"/>
+  <circle cx="169" cy="65" r="6" fill="#101c2c"/>
+  <path fill="#8eabc9" d="M74 119Q96 77 135 82c27 5 17 41-12 46q-25 6-49-9Z"/>
+  <path fill="#101c2c" d="M83 117q36-3 55-21-9 24-55 21Z"/>
+  <path stroke="#fff9ec" stroke-linecap="round" stroke-width="8" d="M111 139l-4 25m44-24 4 24"/>
+</svg>

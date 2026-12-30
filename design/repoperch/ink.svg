@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-label="RepoPerch, a black and white line drawing of a chickadee on a Git branch">
+  <g stroke="#182125" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" fill="white">
+    <path fill="none" d="M26 180H230M156 180v13q0 30-33 30H60"/>
+    <circle cx="26" cy="180" r="11"/>
+    <circle cx="230" cy="180" r="11"/>
+    <circle cx="60" cy="223" r="11"/>
+    <path fill="none" d="M109 153l-3 19-9 8m9-8 9 8m37-27 4 19-9 8m9-8 9 8"/>
+    <path d="M81 110 27 133l16 3-7 14 58-20"/>
+    <path d="M106 66C104 13 181 2 195 50l24 10-23 8q-3 8 0 16c19 41-16 79-67 79-44 0-71-24-70-50q1-29 47-47Z"/>
+    <path fill="#182125" stroke="none" d="M106 66C104 13 181 2 195 50l24 10-23 8q-3 8 0 16-22 27-52 4-16-18-38-22Z"/>
+    <path stroke="none" d="M112 65q13-16 31-14c9 1 14-9 24-9q14 0 22 16l-6 3 5 3q-23 25-76 1Z"/>
+    <circle cx="169" cy="55" r="5" fill="#182125" stroke="none"/>
+    <path fill="none" d="M82 114q10-26 49-30m-49 30q13 21 51 15m-40-16q28 2 50-14"/>
+  </g>
+</svg>

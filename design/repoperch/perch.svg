@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-label="RepoPerch, a chickadee perched on a blue Git branch">
+  <g fill="white" stroke="#2760ea" stroke-width="9">
+    <path fill="none" d="M29 180H227M157 180v12q0 31-34 31H60"/>
+    <circle cx="29" cy="180" r="12"/>
+    <circle cx="227" cy="180" r="12"/>
+    <circle cx="60" cy="223" r="12"/>
+  </g>
+  <g fill="none" stroke="#162039" stroke-width="7" stroke-linecap="round">
+    <path d="M113 151l-7 20m-9 12q0-12 9-12t9 12M150 151l7 20m-9 12q0-12 9-12t9 12"/>
+  </g>
+  <path fill="#162039" d="M80 104 34 121q-14 6-8 15 4 6 14 2l26-10-20 13q-11 8-4 15 5 5 15 0l46-27Z"/>
+  <path fill="#f3ce98" d="M70 104Q83 69 112 62L190 68Q202 82 202 104c0 36-31 59-69 59S70 141 70 104Z"/>
+  <path fill="#162039" d="M67 113Q74 77 107 62C107 33 128 15 155 15q35 0 44 34l23 9-22 9q-6 7-4 17c-17 23-48 20-64 1-12 36-42 44-65 28Z"/>
+  <path fill="#fffdf7" d="M113 65q10-18 29-17c9 1 14-8 27-8q14 0 24 16l-7 4 5 3q-26 26-61 8Z"/>
+  <circle cx="171" cy="53" r="6.5" fill="#162039"/>
+  <path fill="#50627c" d="M63 121C79 92 109 75 132 78c23 3 27 30 5 46-24 17-56 14-74-3Z"/>
+  <path fill="#fffdf7" d="M74 119q39-4 63-26-15 28-63 26Zm8 7q25 1 48-14-16 20-48 14Z"/>
+</svg>
