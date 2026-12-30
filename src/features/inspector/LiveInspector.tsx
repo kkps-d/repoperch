@@ -152,9 +152,7 @@ export function LiveInspector({
         value={parent}
         choose={(next) => update({ parent: next, historyPath: chosen?.remote?.pathId })}
       />
-    ) : (
-      <span>{parents[0] ? 'Parent 1 · ' + parents[0].slice(0, 12) : 'Empty tree'}</span>
-    )
+    ) : null
   function renderDiff(
     file: Change,
     inline = false,
@@ -388,7 +386,9 @@ export function LiveInspector({
                     <strong className="truncate" title={commit.subject}>
                       {commit.subject}
                     </strong>
-                    {comparison}
+                    {comparison ?? (
+                      <span>{parents[0] ? 'Parent 1 · ' + parents[0].slice(0, 12) : 'Empty tree'}</span>
+                    )}
                   </div>
                 </div>
                 {notice}

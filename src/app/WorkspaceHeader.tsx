@@ -14,8 +14,6 @@ export function WorkspaceHeader(workspace: WorkspaceState) {
     clones,
     refresh,
     visible,
-    find,
-    canFind,
     narrow,
     target,
     hostName,
@@ -38,9 +36,6 @@ export function WorkspaceHeader(workspace: WorkspaceState) {
             disabled={!visible && !overview}
           >
             Refresh
-          </Action>
-          <Action icon="find" label="Find" click={find} disabled={!canFind}>
-            Find
           </Action>
         </div>
         {standalone && narrow && <Action icon="open" label="Open" click={() => show('Open')} />}

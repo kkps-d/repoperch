@@ -8,7 +8,7 @@
 
 ```text
 ┌─────────────────────────────────────────────────────────────────────────┐
-│ Open   Refresh   Find       forge / atlas  ·  main        Hosts   More  │
+│ Open   Refresh              forge / atlas  ·  main        Hosts   More  │
 ├─────────────────────────────────────────────────────────────────────────┤
 │ ◧  Repositories   forge / atlas ●    studio / atlas   forge / tools  +  │
 ├─────────────────┬───────────────────────────────────────────────────────┤
