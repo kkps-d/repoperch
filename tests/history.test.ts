@@ -1,4 +1,5 @@
 import { afterEach, expect, test } from 'vitest'
+import { createHash } from 'node:crypto'
 import { readFileSync, unlinkSync } from 'node:fs'
 import { join } from 'node:path'
 import {
@@ -88,6 +89,26 @@ async function serve(...repositories: string[]) {
     compareWorking,
   }
 }
+
+test('avatar lookups return normalized hashes only for commits in the requested history', async () => {
+  const repo = fixture()
+  repo.git('commit', '--allow-empty', '-m', 'First', '--author=Sam <Sam@Example.Invalid>')
+  const first = repo.git('rev-parse', 'HEAD')
+  const second = repo.commit('Second', { 'file.txt': 'content' })
+  const api = await serve(repo.path)
+  const { generation } = await api.history()
+  const url = api.base + '/avatars?generation=' + generation + '&oids='
+  const result = await api.request(url + first + ',' + second)
+  expect(result.statusCode).toBe(200)
+  const digest = (email: string) => createHash('sha256').update(email).digest('hex')
+  expect(result.json().data).toEqual({
+    [first]: digest('sam@example.invalid'),
+    [second]: digest('test@example.invalid'),
+  })
+  expect(result.body).not.toContain('@')
+  expect((await api.request(url + 'a'.repeat(40))).statusCode).toBe(404)
+  expect((await api.request(url + Array(41).fill(first).join(','))).statusCode).toBe(400)
+})
 
 test(
   'compares a commit to a tracked working snapshot and rejects expired pages and previews',

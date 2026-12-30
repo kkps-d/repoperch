@@ -9,6 +9,7 @@ import { setTimeout as delay } from 'node:timers/promises'
 import { expect, test } from 'vitest'
 import { WebSocket } from 'ws'
 import {
+  avatarHashesSchema,
   checkoutSchema,
   cloneGroupsSchema,
   directorySchema,
@@ -394,6 +395,11 @@ test('routes two real Git agents independently and persists offline registration
       ])
       const pin = new URLSearchParams({ generation: generation!, oid: data.items[0].oid })
       const base = api + targetPath(targets[index])
+      const avatarQuery = new URLSearchParams({ generation: generation!, oids: data.items[0].oid })
+      const avatars = await fixture.send(base + '/avatars?' + avatarQuery)
+      expect(avatars.status).toBe(200)
+      const hashes = envelopeSchema(avatarHashesSchema).parse(avatars.body).data
+      expect(hashes[data.items[0].oid]).toMatch(/^[a-f0-9]{64}$/)
       const comparison = new URLSearchParams({
         generation: generation!,
         from: data.items[1].oid,

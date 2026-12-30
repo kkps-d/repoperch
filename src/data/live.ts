@@ -1,4 +1,5 @@
 import {
+  avatarHashesSchema,
   changeSchema,
   checkoutSchema,
   commitDetailSchema,
@@ -86,6 +87,7 @@ async function pages<T extends z.ZodType>(
 
 export function checkoutFeatures(capabilities: readonly string[]) {
   return {
+    avatarsEnabled: capabilities.includes('avatars'),
     filesEnabled: capabilities.includes('files'),
     compareEnabled: capabilities.includes('compare'),
     compareWorkingEnabled: capabilities.includes('compare-working'),
@@ -114,6 +116,11 @@ export function checkout(item: Checkout, capabilities: readonly string[] = []): 
     ...target,
     live: true,
     ...checkoutFeatures(capabilities),
+    async avatars(generation, oids, signal) {
+      const query = new URLSearchParams({ generation, oids: oids.join(',') })
+      return (await read(url + '/avatars?' + query, avatarHashesSchema, signal, target, generation))
+        .data
+    },
     async statistics(input, signal) {
       const params = new URLSearchParams()
       if (input.start) params.set('start', input.start)

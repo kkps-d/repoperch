@@ -1,5 +1,5 @@
 import { isUtf8 } from 'node:buffer'
-import { randomUUID } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { relatedHistory } from './navigator.ts'
@@ -817,6 +817,25 @@ export function historyReader(git: Git) {
     return traversal
   }
 
+  async function avatars(
+    repo: Repository,
+    generation: string,
+    oids: string[],
+    signal: AbortSignal,
+  ) {
+    const traversal = await current(repo, signal, generation)
+    if (oids.some((oid) => !traversal.positions.has(oid))) throw revisionMissing()
+    const fields = await metadata(git, repo, oids, 'author', signal)
+    if (fields.length !== oids.length * 5) throw unavailable()
+    const hashes: Record<string, string> = {}
+    for (const [index, oid] of oids.entries()) {
+      if (fields[index * 5] !== oid) throw unavailable()
+      const email = fields[index * 5 + 4].trim().toLowerCase()
+      if (email) hashes[oid] = createHash('sha256').update(email).digest('hex')
+    }
+    return hashes
+  }
+
   function fileChange(traversal: Traversal, parentKey: string, record: RawChange, remember = true) {
     return treeChange(
       traversal,
@@ -1112,6 +1131,7 @@ export function historyReader(git: Git) {
     search,
     compare,
     detail,
+    avatars,
     changes,
     issue,
     fileChange,

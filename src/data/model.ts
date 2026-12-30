@@ -99,6 +99,8 @@ export type FilePin = { generation: string; oid: string; pathId: string }
 type FilePage = FilePin & { cursor?: string; limit?: number }
 export interface LiveCheckout extends Repository {
   live: true
+  avatarsEnabled: boolean
+  avatars(generation: string, oids: string[], signal: AbortSignal): Promise<Record<string, string>>
   filesEnabled: boolean
   compareEnabled: boolean
   compare(input: CompareQuery, signal: AbortSignal): Promise<ComparePage>

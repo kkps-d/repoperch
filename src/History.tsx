@@ -3,6 +3,7 @@ import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-quer
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { localCommitTime } from '@/lib/utils'
+import { AuthorAvatar, useAvatarHashes } from './AuthorAvatar'
 import { Action, Divider } from './controls'
 import { ApiError } from './data/live'
 import type { HistoryPage, LiveCheckout } from './data/model'
@@ -61,6 +62,7 @@ export type HistoryPosition = Position & { trail: Visit[]; renewal: number; visi
 
 export function History({
   target,
+  gravatar,
   position,
   manualRefresh,
   workingSnapshot,
@@ -72,6 +74,7 @@ export function History({
   ...props
 }: Props & {
   target: LiveCheckout
+  gravatar: boolean
   position: HistoryPosition
   manualRefresh: number
   workingSnapshot?: string
@@ -103,7 +106,16 @@ export function History({
     enabled: !!first && !!oid,
   })
   const missing = detail.error instanceof ApiError && detail.error.code === 'REVISION_MISSING'
-  const [visibleEnd, setVisibleEnd] = useState(0)
+  const [range, setRange] = useState({ start: 0, end: 0 })
+  const visibleEnd = range.end
+  const avatars = useAvatarHashes(
+    target,
+    gravatar ? first?.generation : undefined,
+    rows,
+    range.start,
+    state.expanded ? 0 : range.end,
+    oid,
+  )
   const [reveal, setReveal] = useState<{ oid: string; position?: Position } | undefined>(() =>
     !position.visited && state.historyOid ? { oid: state.historyOid } : undefined,
   )
@@ -330,6 +342,7 @@ export function History({
           }}
         >
           <HistoryGraph
+            avatars={avatars}
             filesEnabled={target.filesEnabled}
             search={search}
             rows={rows}
@@ -345,7 +358,7 @@ export function History({
             reveal={reveal}
             revealed={setReveal}
             choose={choose}
-            visible={setVisibleEnd}
+            visible={setRange}
             inspect={(tab) => update({ tab, collapsed: false })}
             expand={() => update({ expanded: true, collapsed: false })}
             loading={browse.isFetchingNextPage}
@@ -367,6 +380,7 @@ export function History({
           )}
           <LiveInspector
             {...props}
+            avatarHash={avatars[oid]}
             comparisonRows={rows}
             search={search}
             target={target}
@@ -390,6 +404,7 @@ export function History({
 }
 
 function HistoryGraph({
+  avatars,
   filesEnabled,
   search,
   rows,
@@ -411,6 +426,7 @@ function HistoryGraph({
   loading,
   hasNext,
 }: {
+  avatars: Record<string, string>
   filesEnabled: boolean
   search?: SearchHighlights
   rows: GraphRow[]
@@ -426,7 +442,7 @@ function HistoryGraph({
   reveal?: { oid: string; position?: Position }
   revealed: (reveal: undefined) => void
   choose: (oid: string, selection?: string[]) => void
-  visible: (end: number) => void
+  visible: (range: { start: number; end: number }) => void
   inspect: (tab: 'Commit' | 'Changes' | 'File Tree') => void
   expand: () => void
   loading: boolean
@@ -479,7 +495,7 @@ function HistoryGraph({
     revealed(undefined)
   }, [reveal, oid, selected, revealed])
   useEffect(() => {
-    if (visibleCount) visible(visibleStart + visibleCount)
+    if (visibleCount) visible({ start: visibleStart, end: visibleStart + visibleCount })
   }, [visible, visibleCount, visibleStart])
 
   useLayoutEffect(() => {
@@ -654,8 +670,13 @@ function HistoryGraph({
                     <span title="History boundary">↧</span>
                   )}
                 </div>
-                <span className="author truncate">
-                  {highlight(row.author, search?.mode === 'author' ? query : undefined)}
+                <span className="author">
+                  <span className="author-name">
+                    <AuthorAvatar name={row.author} hash={avatars[row.oid]} />
+                    <span className="truncate">
+                      {highlight(row.author, search?.mode === 'author' ? query : undefined)}
+                    </span>
+                  </span>
                 </span>
                 <code>
                   {highlight(abbr(row.oid), search?.mode === 'message' ? query : undefined)}

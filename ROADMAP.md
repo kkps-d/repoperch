@@ -8,6 +8,8 @@ Forkette lets one person review work by coding agents across headless computers 
 
 ## Where to resume
 
+**Author pictures.** More → Gravatar is optional and off by default. Standalone and supported LAN agents return author email hashes for selected Git commits. The browser requests images from Gravatar. Older agents, offline views and the demo use initials. Update the gateway and agents together to enable the lookup on LAN. TypeScript, the production build, 15 history and gateway tests and 36 Chrome tests passed. The Git submodule test needed a rerun outside the Windows sandbox. Verified the inspector and offline roadmap at 390 and 1440 pixels. Chrome used simulated avatar responses. Next, resume 3F on a second physical device.
+
 **Merge review.** Commit and Changes now default to All for merges. Forkette combines real Git parent comparisons by path and lets reviewers switch the baseline for a shared file. The demo also supports the selector, including three-parent merges. See [commit inspector](SPEC/ui/commit-inspector.md). TypeScript and the production build passed with the existing bundle-size warning. All 49 Chrome tests passed across runs. Two picker tests needed a rerun with temporary repositories inside the workspace. Checked the offline roadmap and merge inspector at 390 and 1440 pixels. The next milestone remains 3F.
 
 **4E, 4F and 4H implemented.** [Review workflows](SPEC/ui/fork-review.md) now use real Git. Right-click one commit to compare with tracked local changes, inspect supported raster diffs or open Repository Statistics from the checkout header. The gateway and native agent need updating together. The demo retains its simulated local comparison. Reflog remains deferred.

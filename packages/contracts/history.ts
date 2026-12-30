@@ -2,6 +2,15 @@ import { z } from 'zod'
 import { changeSchema } from './changes.ts'
 
 export const oidSchema = z.string().regex(/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/)
+export const avatarBatchSize = 40
+export const avatarQuerySchema = z.strictObject({
+  generation: z.string().regex(/^[a-f0-9]{64}$/),
+  oids: z
+    .string()
+    .transform((value) => value.split(','))
+    .pipe(z.array(oidSchema).min(1).max(avatarBatchSize)),
+})
+export const avatarHashesSchema = z.record(oidSchema, z.string().regex(/^[a-f0-9]{64}$/))
 const column = z.int().nonnegative()
 const relatedCheckout = z.object({
   path: z.string(),

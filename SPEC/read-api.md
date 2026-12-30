@@ -31,6 +31,7 @@ Subscribe to T/events with the same API header. The stream emits a `watch` frame
 | T/status | Optional If-None-Match | Status including counts and snapshot ID. Return 304 only for an unchanged authorized representation. |
 | T/changes | snapshot, side, optional filter and cursor | Page of Change records. Side is staged, unstaged or conflict. |
 | T/history | Optional cursor and limit | Page of GraphRow records. First response binds the roots and ref generation. |
+| T/avatars | History generation and comma-separated oids, up to 40 | Map of reachable commit IDs to Gravatar SHA-256 hashes. Omit missing emails. Requires the avatars capability. |
 | T/compare-working | generation, from, optional cursor and limit | Commit to tracked working copy. Returns from, snapshot, items and nextCursor. |
 | T/statistics | Optional start and end dates in YYYY-MM-DD | Full date bounds, shallow flag, total, contributors and monthly, weekday and hourly counts. |
 | T/compare | generation, from, to, mode, optional auto, base, limit and cursor | Ordered endpoints, merge bases, status and page of Change records. |

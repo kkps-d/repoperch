@@ -5,6 +5,7 @@ import { dirname, resolve } from 'node:path'
 import { z } from 'zod'
 import {
   browseInputSchema,
+  avatarQuerySchema,
   compareQuerySchema,
   compareWorkingQuerySchema,
   eventId,
@@ -319,6 +320,7 @@ export async function createGitService(options: Options & LocalOptions) {
         'changes',
         'diff',
         'history',
+        'avatars',
         'search',
         'compare',
         'compare-working',
@@ -453,6 +455,14 @@ export async function createGitService(options: Options & LocalOptions) {
       await authorized(repo, signal)
       return envelope(data, repo.checkout.target, generation)
     })
+  })
+  server.get(targetPath + '/avatars', async (request, reply) => {
+    const { generation, oids } = avatarQuerySchema.parse(request.query)
+    const repo = await authorized(registeredRequest(request))
+    const data = await whileConnected(reply, (signal) =>
+      history.avatars(repo, generation, [...new Set(oids)], signal),
+    )
+    return envelope(data, repo.checkout.target, generation)
   })
   server.get(targetPath + '/commits/:oid', async (request, reply) => {
     const { oid } = commitParams.parse(request.params)

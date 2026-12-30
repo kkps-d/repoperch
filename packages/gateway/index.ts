@@ -5,6 +5,7 @@ import { resolve } from 'node:path'
 import { z } from 'zod'
 import {
   agentProtocolVersion,
+  avatarHashesSchema,
   navigatorSchema,
   browseInputSchema,
   changeSchema,
@@ -82,6 +83,7 @@ const resources = {
   status: statusSchema,
   changes: pageSchema(changeSchema),
   history: historyPageSchema,
+  avatars: avatarHashesSchema,
   search: searchPageSchema,
   compare: comparePageSchema,
   'compare-working': compareWorkingPageSchema,
@@ -100,6 +102,7 @@ const readRoutes = {
   status: '/status',
   changes: '/changes',
   history: '/history',
+  avatars: '/avatars',
   search: '/search',
   compare: '/compare',
   'compare-working': '/compare-working',
@@ -287,7 +290,7 @@ export function createGateway(options: Options) {
     reply.header('Cross-Origin-Resource-Policy', 'same-origin')
     reply.header(
       'Content-Security-Policy',
-      "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; " +
+      "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://gravatar.com/avatar/; " +
         "object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'",
     )
     if (request.url === '/health') return

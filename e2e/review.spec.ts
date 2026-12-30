@@ -1,4 +1,6 @@
 import { writeFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import { blue } from '../tests/review-fixture'
 import { join } from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
 
@@ -10,6 +12,57 @@ async function openReview(page: Page) {
   await expect(graph).toContainText('First version', { timeout: 15000 })
   return graph
 }
+
+test('Gravatar requires consent and falls back to initials for missing pictures and offline', async ({
+  page,
+  context,
+}) => {
+  const hash = createHash('sha256').update('robin@example.invalid').digest('hex')
+  const requests: string[] = []
+  await page.route('https://gravatar.com/avatar/**', async (route) => {
+    const url = new URL(route.request().url())
+    requests.push(url.pathname)
+    const headers = { 'access-control-allow-origin': '*' }
+    if (url.pathname === '/avatar/' + hash) {
+      await route.fulfill({ headers, body: blue, contentType: 'image/png' })
+    } else {
+      await route.fulfill({ headers, status: 404 })
+    }
+  })
+  page.on('request', (request) => {
+    if (new URL(request.url()).pathname.endsWith('/avatars')) requests.push('lookup')
+  })
+  const graph = await openReview(page)
+  const row = graph.getByRole('option', { name: /Second version/ })
+  const details = page.locator('.commit-detail .author-avatar')
+  await row.click()
+  await expect(details).toHaveText('R')
+  const toggle = async () => {
+    await page.getByRole('button', { name: 'More', exact: true }).click()
+    await page.getByRole('button', { name: 'Gravatar', exact: true }).click()
+    await page.getByRole('switch', { name: 'Use Gravatar' }).click()
+    await page.keyboard.press('Escape')
+  }
+  expect(requests).toEqual([])
+  await toggle()
+  await expect(row.locator('.author-avatar img')).toHaveJSProperty('naturalWidth', 100)
+  await expect(details.locator('img')).toHaveJSProperty('naturalWidth', 100)
+  const missing = graph.getByRole('option', { name: /First version/ }).locator('.author-avatar')
+  await expect
+    .poll(() => requests.some((path) => path.startsWith('/avatar/') && !path.endsWith(hash)))
+    .toBe(true)
+  await expect(missing.locator('img')).toHaveCount(0)
+  await expect(missing).toHaveText('F')
+  await page.reload()
+  await expect(details.locator('img')).toHaveJSProperty('naturalWidth', 100)
+  await context.setOffline(true)
+  await expect(page.locator('.author-avatar img')).toHaveCount(0)
+  await expect(details).toHaveText('R')
+  await context.setOffline(false)
+  await expect(details.locator('img')).toHaveJSProperty('naturalWidth', 100)
+  await toggle()
+  await expect(page.locator('.author-avatar img')).toHaveCount(0)
+})
 
 test.describe('local commit dates', () => {
   test.use({ timezoneId: 'Pacific/Auckland' })

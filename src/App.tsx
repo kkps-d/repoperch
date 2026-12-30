@@ -47,6 +47,7 @@ import { Navigator } from './Navigator'
 import { CommitSearch, useCommitSearch } from './Search'
 import { RepositoryStatistics } from './RepositoryStatistics'
 import { History, type HistoryPosition } from './History'
+import { useGravatarPreference } from './AuthorAvatar'
 import { skipToken, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   identity,
@@ -383,6 +384,7 @@ function Workspace({
   managerSelection: number
 }) {
   const storageKey = workspaceKey(namespace)
+  const gravatar = useGravatarPreference(storageKey)
   const [saved] = useState(() =>
     initialWorkspace(targets, provider.defaults ?? (account ? [] : [0]), storageKey),
   )
@@ -1724,6 +1726,13 @@ function Workspace({
                   <History
                     key={checkoutKey + ':' + referenceVisit}
                     {...props}
+                    gravatar={
+                      gravatar.enabled &&
+                      gravatar.online &&
+                      !disconnected &&
+                      events.state !== 'stale' &&
+                      events.state !== 'unavailable'
+                    }
                     target={target}
                     position={historyPosition}
                     search={state.stashOid ? undefined : commitSearch.highlights}
@@ -2020,8 +2029,28 @@ function Workspace({
                   Hosts
                 </Button>
               )}
+              {target.live && <Button onClick={() => show('Gravatar')}>Gravatar</Button>}
               <Button onClick={reset}>Reset layout</Button>
               {demo && <Button onClick={() => show('Scenarios')}>Mock scenarios</Button>}
+            </>
+          )}
+          {panel === 'Gravatar' && (
+            <>
+              <p>
+                Show author pictures in All Commits and Commit details. Your browser sends a hash
+                of each author’s email to Gravatar for the checkouts you review in this workspace.
+              </p>
+              {target.live && !target.avatarsEnabled && (
+                <p>Update this host’s agent to enable Gravatar lookups.</p>
+              )}
+              <Button
+                role="switch"
+                aria-label="Use Gravatar"
+                aria-checked={gravatar.enabled}
+                onClick={gravatar.toggle}
+              >
+                Use Gravatar <span>{gravatar.enabled ? 'On' : 'Off'}</span>
+              </Button>
             </>
           )}
           {demo && panel === 'Scenarios' && (

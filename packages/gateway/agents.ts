@@ -313,6 +313,13 @@ export function createAgentListener(store: Store, certificates: Certificates) {
       if (
         operation === 'read' &&
         'resource' in input &&
+        input.resource === 'avatars' &&
+        !connection.reads.includes('avatars')
+      )
+        throw new GatewayError(422, 'UNSUPPORTED', 'Update this agent to look up avatars.')
+      if (
+        operation === 'read' &&
+        'resource' in input &&
         input.resource === 'statistics' &&
         !connection.reads.includes('statistics')
       )

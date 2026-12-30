@@ -27,6 +27,8 @@ Virtualize fixed-height single-line rows with 20 rows of overscan above and belo
 
 Show the author timestamp in the browser’s local time zone in the All Commits Date column. Keep the UTC timestamp available on hover and show the original Git offsets in the commit inspector.
 
+For opt-in Gravatar pictures, batch author lookups around visible rows and the selected commit. The Git service trims and lowercases the author email and returns its SHA-256 hash. Only the browser requests the image, using HTTPS, no credentials or referrer, and a 404 fallback. Keep hashes out of persisted workspace state. See [workspace preferences](ui/workspace.md#toolbar-and-tabs).
+
 ### Commit inspector
 
 Click or arrow to select. Update metadata first, then changed paths and the selected diff. Ignore late results after a different selection. Show full message, author and committer, time zones, full copyable ID, labels and ordered parents. A root compares against the empty tree. Default merges to All and keep the chosen parent visible. Combine paths from each parent comparison, keeping each path once. Changing parent updates paths and the [diff](diffs.md). Back restores row, scroll and inspector state.

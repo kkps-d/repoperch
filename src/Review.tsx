@@ -1,4 +1,5 @@
 import { Button } from '@/components/ui/button'
+import { AuthorAvatar, initials } from './AuthorAvatar'
 import { highlight, type SearchHighlights } from './Search'
 import { Badge } from '@/components/ui/badge'
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs'
@@ -877,17 +878,10 @@ function ComparisonCommit({
     enabled: !row,
   })
   const commit = detail.data ?? row
-  const initials = commit?.author
-    .trim()
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((part) => Array.from(part)[0])
-    .join('')
-    .toLocaleUpperCase()
   return (
     <div className="comparison-commit" role="group" aria-label={side + ' commit'}>
       <span className="comparison-avatar" aria-hidden="true">
-        {initials || '·'}
+        {initials(commit?.author ?? '') || '·'}
       </span>
       <span className={'comparison-' + side.toLowerCase()}>{side}</span>
       <span className="truncate" title={commit?.author}>
@@ -1228,6 +1222,7 @@ function LiveWorkingComparison({
 }
 
 export function LiveInspector({
+  avatarHash,
   search,
   target,
   oid,
@@ -1248,6 +1243,7 @@ export function LiveInspector({
   target: LiveCheckout
   oid: string
   fallback?: ApiGraphRow
+  avatarHash?: string
   comparisonRows?: readonly ApiGraphRow[]
   search?: SearchHighlights
   detail: UseQueryResult<CommitDetail>
@@ -1493,11 +1489,15 @@ export function LiveInspector({
               <div className="commit-detail scroll" ref={detailsScroll}>
                 <div className="metadata live-metadata">
                   <span>Author</span>
-                  <div>
-                    {highlight(commit.author, match?.mode === 'author' ? match.query : undefined)} ·{' '}
-                    {detail.data
-                      ? gitTime(detail.data.authoredAt, detail.data.authorOffsetMinutes)
-                      : commit.authoredAt}
+                  <div className="commit-author">
+                    <AuthorAvatar name={commit.author} hash={avatarHash} />
+                    <span>
+                      {highlight(commit.author, match?.mode === 'author' ? match.query : undefined)}{' '}
+                      ·{' '}
+                      {detail.data
+                        ? gitTime(detail.data.authoredAt, detail.data.authorOffsetMinutes)
+                        : commit.authoredAt}
+                    </span>
                   </div>
                   {showCommitter && (
                     <>
@@ -1730,8 +1730,11 @@ export function Inspector(
               <div className="commit-detail scroll">
                 <div className="metadata">
                   <span>Author</span>
-                  <strong>{commit.author}</strong>
-                  <span>{commit.date} UTC</span>
+                  <div className="commit-author">
+                    <AuthorAvatar name={commit.author} />
+                    <strong>{commit.author}</strong>
+                    <span>{commit.date} UTC</span>
+                  </div>
                   <span>Commit</span>
                   <code>{commit.id}</code>
                   <Action
