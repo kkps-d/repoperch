@@ -1,9 +1,10 @@
+import { reads } from '@forkette/contracts/reads'
 import { type FastifyReply, type FastifyRequest } from 'fastify'
 import { ReadError } from '../git/index.ts'
 import { type RouteContext } from './context.ts'
 import { envelope } from './setup.ts'
 import { targetPath } from './paths.ts'
-import { treeQuery, blobQuery, fileHistoryQuery, blameQuery } from './validation.ts'
+import { treeQuery, blobQuery, fileHistoryQuery, blameQuery } from '../service/validation.ts'
 
 export function registerFilesRoutes({
   server,
@@ -41,22 +42,22 @@ export function registerFilesRoutes({
       return envelope(result, target, generation)
     })
   }
-  server.get(targetPath + '/tree', async (request, reply) => {
+  server.get(targetPath + reads.tree.path, async (request, reply) => {
     const query = treeQuery.parse(request.query)
     return pinnedFile(request, reply, query, (input, path) => files.tree(input, path, query))
   })
-  server.get(targetPath + '/blob', async (request, reply) =>
+  server.get(targetPath + reads.blob.path, async (request, reply) =>
     pinnedFile(request, reply, blobQuery.parse(request.query), (input, path) =>
       files.blob(input, path!),
     ),
   )
-  server.get(targetPath + '/file-history', async (request, reply) => {
+  server.get(targetPath + reads['file-history'].path, async (request, reply) => {
     const query = fileHistoryQuery.parse(request.query)
     return pinnedFile(request, reply, query, (input, path) =>
       files.fileHistory(input, path!, query),
     )
   })
-  server.get(targetPath + '/blame', async (request, reply) => {
+  server.get(targetPath + reads.blame.path, async (request, reply) => {
     const query = blameQuery.parse(request.query)
     return pinnedFile(request, reply, query, (input, path) => files.blame(input, path!, query))
   })

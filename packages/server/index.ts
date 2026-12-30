@@ -13,6 +13,7 @@ import { createPagination } from './service/pagination.ts'
 import { createHttp } from './http/setup.ts'
 import { createAgentReader } from './http/agent.ts'
 import { registerHostsRoutes } from './http/hosts.ts'
+import { createChangeReads } from './service/changes.ts'
 import { registerChangesRoutes } from './http/changes.ts'
 import { registerHistoryRoutes } from './http/history.ts'
 import { registerCompareRoutes } from './http/compare.ts'
@@ -54,7 +55,8 @@ export async function createGitService(options: Options & LocalOptions) {
   const navigator = registerHostsRoutes(context, hostId, options, (scope, path) =>
     link(scope, path),
   )
-  registerChangesRoutes(context, options)
+  const changes = createChangeReads(context, Boolean(options.scope))
+  registerChangesRoutes(server, changes)
   registerHistoryRoutes(context)
   registerCompareRoutes(context)
   registerFilesRoutes(context)
@@ -91,7 +93,7 @@ export async function createGitService(options: Options & LocalOptions) {
     },
     forget,
     subscribe,
-    read: createAgentReader(server, requestSignal, hostId, navigator),
+    read: createAgentReader(server, requestSignal, hostId, navigator, changes),
   }
 }
 

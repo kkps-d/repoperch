@@ -1,7 +1,7 @@
 import { eventId } from '@forkette/contracts'
 import { type RouteContext } from './context.ts'
 import { targetPath } from './paths.ts'
-import { empty } from './validation.ts'
+import { empty } from '../service/validation.ts'
 
 export function registerEventsRoutes({
   server,

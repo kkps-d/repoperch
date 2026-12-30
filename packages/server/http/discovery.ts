@@ -4,7 +4,7 @@ import { type createDiscovery } from '@forkette/discovery'
 import { browseInputSchema, inspectInputSchema, forgetInputSchema } from '@forkette/contracts'
 import { localHostPath } from './paths.ts'
 import { envelope, connected } from './setup.ts'
-import { empty, invalid } from './validation.ts'
+import { empty, invalid } from '../service/validation.ts'
 
 export function registerDiscoveryRoutes(
   server: FastifyInstance,

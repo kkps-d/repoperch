@@ -1,3 +1,4 @@
+import { reads } from '@forkette/contracts/reads'
 import { avatarQuerySchema, searchQuerySchema, statisticsQuerySchema } from '@forkette/contracts'
 import { repositoryStatistics } from '../statistics.ts'
 import { type RouteContext } from './context.ts'
@@ -9,7 +10,7 @@ import {
   commitQuery,
   commitChangesQuery,
   integer,
-} from './validation.ts'
+} from '../service/validation.ts'
 
 export function registerHistoryRoutes({
   server,
@@ -23,7 +24,7 @@ export function registerHistoryRoutes({
   const { authorized } = repositories
   const { page, commitGeneration } = pagination
 
-  server.get(targetPath + '/history', async (request, reply) => {
+  server.get(targetPath + reads.history.path, async (request, reply) => {
     const query = historyQuery.parse(request.query)
     const repo = await authorized(registeredRequest(request))
     const { data, generation } = await whileConnected(reply, (signal) =>
@@ -31,7 +32,7 @@ export function registerHistoryRoutes({
     )
     return envelope(data, repo.checkout.target, generation)
   })
-  server.get(targetPath + '/search', async (request, reply) => {
+  server.get(targetPath + reads.search.path, async (request, reply) => {
     const query = searchQuerySchema
       .extend({ limit: integer(1, 100).default(50) })
       .parse(request.query)
@@ -44,7 +45,7 @@ export function registerHistoryRoutes({
     })
     return envelope(data, repo.checkout.target, query.generation)
   })
-  server.get(targetPath + '/statistics', async (request, reply) => {
+  server.get(targetPath + reads.statistics.path, async (request, reply) => {
     const query = statisticsQuerySchema.parse(request.query)
     const repo = registeredRequest(request)
     return whileConnected(reply, async (signal) => {
@@ -54,7 +55,7 @@ export function registerHistoryRoutes({
       return envelope(data, repo.checkout.target, generation)
     })
   })
-  server.get(targetPath + '/avatars', async (request, reply) => {
+  server.get(targetPath + reads.avatars.path, async (request, reply) => {
     const { generation, oids } = avatarQuerySchema.parse(request.query)
     const repo = await authorized(registeredRequest(request))
     const data = await whileConnected(reply, (signal) =>
@@ -62,7 +63,7 @@ export function registerHistoryRoutes({
     )
     return envelope(data, repo.checkout.target, generation)
   })
-  server.get(targetPath + '/commits/:oid', async (request, reply) => {
+  server.get(targetPath + reads.commit.path, async (request, reply) => {
     const { oid } = commitParams.parse(request.params)
     const { generation } = commitQuery.parse(request.query)
     const repo = await authorized(registeredRequest(request))
@@ -71,7 +72,7 @@ export function registerHistoryRoutes({
     )
     return envelope(data, repo.checkout.target, traversal.generation)
   })
-  server.get(targetPath + '/commits/:oid/changes', async (request, reply) => {
+  server.get(targetPath + reads.commitChanges.path, async (request, reply) => {
     const { oid } = commitParams.parse(request.params)
     const query = commitChangesQuery.parse(request.query)
     const repo = await authorized(registeredRequest(request))

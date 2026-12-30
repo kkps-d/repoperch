@@ -1,3 +1,4 @@
+import { reads } from '@forkette/contracts/reads'
 import { targetSchema, type Host, type Target } from '@forkette/contracts'
 import { hash, missing } from '../git/index.ts'
 import { readRefs } from '../git/refs.ts'
@@ -6,7 +7,7 @@ import { observeClone } from '../clones.ts'
 import { type RouteContext } from './context.ts'
 import { envelope } from './setup.ts'
 import { prefix, targetPath } from './paths.ts'
-import { empty, branchQuery, repositoriesQuery } from './validation.ts'
+import { empty, branchQuery, repositoriesQuery } from '../service/validation.ts'
 
 export function registerHostsRoutes(
   { server, registeredRequest, repositories, git, pagination, whileConnected }: RouteContext,
@@ -49,7 +50,7 @@ export function registerHostsRoutes(
     const items = repositories.list()
     return envelope(page(items, query, hash(hostId, JSON.stringify(items))))
   })
-  server.get(targetPath + '/clones', async (request, reply) => {
+  server.get(targetPath + reads.clones.path, async (request, reply) => {
     const { branch } = branchQuery.parse(request.query)
     const repo = registeredRequest(request)
     const { data, generation } = await whileConnected(reply, async (signal) => {
@@ -67,7 +68,7 @@ export function registerHostsRoutes(
     await authorized(repo, signal)
     return envelope(data, repo.checkout.target, refs.generation)
   }
-  server.get(targetPath + '/navigator', async (request, reply) => {
+  server.get(targetPath + reads.navigator.path, async (request, reply) => {
     empty.parse(request.query)
     return whileConnected(reply, (signal) =>
       navigator(targetSchema.parse(request.params), hostId, signal),

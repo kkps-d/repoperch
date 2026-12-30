@@ -4,9 +4,7 @@ import { targetSchema, type Target } from '@forkette/contracts'
 import { type Repository } from '../git/index.ts'
 import { installMiddleware } from './middleware.ts'
 
-export function envelope<T>(data: T, target?: Target, generation?: string) {
-  return { data, observedAt: new Date().toISOString(), target, generation }
-}
+export { envelope } from '../service/response.ts'
 
 export async function connected<T>(
   reply: FastifyReply,

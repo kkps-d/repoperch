@@ -2,7 +2,10 @@
   "name": "@forkette/contracts",
   "private": true,
   "type": "module",
-  "exports": "./index.ts",
+  "exports": {
+    ".": "./index.ts",
+    "./reads": "./reads.ts"
+  },
   "dependencies": {
     "zod": "^4.6.7"
   }

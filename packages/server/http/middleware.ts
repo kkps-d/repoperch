@@ -1,7 +1,6 @@
-import { z } from 'zod'
+import { failure } from '../service/response.ts'
 import { type FastifyInstance } from 'fastify'
-import { ReadError, missing, unavailable } from '../git/index.ts'
-import { invalid } from './validation.ts'
+import { ReadError, missing } from '../git/index.ts'
 import { prefix, localHostPath } from './paths.ts'
 
 const discoveryPosts = new Set(
@@ -46,22 +45,8 @@ export function installMiddleware(
     }
   })
   server.setErrorHandler((error, request, reply) => {
-    const issue =
-      error instanceof ReadError
-        ? error
-        : error instanceof z.ZodError
-          ? invalid()
-          : (error as NodeJS.ErrnoException).code === 'ENOENT'
-            ? missing()
-            : unavailable()
-    return reply.code(issue.status).send({
-      error: {
-        code: issue.code,
-        message: issue.message,
-        retryable: issue.retryable,
-        requestId: request.id,
-      },
-    })
+    const { status, body } = failure(error, request.id)
+    return reply.code(status).send(body)
   })
   server.setNotFoundHandler(async () => {
     throw missing()

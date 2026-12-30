@@ -4,7 +4,7 @@ import { type createRepositories } from './repositories.ts'
 
 export function createSnapshots(
   git: Git,
-  repositories: Awaited<ReturnType<typeof createRepositories>>,
+  repositories: Pick<Awaited<ReturnType<typeof createRepositories>>, 'registered' | 'authorized'>,
   requestSignal: () => AbortSignal | undefined,
 ) {
   const { registered, authorized } = repositories

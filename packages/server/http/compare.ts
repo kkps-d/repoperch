@@ -1,9 +1,10 @@
+import { reads } from '@forkette/contracts/reads'
 import { compareQuerySchema, compareWorkingQuerySchema } from '@forkette/contracts'
 import { compareWorking } from '../changes/working-comparison.ts'
 import { type RouteContext } from './context.ts'
 import { envelope } from './setup.ts'
 import { targetPath } from './paths.ts'
-import { integer } from './validation.ts'
+import { integer } from '../service/validation.ts'
 
 export function registerCompareRoutes({
   server,
@@ -17,7 +18,7 @@ export function registerCompareRoutes({
   const { authorized } = repositories
   const { page } = pagination
 
-  server.get(targetPath + '/compare', async (request, reply) => {
+  server.get(targetPath + reads.compare.path, async (request, reply) => {
     const query = compareQuerySchema
       .extend({ limit: integer(1, 100).default(100) })
       .parse(request.query)
@@ -31,7 +32,7 @@ export function registerCompareRoutes({
       return envelope({ ...result.comparison, ...data }, repo.checkout.target, query.generation)
     })
   })
-  server.get(targetPath + '/compare-working', async (request, reply) => {
+  server.get(targetPath + reads['compare-working'].path, async (request, reply) => {
     const query = compareWorkingQuerySchema
       .extend({ limit: integer(1, 100).default(100) })
       .parse(request.query)

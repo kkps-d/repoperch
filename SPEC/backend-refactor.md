@@ -35,13 +35,17 @@ Complete each step with the relevant existing tests. Keep public entry points st
 
 The [boundary test](../tests/architecture/backend.test.ts) checks package imports including dynamic imports. The [read regression test](../tests/server/agent-reads.test.ts) exercises the same real checkout through HTTP and the injected agent reader. The [handle test](../tests/discovery/handles.test.ts) covers expiration and scope isolation.
 
-## Refactor B — service architecture, deferred
+## Refactor B — service architecture, in progress
 
-Start only after A is validated. Introduce transport-independent read operations accepting a validated target, input, scope and AbortSignal. Both Fastify and agent dispatch should call the same operation. Keep checkout authorization, error translation, generation checks and resource bounds identical. Centralize resource names, paths and response schemas in a typed registry with a server-only export when appropriate.
+The [read registry](../packages/contracts/reads.ts) maps every read resource to its path and response schema. Standalone and gateway routes use the same paths. The gateway validates replies against the registry. Browser code continues to import the root contracts entry.
+
+**First family.** Fastify and native agents call the same [status, changes and diff operations](../packages/server/service/changes.ts). Each accepts a validated target, query and cancellation signal. The service owns validation, checkout authorization, generation checks and response envelopes. Both adapters share the error mapping. Agent reads parse query strings with Fastify's parser so duplicate keys and encoded filters retain their HTTP semantics.
 
 First compare HTTP and agent responses for each resource using the same fixtures. Include malformed input, stale handles, missing targets, cancellation and session expiry. Migrate one resource family at a time, retaining the injection path until parity is established. Then retire internal HTTP injection and consolidate request lifecycle handling. Do not change the network API as part of this migration.
 
-**Known cancellation issue.** On a partially staged checkout, calling `service.read({ target, resource: 'status', query: '' }, AbortSignal.abort())` returned 200 in both a08cc40 and A. The agent discards late replies, but this does not prove the underlying read stopped. Track cancellation through [Fastify injection](../packages/server/http/agent.ts) and the Git runner in a separate fix. Test a pre-aborted call and an in-flight cancellation while another consumer shares a snapshot scan.
+**Cancellation.** A pre-aborted agent status read returned 200 on a08cc40 and A. It now returns a retryable 409 BUSY before scanning. [Regression tests](../tests/server/agent-reads.test.ts) also check that canceling the last consumer aborts the running scan and that another consumer can finish a shared scan.
+
+**Next family.** Compare history and commit reads across both adapters, then move them into the service. The [agent reader](../packages/server/http/agent.ts) still uses Fastify injection for 13 resources. Verify cancellation separately as each migrates. Navigator retains its direct, caller-scoped lookup.
 
 ## Acceptance and rollback
 
