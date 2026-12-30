@@ -1,0 +1,8 @@
+.diff .code {
+  position: relative;
+}
+.result-count {
+  margin: 8px;
+  color: var(--muted-foreground);
+  font-size: 12px;
+}

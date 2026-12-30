@@ -1,0 +1,105 @@
+.popup.Open > p {
+  padding: 12px 15px;
+}
+.popup.Open [cmdk-root] {
+  min-height: 0;
+  padding: 11px 15px 0;
+}
+.popup.Open [cmdk-list] {
+  display: flex;
+  flex-direction: column;
+  max-height: min(55dvh, 332px);
+}
+.popup.Open [cmdk-list-sizer] {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+  min-height: 0;
+  gap: 12px;
+  padding-bottom: 10px;
+}
+.popup.Open [cmdk-list-sizer] > :only-child {
+  grid-column: 1 / -1;
+}
+.popup.Open [data-slot='scroll-area'] + [data-slot='scroll-area'] {
+  border-left: 1px solid var(--border);
+  padding-left: 12px;
+}
+.popup.Open [cmdk-group] {
+  padding-right: 8px;
+}
+.popup.Open [cmdk-group-heading] {
+  position: sticky;
+  top: 0;
+  background: var(--popover);
+}
+.popup.Open [data-slot='scroll-area-viewport'] {
+  scroll-padding-top: 32px;
+}
+.popup.Open [cmdk-item] {
+  font-size: 13px;
+  font-weight: 500;
+}
+.popup.Open [cmdk-item][aria-selected='true'] svg {
+  color: var(--highlight);
+}
+.popup.Open [cmdk-item] strong {
+  font-weight: 600;
+}
+.popup.Open [cmdk-item] code {
+  margin-left: auto;
+  max-width: 48%;
+  color: var(--muted-foreground);
+}
+.quick-launch-actions,
+.dialog-actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 8px 15px;
+  background: var(--control);
+  border-top: 1px solid var(--border);
+  flex-wrap: wrap;
+}
+.quick-launch-actions {
+  color: var(--muted-foreground);
+  font-size: 12px;
+  gap: 14px;
+}
+.popup.Open .quick-launch-actions button {
+  width: auto;
+  margin-right: auto;
+  min-height: 30px;
+  font-size: 13px;
+}
+.quick-launch-actions kbd {
+  padding: 2px 5px;
+  border: 1px solid var(--input);
+  border-radius: 4px;
+  color: var(--secondary-foreground);
+  font: 12px var(--font-code);
+}
+@media (max-width: 600px) {
+  .popup.Open [cmdk-list] {
+    max-height: min(60dvh, 462px);
+  }
+  .popup.Open [cmdk-list-sizer] {
+    grid-template-columns: minmax(0, 1fr);
+    grid-auto-rows: minmax(0, 1fr);
+    gap: 6px;
+  }
+  .popup.Open [data-slot='scroll-area'] + [data-slot='scroll-area'] {
+    border-left: none;
+    border-top: 1px solid var(--border);
+    padding-left: 0;
+  }
+  .quick-launch-actions span,
+  .quick-launch-actions:not(:has(button)) {
+    display: none;
+  }
+  .popup.Open [cmdk-item] code {
+    max-width: 40%;
+  }
+}

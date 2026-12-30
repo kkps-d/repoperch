@@ -1,6 +1,6 @@
 import { infiniteQueryOptions, QueryClient, queryOptions, skipToken } from '@tanstack/react-query'
 import type { SearchQuery } from '@forkette/contracts'
-import type { Page } from '../workspace'
+import type { Page } from '@/lib/page'
 import {
   identity,
   type AnyCheckout,

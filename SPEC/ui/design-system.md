@@ -18,7 +18,7 @@ Bundle Geist and Geist Mono locally. Use 14/20 px UI text, 13 px tree labels, 13
 
 ## shadcn/ui integration
 
-Shared components live in `src/components/ui`. Keep the compact desktop sizing when adopting a new component. The app uses the New York style with a custom dark palette. Use `src/theme.css` as the source of truth for semantic colors, radii and spacing. The Tailwind theme exposes the same values to utility classes. Use background and foreground for the workspace, card and sidebar for panes, popover for menus, primary for high-emphasis controls, accent for hover and ring for keyboard focus. Keep selection, file status, diff washes, syntax and graph lane colors independent. Changing the destructive action color should not change a Git deletion marker.
+Shared components live in `src/components/ui`. Keep the compact desktop sizing when adopting a new component. The app uses the New York style with a custom dark palette. Use `src/styles/theme.css` as the source of truth for semantic colors, radii and spacing. The Tailwind theme exposes the same values to utility classes. Use background and foreground for the workspace, card and sidebar for panes, popover for menus, primary for high-emphasis controls, accent for hover and ring for keyboard focus. Keep selection, file status, diff washes, syntax and graph lane colors independent. Changing the destructive action color should not change a Git deletion marker.
 
 | Interaction | Shared components |
 | --- | --- |
@@ -29,7 +29,7 @@ Shared components live in `src/components/ui`. Keep the compact desktop sizing w
 | Preview and history | Dialog, Toggle and ToggleGroup. Escape dismisses the innermost menu or search first. |
 | Refresh | Sonner for transient feedback. Keep persistent failure and retry controls in the affected pane. |
 
-Keep graph lanes, virtualized tree rows, keyboard-resizable dividers and diff gutters specialized. Retain Material Icon Theme for paths. When adding utility classes outside the component directory, declare the source in `src/style.css` so the production build includes them.
+Keep graph lanes, virtualized tree rows, keyboard-resizable dividers and diff gutters specialized. Retain Material Icon Theme for paths. When adding utility classes outside the scanned sources, declare the source in `src/styles/global.css` so the production build includes them.
 
 ## State combinations
 

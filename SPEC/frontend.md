@@ -17,6 +17,16 @@
 | Validation | Zod | Shared API and event schemas, checkout route and saved workspace |
 | Testing | Vitest, Playwright | Provider and workspace tests plus browser workflows |
 
+## Source organization
+
+Start with [App](../src/app/App.tsx) for inventory and session setup or [Workspace](../src/app/Workspace.tsx) for the active checkout. The workspace coordinates tabs, keyboard shortcuts and refresh. Keep persistence and migration in `app/workspace-state.ts` and the shared page schema in `lib/page.ts`.
+
+- Put workflow-specific views, hooks, helpers, types and styles together in `src/features/<workflow>/`. The history graph opens the inspector, which uses comparison, file history and diff views.
+- Keep reusable controls in `src/components/` and shadcn primitives in `src/components/ui/`. Shared data access belongs in `src/data/` and general helpers in `src/lib/`.
+- Use relative imports locally and `@/` across feature boundaries. Use PascalCase for React component files and kebab-case for directories, hooks, utilities and CSS. Give feature types and options a name that describes their use.
+- [Import tests](../tests/frontend-architecture.test.ts) keep app composition out of features, keep shared code independent of features and restrict the demo provider to the entry point. Keep dependencies acyclic, including type imports.
+- Register colocated CSS in [features.css](../src/styles/features.css) or [global.css](../src/styles/global.css) in cascade order. Both the workspace and picker fixture load these in the same order. See the [design system](ui/design-system.md) for Tailwind scanning.
+
 ## Data boundary
 
 The application entry point passes one provider into `mount`, which owns a router and QueryClient for that session. Both builds use the local API by default. Add ?demo=1 to load the mock provider with a separate workspace and no API requests. Scenario controls are visible in development only. A future authenticated session must get its own client and user-scoped persistence namespace.
@@ -25,7 +35,7 @@ The UI consumes `src/data/model.ts`. Live inventory supplies checkout metadata. 
 
 Live status reads supply a snapshot ID. Paginate the change lists for nonempty sides of that snapshot, then fetch a diff only for the selected comparison. Each response must match the checkout and snapshot. Retry an expired comparison by fetching a new snapshot and matching the selected path ID and side. The API returns bounded before and after strings for Whole file alongside positioned hunks for normal display. The demo provider computes changes in memory.
 
-Live history uses an infinite query over frozen graph pages. `src/History.tsx` windows the loaded rows, tracks selection by full OID and probes the latest generation separately. `src/Review.tsx` keys the changed files by generation, commit and parent. Historical and working comparisons share the diff viewer.
+Live history uses an infinite query over frozen graph pages. `src/features/history/HistoryGraph.tsx` windows the loaded rows, tracks selection by full OID and probes the latest generation separately. `src/features/inspector/LiveInspector.tsx` keys the changed files by generation, commit and parent. Historical and working comparisons share the diff viewer.
 
 `src/data/events.ts` consumes SSE through fetch so it can send the local API header and resume cursor. One subscription follows the selected checkout. Inactive workspace tabs poll status every 60 seconds for dirty indicators and reconcile on selection. The hidden browser document uses a slower timer. The demo never opens a stream.
 

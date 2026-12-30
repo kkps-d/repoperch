@@ -1,0 +1,43 @@
+.inspector {
+  background: var(--card);
+}
+.inspector.collapsed {
+  flex: none;
+}
+.actions {
+  margin-left: auto;
+  gap: 2px;
+}
+.actions button {
+  padding: 0 5px;
+}
+.commit-detail {
+  padding: 16px 20px;
+}
+.metadata {
+  display: grid;
+  grid-template-columns: 62px max-content 1fr;
+  align-items: center;
+  gap: 6px 12px;
+  font-size: 13px;
+}
+.metadata span:not(.label) {
+  color: var(--muted-foreground);
+}
+.metadata div {
+  grid-column: 2/-1;
+}
+.metadata button {
+  color: var(--primary);
+  justify-self: start;
+}
+h2 {
+  font-size: 15px;
+  line-height: 22px;
+  margin: 14px 0 5px;
+}
+.commit-detail p {
+  white-space: pre-wrap;
+  margin: 0 0 12px;
+  color: var(--muted-foreground);
+}

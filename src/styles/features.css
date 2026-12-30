@@ -1,0 +1,14 @@
+/* Keep the cascade independent of the component import graph. */
+@import '../features/clones/clone-groups.css';
+@import '../features/clones/clone-views.css';
+@import '../components/author-avatar.css';
+@import '../features/navigation/navigator.css';
+@import '../features/search/search.css';
+@import '../features/statistics/repository-statistics.css';
+@import '../features/diff/image-diff.css';
+@import '../features/file-history/live-timeline.css';
+@import '../features/inspector/revision-tree.css';
+@import '../features/inspector/commit-files.css';
+@import '../features/comparison/comparison.css';
+@import '../features/picker/file-picker.css';
+@import '../features/picker/repository-picker.css';

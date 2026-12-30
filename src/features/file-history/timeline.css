@@ -1,0 +1,136 @@
+.history-window {
+  width: min(1150px, 96vw);
+  height: min(820px, 92dvh);
+  padding: 0;
+  color: var(--foreground);
+}
+.timeline {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+.timeline-head,
+.time-labels,
+.history-body,
+.revisions-feed button > span:not(.truncate) {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.timeline-head {
+  padding: 10px 12px;
+  flex-wrap: wrap;
+  border-radius: calc(var(--radius-panel) - 1px) calc(var(--radius-panel) - 1px) 0 0;
+  box-shadow: inset 0 -1px var(--border);
+}
+.timeline-head .actions {
+  margin-left: auto;
+}
+.time-strip {
+  position: relative;
+  height: 18px;
+  margin: 0 16px;
+  background: var(--background);
+  border: 1px solid var(--input);
+}
+.time-strip button {
+  position: absolute;
+  min-height: 0;
+  height: 100%;
+  padding: 0;
+  width: 3px;
+  border-radius: 0;
+  background: var(--timeline-marker);
+}
+.time-strip button[aria-pressed='true'],
+.time-strip :where(button:hover:not(:disabled)) {
+  background: var(--highlight);
+  box-shadow: 0 0 0 2px var(--highlight);
+  z-index: 1;
+}
+.time-labels {
+  padding: 4px 16px 8px;
+  justify-content: space-between;
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+.time-labels button {
+  color: var(--primary);
+}
+.history-body {
+  min-height: 0;
+  flex: 1;
+  align-items: stretch;
+  gap: 0;
+  border-top: 1px solid var(--border);
+}
+.revisions-feed {
+  flex: 0 0 295px;
+  background: var(--card);
+  border-right: 1px solid var(--input);
+}
+.revisions-feed button {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 3px;
+  text-align: left;
+  padding: 8px 12px;
+  width: 100%;
+  border-bottom: 1px solid var(--border);
+  border-radius: 0;
+}
+.revisions-feed time {
+  margin-left: auto;
+}
+.revisions-feed time,
+.revisions-feed small {
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+.attribution {
+  background: var(--background);
+  min-width: 0;
+}
+.attribution .line {
+  width: max-content;
+  min-width: 100%;
+  align-items: center;
+}
+.attribution .line:hover {
+  background: var(--accent);
+}
+.attribution .origin {
+  background: var(--card);
+  color: var(--muted-foreground);
+  width: 190px;
+  justify-content: flex-start;
+  border-left: 3px solid;
+  border-radius: 0;
+  font:
+    12px 'Segoe UI',
+    sans-serif;
+}
+.attribution .origin code {
+  color: var(--primary);
+  font-family: monospace;
+}
+@media (max-width: 760px) {
+  .history-body {
+    flex-direction: column;
+  }
+  .revisions-feed {
+    flex: 0 0 28%;
+  }
+  .timeline-head {
+    padding: 5px;
+    gap: 3px;
+  }
+  .time-labels {
+    padding: 4px;
+    font-size: 10px;
+  }
+  .attribution .origin {
+    width: 130px;
+    font-size: 10px;
+  }
+}

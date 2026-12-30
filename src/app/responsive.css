@@ -1,0 +1,130 @@
+@media (max-width: 999px) {
+  .tools,
+  .brand {
+    display: none;
+  }
+  .toolbar {
+    padding: 0 4px;
+  }
+  .toolbar .empty-tools {
+    display: flex;
+  }
+  .local-toolbar {
+    gap: 3px;
+  }
+  .local-toolbar .context {
+    min-width: 0;
+    overflow: hidden;
+  }
+  .local-toolbar .context strong {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .toolbar .context {
+    padding-inline: 6px;
+    gap: 5px;
+  }
+  .tab-bar {
+    flex: 1;
+  }
+}
+@media (max-width: 740px) {
+  .local-toolbar .context .branch-chip {
+    display: none;
+  }
+  .revisions > div > span:not(:first-child) {
+    display: none;
+  }
+  .metadata {
+    grid-template-columns: 55px minmax(0, 1fr) auto;
+  }
+  .metadata code {
+    overflow-wrap: anywhere;
+  }
+  .metadata strong {
+    grid-column: 2/-1;
+  }
+  .commit-author {
+    flex-wrap: wrap;
+  }
+  .metadata > code {
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    overflow: hidden;
+  }
+  .commit-detail {
+    padding: 8px;
+  }
+  .tabs button {
+    padding: 0 7px;
+  }
+  .repo-tab {
+    display: none;
+  }
+  .repo-tab.active {
+    display: flex;
+  }
+}
+@media (max-width: 480px) {
+  .tab-strip > button:last-child {
+    font-size: 12px;
+    padding-inline: 4px;
+  }
+  .repo-tab {
+    padding-left: 2px;
+  }
+  .context > svg:first-child,
+  .context > svg:last-child {
+    display: none;
+  }
+  .inspector .tabs {
+    padding-inline: 5px;
+    gap: 2px;
+    height: 46px;
+  }
+  .tabs button {
+    padding: 0 6px;
+    font-size: 12px;
+  }
+  .tab-strip {
+    padding-inline: 6px;
+    gap: 2px;
+  }
+  .columns {
+    grid-template-columns: 54px minmax(0, 1fr) 66px;
+  }
+  .subject {
+    gap: 2px;
+  }
+  .subject .label:not(:first-child),
+  .subject .label svg {
+    display: none;
+  }
+  .columns.header button svg {
+    display: none;
+  }
+  .lanes {
+    width: 54px;
+  }
+  .gutter {
+    width: 30px;
+  }
+  .code {
+    font-size: 12px;
+  }
+  .caption {
+    order: 1;
+    width: 100%;
+  }
+}
+@media (forced-colors: active) {
+  .chosen,
+  .commit-row[aria-selected='true'] {
+    background: Highlight;
+    color: HighlightText;
+    forced-color-adjust: none;
+  }
+  :focus-visible {
+    outline-color: Highlight;
+  }
+}

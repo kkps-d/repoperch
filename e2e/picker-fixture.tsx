@@ -1,7 +1,8 @@
 import { createRoot } from 'react-dom/client'
-import '../src/style.css'
-import { FilePicker } from '../src/picker/FilePicker'
-import { createPickerSource } from '../src/picker/source'
+import '../src/styles/features.css'
+import '../src/styles/global.css'
+import { FilePicker } from '../src/features/picker/FilePicker'
+import { createPickerSource } from '../src/features/picker/source'
 
 // Vite test entry only. No app route or repository registration is involved.
 const params = new URLSearchParams(location.search)
