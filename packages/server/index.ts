@@ -1,4 +1,3 @@
-import { AsyncLocalStorage } from 'node:async_hooks'
 import { resolve } from 'node:path'
 import { type Target } from '@forkette/contracts'
 import { createDiscovery, localLocations, statePath } from '@forkette/discovery'
@@ -11,13 +10,10 @@ import { createRepositories } from './service/repositories.ts'
 import { createSnapshots } from './service/snapshots.ts'
 import { createPagination } from './service/pagination.ts'
 import { createHttp } from './http/setup.ts'
-import { createAgentReader } from './http/agent.ts'
+import { createReads } from './service/reads.ts'
+import { createAgentReader } from './agent.ts'
+import { registerReadRoutes } from './http/reads.ts'
 import { registerHostsRoutes } from './http/hosts.ts'
-import { createChangeReads } from './service/changes.ts'
-import { registerChangesRoutes } from './http/changes.ts'
-import { registerHistoryRoutes } from './http/history.ts'
-import { registerCompareRoutes } from './http/compare.ts'
-import { registerFilesRoutes } from './http/files.ts'
 import { registerEventsRoutes } from './http/events.ts'
 import { registerDiscoveryRoutes } from './http/discovery.ts'
 
@@ -37,29 +33,22 @@ type LocalOptions = {
 
 export async function createGitService(options: Options & LocalOptions) {
   const hostId = options.hostId ?? 'local'
-  const requestSignal = new AsyncLocalStorage<AbortSignal>()
   let link: LinkResolver = async () => null
   const git = await gitReader(options.gitPath, options.exactSafeDirectory)
   const history = historyReader(git)
   const files = fileReader(git, history)
   const events = createRepositoryEvents()
-  const injectedSignal = () => requestSignal.getStore()
-  const repositories = await createRepositories(git, options, injectedSignal)
-  const snapshots = createSnapshots(git, repositories, injectedSignal)
+  const repositories = await createRepositories(git, options)
+  const snapshots = createSnapshots(git, repositories)
   const pagination = createPagination()
-  const http = createHttp(options, requestSignal, repositories.registered)
+  const http = createHttp(options, repositories.registered)
   const { server } = http
   server.addHook('preClose', async () => events.close())
 
   const context = { ...http, git, history, files, events, repositories, snapshots, pagination }
-  const navigator = registerHostsRoutes(context, hostId, options, (scope, path) =>
-    link(scope, path),
-  )
-  const changes = createChangeReads(context, Boolean(options.scope))
-  registerChangesRoutes(server, changes)
-  registerHistoryRoutes(context)
-  registerCompareRoutes(context)
-  registerFilesRoutes(context)
+  const reads = createReads(context, Boolean(options.scope), (scope, path) => link(scope, path))
+  registerHostsRoutes(context, hostId, options)
+  registerReadRoutes(server, hostId, reads)
   registerEventsRoutes(context)
 
   const { registered, authorized } = repositories
@@ -93,7 +82,7 @@ export async function createGitService(options: Options & LocalOptions) {
     },
     forget,
     subscribe,
-    read: createAgentReader(server, requestSignal, hostId, navigator, changes),
+    read: createAgentReader(hostId, reads),
   }
 }
 

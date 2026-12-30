@@ -15,4 +15,10 @@ export type ReadContext = {
   files: ReturnType<typeof fileReader>
 }
 
-export type ReadRequest = { target: Target; query: unknown; signal: AbortSignal }
+export type ReadRequest = {
+  target: Target
+  query: unknown
+  oid?: string
+  scope: string
+  signal: AbortSignal
+}

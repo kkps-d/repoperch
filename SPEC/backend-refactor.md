@@ -33,19 +33,27 @@ Complete each step with the relevant existing tests. Keep public entry points st
 | Gateway | [Gateway startup](../packages/gateway/index.ts) combines the store, HTTPS routes and agent listener. [Active work](../packages/gateway/http/work.ts) tracks session cancellation. [Agent channels](../packages/gateway/agents/channel.ts) own pending requests and subscriptions. |
 | Native agent | [Agent startup](../packages/agent/index.ts) manages reconnects. [Connection](../packages/agent/connection/connect.ts) owns the socket, heartbeat and renewal. [Dispatch](../packages/agent/service.ts) selects discovery or Git reads. |
 
-The [boundary test](../tests/architecture/backend.test.ts) checks package imports including dynamic imports. The [read regression test](../tests/server/agent-reads.test.ts) exercises the same real checkout through HTTP and the injected agent reader. The [handle test](../tests/discovery/handles.test.ts) covers expiration and scope isolation.
+The [boundary test](../tests/architecture/backend.test.ts) checks package imports including dynamic imports. The [read regression test](../tests/server/agent-reads.test.ts) exercises the same real checkout through HTTP and the native agent reader. The [handle test](../tests/discovery/handles.test.ts) covers expiration and scope isolation.
 
-## Refactor B — service architecture, in progress
+## Refactor B — shared read service
 
 The [read registry](../packages/contracts/reads.ts) maps every read resource to its path and response schema. Standalone and gateway routes use the same paths. The gateway validates replies against the registry. Browser code continues to import the root contracts entry.
 
-**First family.** Fastify and native agents call the same [status, changes and diff operations](../packages/server/service/changes.ts). Each accepts a validated target, query and cancellation signal. The service owns validation, checkout authorization, generation checks and response envelopes. Both adapters share the error mapping. Agent reads parse query strings with Fastify's parser so duplicate keys and encoded filters retain their HTTP semantics.
+The [HTTP routes](../packages/server/http/reads.ts) and [agent adapter](../packages/server/agent.ts) call the same [read service](../packages/server/service/reads.ts) for all 17 resources. Both adapters pass a validated target, query, optional commit ID, caller scope and cancellation signal. The agent parses query strings with Fastify's parser so duplicate keys and encoded filters retain their HTTP semantics. The internal HTTP injection path and its asynchronous request context have been removed.
 
-First compare HTTP and agent responses for each resource using the same fixtures. Include malformed input, stale handles, missing targets, cancellation and session expiry. Migrate one resource family at a time, retaining the injection path until parity is established. Then retire internal HTTP injection and consolidate request lifecycle handling. Do not change the network API as part of this migration.
+| Service module | Operations |
+| --- | --- |
+| [Changes](../packages/server/service/changes.ts) | Status, changes and diff |
+| [History](../packages/server/service/history.ts) | History, commit detail, commit changes, search, avatars and statistics |
+| [Comparison](../packages/server/service/compare.ts) | Revision comparison and comparison with tracked working files |
+| [Files](../packages/server/service/files.ts) | Tree, blob, file history and blame |
+| [Hosts](../packages/server/service/hosts.ts) | Clone observations and caller-scoped navigator links |
+
+The service owns query validation, checkout authorization, generation checks and response envelopes. Both adapters use the same [error mapping](../packages/server/service/response.ts). Discovery and event subscriptions keep their own lifecycles. The network API and storage formats are unchanged.
 
 **Cancellation.** A pre-aborted agent status read returned 200 on a08cc40 and A. It now returns a retryable 409 BUSY before scanning. [Regression tests](../tests/server/agent-reads.test.ts) also check that canceling the last consumer aborts the running scan and that another consumer can finish a shared scan.
 
-**Next family.** Compare history and commit reads across both adapters, then move them into the service. The [agent reader](../packages/server/http/agent.ts) still uses Fastify injection for 13 resources. Verify cancellation separately as each migrates. Navigator retains its direct, caller-scoped lookup.
+**Adding a read.** Add its resource name to the protocol, its path and response schema to the registry, and its operation to the relevant service module. TypeScript checks that the dispatch table covers every resource. Compare successful HTTP and agent responses on the same Git fixture and include invalid input and cancellation cases.
 
 ## Acceptance and rollback
 

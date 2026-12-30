@@ -4,11 +4,7 @@ import { symbolicHead } from '../git/refs.ts'
 
 type Options = { repositories: string[]; hostId?: string; scope?: ReadGuard }
 
-export async function createRepositories(
-  git: Git,
-  options: Options,
-  requestSignal: () => AbortSignal | undefined,
-) {
+export async function createRepositories(git: Git, options: Options) {
   const hostId = options.hostId ?? 'local'
   const repositories = new Map<string, Repository>()
   const inspect = (path: string, signal?: AbortSignal) =>
@@ -29,7 +25,7 @@ export async function createRepositories(
     return repo
   }
 
-  async function authorized(repo: Repository, signal = requestSignal()) {
+  async function authorized(repo: Repository, signal?: AbortSignal) {
     if (registered(repo.checkout.target) !== repo) throw missing()
     const fresh = await inspect(repo.root, signal)
     if (

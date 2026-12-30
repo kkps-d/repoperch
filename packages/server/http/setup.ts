@@ -1,4 +1,3 @@
-import { type AsyncLocalStorage } from 'node:async_hooks'
 import Fastify, { type FastifyReply, type FastifyRequest } from 'fastify'
 import { targetSchema, type Target } from '@forkette/contracts'
 import { type Repository } from '../git/index.ts'
@@ -6,18 +5,13 @@ import { installMiddleware } from './middleware.ts'
 
 export { envelope } from '../service/response.ts'
 
-export async function connected<T>(
-  reply: FastifyReply,
-  read: (signal: AbortSignal) => Promise<T>,
-  injected?: AbortSignal,
-) {
+export async function connected<T>(reply: FastifyReply, read: (signal: AbortSignal) => Promise<T>) {
   const controller = new AbortController()
   const cancel = () => controller.abort()
   reply.raw.once('close', cancel)
   if (reply.raw.destroyed) cancel()
   try {
-    const signal = injected ? AbortSignal.any([controller.signal, injected]) : controller.signal
-    return await read(signal)
+    return await read(controller.signal)
   } finally {
     reply.raw.off('close', cancel)
   }
@@ -25,7 +19,6 @@ export async function connected<T>(
 
 export function createHttp(
   options: { origins?: string[]; localDataDirectory?: string },
-  requestSignal: AsyncLocalStorage<AbortSignal>,
   registered: (target: Target) => Repository,
 ) {
   const server = Fastify({
@@ -36,7 +29,5 @@ export function createHttp(
   installMiddleware(server, options)
   const registeredRequest = (request: FastifyRequest) =>
     registered(targetSchema.parse(request.params))
-  const whileConnected = <T>(reply: FastifyReply, read: (signal: AbortSignal) => Promise<T>) =>
-    connected(reply, read, requestSignal.getStore())
-  return { server, registeredRequest, whileConnected }
+  return { server, registeredRequest }
 }

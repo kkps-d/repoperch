@@ -5,7 +5,6 @@ import { envelope } from './response.ts'
 import { empty, changesQuery, diffQuery, invalid } from './validation.ts'
 import type { ReadContext, ReadRequest } from './context.ts'
 
-export const changeResources = ['status', 'changes', 'diff'] as const
 export function createChangeReads(
   { repositories, git, history, snapshots, pagination }: ReadContext,
   scoped: boolean,
@@ -78,4 +77,3 @@ export function createChangeReads(
 
   return { status, changes, diff }
 }
-export type ChangeReads = ReturnType<typeof createChangeReads>

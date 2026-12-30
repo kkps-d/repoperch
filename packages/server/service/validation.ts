@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { oidSchema, sideSchema, targetSchema } from '@forkette/contracts'
+import { oidSchema, sideSchema } from '@forkette/contracts'
 import { ReadError } from '../git/index.ts'
 export const empty = z.strictObject({})
 const id = z.string().regex(/^[a-f0-9]{64}$/)
@@ -24,7 +24,6 @@ export const diffQuery = z.strictObject({
 export const historyQuery = z
   .strictObject({ ...paging, stash: oidSchema.optional() })
   .refine((q) => !(q.cursor && q.stash))
-export const commitParams = targetSchema.extend({ oid: oidSchema })
 export const commitQuery = z.strictObject({ generation: id.optional() })
 export const commitChangesQuery = z.strictObject({
   ...paging,

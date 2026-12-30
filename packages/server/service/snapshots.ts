@@ -5,7 +5,6 @@ import { type createRepositories } from './repositories.ts'
 export function createSnapshots(
   git: Git,
   repositories: Pick<Awaited<ReturnType<typeof createRepositories>>, 'registered' | 'authorized'>,
-  requestSignal: () => AbortSignal | undefined,
 ) {
   const { registered, authorized } = repositories
   const previous = new Map<string, Snapshot>()
@@ -20,7 +19,7 @@ export function createSnapshots(
   const expired = new Map<string, string>()
 
   // Share concurrent scans, but let each caller cancel independently.
-  async function current(repo: Repository, signal = requestSignal()) {
+  async function current(repo: Repository, signal: AbortSignal) {
     const key = repo.checkout.target.worktree
     const checked = await authorized(repo, signal)
     signal?.throwIfAborted()

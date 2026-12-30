@@ -5,6 +5,53 @@ import { gitReader, discover } from '../../packages/server/git/index.ts'
 import { createGitService } from '@forkette/server'
 import { checkoutSchema, envelopeSchema, pageSchema, type ReadResource } from '@forkette/contracts'
 import { partiallyStaged } from '../fixtures/repository.ts'
+import { reads } from '@forkette/contracts/reads'
+import { readResourceSchema } from '@forkette/contracts'
+
+test('history, comparison, file and host reads agree across both transports', async () => {
+  const repo = partiallyStaged()
+  const from = repo.git('rev-parse', 'HEAD')
+  repo.git('commit', '-m', 'second commit')
+  const head = repo.git('rev-parse', 'HEAD')
+  const service = await createGitService({ repositories: [repo.path] })
+  try {
+    const { target } = (await service.inspect(repo.path)).checkout
+    const base = '/api/v1/hosts/local/repositories/' + target.repo + '/worktrees/' + target.worktree
+    async function compare(resource: ReadResource, query = '', oid?: string) {
+      const response = await service.server.inject({
+        url: base + reads[resource].path.replace(':oid', oid ?? '') + query,
+        headers: { host: '127.0.0.1', 'x-forkette': '1' },
+      })
+      const agent = await service.read(
+        { target, resource, query, oid },
+        new AbortController().signal,
+      )
+      expect(response.statusCode, resource).toBe(200)
+      expect(agent.status, resource).toBe(200)
+      const body = response.json()
+      expect(agent.body, resource).toEqual({ ...body, observedAt: expect.any(String) })
+      return body
+    }
+    const { generation } = await compare('history')
+    const pinned = '?generation=' + generation
+    await compare('commit', pinned, head)
+    await compare('commitChanges', pinned, head)
+    await compare('avatars', pinned + '&oids=' + head)
+    await compare('search', pinned + '&mode=message&scope=repository&query=second+commit')
+    await compare('statistics')
+    await compare('compare', pinned + '&mode=direct&from=' + from + '&to=' + head)
+    await compare('compare-working', pinned + '&from=' + head)
+    const revision = pinned + '&oid=' + head
+    const tree = await compare('tree', revision)
+    const file = revision + '&pathId=' + tree.data.items[0].pathId
+    for (const resource of ['blob', 'file-history', 'blame'] as const) await compare(resource, file)
+    await compare('clones')
+    await compare('navigator')
+  } finally {
+    await service.server.close()
+    repo.dispose()
+  }
+}, 60000)
 
 test('agent and standalone reads share checkout validation, history and invalidation on forget', async () => {
   const repo = partiallyStaged()
@@ -40,6 +87,36 @@ test('agent and standalone reads share checkout validation, history and invalida
     repo.dispose()
   }
 }, 30000)
+
+test('all agent reads reject invalid queries and cancellation without HTTP injection', async () => {
+  const repo = partiallyStaged()
+  const service = await createGitService({ repositories: [repo.path] })
+  const inject = vi.spyOn(service.server, 'inject')
+  try {
+    const { target } = (await service.inspect(repo.path)).checkout
+    const oid = repo.git('rev-parse', 'HEAD')
+    for (const resource of readResourceSchema.options) {
+      const input = { target, resource, oid, query: '' }
+      expect(await service.read(input, AbortSignal.abort()), resource).toMatchObject({
+        status: 409,
+        body: { error: { code: 'BUSY', retryable: true } },
+      })
+      const invalid = await service.read(
+        { ...input, query: '?unexpected=1' },
+        new AbortController().signal,
+      )
+      expect(invalid, resource).toMatchObject({
+        status: 400,
+        body: { error: { code: 'INVALID_QUERY' } },
+      })
+    }
+    expect(inject).not.toHaveBeenCalled()
+  } finally {
+    inject.mockRestore()
+    await service.server.close()
+    repo.dispose()
+  }
+})
 
 test('working reads agree on filtering, patches, stale handles and malformed queries', async () => {
   const repo = partiallyStaged()
@@ -133,14 +210,10 @@ test('cancelling one consumer leaves a shared snapshot scan running for the othe
   try {
     const git = await gitReader()
     const repo = await discover(git, fixture.path, {})
-    const snapshots = createSnapshots(
-      git,
-      {
-        registered: () => repo,
-        authorized: async () => repo,
-      },
-      () => undefined,
-    )
+    const snapshots = createSnapshots(git, {
+      registered: () => repo,
+      authorized: async () => repo,
+    })
     const first = new AbortController()
     const second = new AbortController()
     const pending = snapshots.current(repo, first.signal)
