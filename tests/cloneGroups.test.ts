@@ -1,10 +1,10 @@
 import { QueryClient } from '@tanstack/react-query'
-import { pruneLocalClones } from '../../src/useClones'
+import { pruneLocalClones } from '../src/useClones'
 import { expect, test } from 'vitest'
 import { cloneRepoKey, type CloneGroups, type CloneObservation } from '@forkette/contracts'
-import { link, remoteChanged, repositories, suggestions, unlink } from '../../src/cloneAssociations'
-import { identity } from '../../src/data/model'
-import { mockProvider } from '../../src/data/mock'
+import { link, remoteChanged, repositories, suggestions, unlink } from '../src/cloneAssociations'
+import { identity } from '../src/data/model'
+import { mockProvider } from '../src/data/mock'
 
 const empty: CloneGroups = { revision: 0, groups: [], dismissed: [] }
 const remote = (url: string, name = 'origin') => ({ name, url })

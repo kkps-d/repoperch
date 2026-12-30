@@ -1,14 +1,14 @@
 import { QueryObserver } from '@tanstack/react-query'
 import { afterEach, describe, expect, test, vi } from 'vitest'
-import { mockProvider } from '../../src/data/mock'
-import type { Checkout, Inspection, Working } from '../../src/data/model'
+import { mockProvider } from '../src/data/mock'
+import type { Checkout, Inspection, Working } from '../src/data/model'
 import {
   createClient,
   inspectionQuery,
   searchQuery,
   timelineQuery,
   workingQuery,
-} from '../../src/data/queries'
+} from '../src/data/queries'
 
 async function inventory() {
   return mockProvider().inventory(new AbortController().signal)

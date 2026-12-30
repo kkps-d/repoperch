@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
-import { compare } from '../../src/comparison'
-import { fileHistory } from '../../src/fileHistory'
+import { compare } from '../src/comparison'
+import { fileHistory } from '../src/fileHistory'
 import {
   archiveFiles,
   archiveParents,
@@ -9,7 +9,7 @@ import {
   packageChanges,
   revision,
   searchArchive,
-} from '../../src/fixtures'
+} from '../src/fixtures'
 
 test('groups nearby edits and preserves the coordinates of distant changes', () => {
   const old = Array.from({ length: 30 }, (_, i) => String(i))

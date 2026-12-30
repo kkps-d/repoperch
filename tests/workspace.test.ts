@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest'
-import { mockProvider } from '../../src/data/mock'
-import { checkout } from '../../src/data/live'
-import { identity, type Checkout } from '../../src/data/model'
-import { initialWorkspace, restore, serialize, type Page, type Workspace } from '../../src/workspace'
+import { mockProvider } from '../src/data/mock'
+import { checkout } from '../src/data/live'
+import { identity, type Checkout } from '../src/data/model'
+import { initialWorkspace, restore, serialize, type Page, type Workspace } from '../src/workspace'
 
 describe('workspace persistence', () => {
   test('only restores revision trees on hosts advertising file reads', () => {

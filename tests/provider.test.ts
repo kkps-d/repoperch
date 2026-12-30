@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest'
-import { mockProvider } from '../../src/data/mock'
-import { identity, type Working } from '../../src/data/model'
-import { guide, options, settings, usage } from '../../src/fixtures'
+import { mockProvider } from '../src/data/mock'
+import { identity, type Working } from '../src/data/model'
+import { guide, options, settings, usage } from '../src/fixtures'
 
 async function inventory() {
   return mockProvider().inventory(new AbortController().signal)
