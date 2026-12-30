@@ -234,6 +234,8 @@ test('file menu, whitespace toggle and preview have independent keyboard state',
   await chosen.press('Space')
   const preview = page.getByRole('dialog', { name: 'File preview' })
   await expect(preview).toBeVisible()
+  const close = preview.getByRole('button', { name: 'Close preview' })
+  await expect(close.locator('.lucide-x')).toBeVisible()
   await preview.locator('.code').press('/')
   const find = preview.getByRole('textbox')
   await expect(find).toBeFocused()
@@ -243,6 +245,9 @@ test('file menu, whitespace toggle and preview have independent keyboard state',
   await page.keyboard.press('Escape')
   await expect(preview).toHaveCount(0)
   await expect(chosen).toBeFocused()
+  await page.getByRole('button', { name: 'Open preview' }).click()
+  await close.click()
+  await expect(preview).toHaveCount(0)
 })
 
 test('Escape dismisses a revision menu before its history dialog', async ({ page }) => {

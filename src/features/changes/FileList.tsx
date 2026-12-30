@@ -152,20 +152,6 @@ export function FileList({
         <div ref={fileList} className="file-list" style={{ width: compact ? '100%' : size }}>
           <div className="file-filter">
             <Filter value={filter} update={setFilter} placeholder="Filter files" />
-            {!snapshot && (
-              <Action
-                icon="eye"
-                label="Show diff side-by-side (Space)"
-                disabled={!current}
-                click={() => {
-                  if (current) {
-                    choose(current.file, current.name)
-                    setDetail(true)
-                    show()
-                  }
-                }}
-              />
-            )}
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button aria-label="File view options" title="File view options">

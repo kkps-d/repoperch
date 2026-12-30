@@ -318,7 +318,7 @@ export function Patch({
             />
           </div>
           <Action
-            icon="expand"
+            icon={preview ? 'close' : 'expand'}
             label={preview ? 'Close preview' : 'Open preview'}
             click={() => setPreview(!preview)}
           />

@@ -142,7 +142,7 @@ export function RemoteDiff({
         <span className="caption">{caption}</span>
         {props.preview ? (
           <Action icon="close" label="Close preview" click={() => props.setPreview(false)} />
-        ) : data?.kind === 'image' && !props.inline ? (
+        ) : data && !props.inline ? (
           <Action icon="expand" label="Open preview" click={() => props.setPreview(true)} />
         ) : null}
       </div>

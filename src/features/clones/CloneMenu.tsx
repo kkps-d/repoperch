@@ -3,7 +3,6 @@ import { Popover } from 'radix-ui'
 import {
   ChevronDown,
   ChevronRight,
-  FolderGit2,
   GitBranch,
   GitCompareArrows,
   Link2,
@@ -115,10 +114,6 @@ export function CloneMenu(props: CloneProps) {
             <Button onClick={() => close(props.manage)}>
               <Link2 size={14} />
               {view ? 'Manage clones' : 'Link clones'}
-            </Button>
-            <Button onClick={() => close(props.overview)}>
-              <FolderGit2 size={15} />
-              Repositories
             </Button>
             {view && (
               <Button

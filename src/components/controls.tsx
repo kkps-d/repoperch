@@ -4,7 +4,6 @@ import { Button } from './ui/button'
 import { Input } from './ui/input'
 import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip'
 import {
-  Eye,
   FolderOpen,
   RefreshCw,
   Search,
@@ -41,7 +40,6 @@ import {
 } from 'lucide-react'
 
 const icons = {
-  eye: Eye,
   open: FolderOpen,
   refresh: RefreshCw,
   find: Search,

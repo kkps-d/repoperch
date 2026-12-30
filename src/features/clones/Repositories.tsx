@@ -155,9 +155,11 @@ export function Repositories(props: CloneProps) {
     <section className="clone-ui clone-overview scroll">
       <div className="clone-line clone-heading">
         <h1>Repositories</h1>
-        <Pill>
-          {views.length} {views.length === 1 ? 'group' : 'groups'}
-        </Pill>
+        {views.length > 0 && (
+          <Pill>
+            {views.length} {views.length === 1 ? 'group' : 'groups'}
+          </Pill>
+        )}
         <Refresh props={props} times={times} />
         <Button className="clone-button primary" onClick={props.manage}>
           <Link2 size={14} />
@@ -295,31 +297,24 @@ export function Repositories(props: CloneProps) {
           )}
         </>
       ) : (
-        <>
-          <p>
-            {props.loading
-              ? 'Checking repositories…'
-              : 'Open a checkout to review it, or link clones to compare branches and local changes across hosts.'}
-          </p>
-          <div className="overflow-hidden rounded-lg border border-solid border-border">
-            {props.checkouts.map((item) => (
-              <button
-                key={identity(item)}
-                onClick={() => props.open(item)}
-                className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-accent"
-              >
-                <FolderGit2 size={17} aria-hidden className="shrink-0" />
-                <span className="min-w-0">
-                  <strong className="block truncate">
-                    {props.hostName(item.host)} / {item.name}
-                  </strong>
-                  <span className="block truncate text-xs text-muted-foreground">{item.path}</span>
-                </span>
-                <ChevronRight size={15} className="ml-auto shrink-0" aria-hidden />
-              </button>
-            ))}
-          </div>
-        </>
+        <div className="mt-5 overflow-hidden rounded-lg border border-solid border-border">
+          {props.checkouts.map((item) => (
+            <button
+              key={identity(item)}
+              onClick={() => props.open(item)}
+              className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-accent"
+            >
+              <FolderGit2 size={17} aria-hidden className="shrink-0" />
+              <span className="min-w-0">
+                <strong className="block truncate">
+                  {props.hostName(item.host)} / {item.name}
+                </strong>
+                <span className="block truncate text-xs text-muted-foreground">{item.path}</span>
+              </span>
+              <ChevronRight size={15} className="ml-auto shrink-0" aria-hidden />
+            </button>
+          ))}
+        </div>
       )}
       <label className="clone-line clone-startup">
         <input
