@@ -1,73 +1,11 @@
 import { z } from 'zod'
-import { checkoutSchema, invalidationSchema, oidSchema, targetSchema } from './index.ts'
-
-export const agentProtocolVersion = 1
-export const agentMessageLimit = 16 * 1024 * 1024
-const version = z.literal(agentProtocolVersion)
+import { version, csr } from './version.ts'
+import { checkoutSchema } from './checkout.ts'
+import { targetSchema } from './common.ts'
+import { oidSchema } from './history.ts'
+import { invalidationSchema } from './events.ts'
+import { browseInputSchema, inspectInputSchema, forgetInputSchema } from './discovery.ts'
 const id = z.uuid()
-const handle = z.string().min(1).max(256)
-const csr = z.string().min(1).max(8192)
-export const hostNameSchema = z
-  .string()
-  .trim()
-  .min(1)
-  .max(80)
-  .regex(/^[^\p{Cc}]+$/u)
-export const pairInputSchema = z.strictObject({
-  version,
-  code: z.string().min(1).max(80),
-  name: hostNameSchema,
-  csr,
-})
-export const enrollmentSchema = z.object({
-  hostId: id,
-  certificate: z.string(),
-  agentUrl: z.string().url(),
-})
-export const pairingSchema = z.object({
-  code: z.string(),
-  expiresAt: z.iso.datetime(),
-  gateway: z.string().url(),
-  fingerprint: z.string(),
-})
-export const sessionSchema = z.object({
-  mode: z.literal('lan'),
-  session: z.object({ userId: id, username: z.string(), csrfToken: z.string() }).nullable(),
-})
-export const directoryLocationSchema = z.object({
-  name: z.string(),
-  handle,
-  displayPath: z.string(),
-})
-export const directoryEntrySchema = z.object({
-  name: z.string(),
-  kind: z.enum(['directory', 'file', 'link', 'other']),
-  handle: handle.nullable(),
-  candidate: z.boolean(),
-  modifiedAt: z.iso.datetime().optional(),
-  size: z.int().nonnegative().optional(),
-})
-export const locationsSchema = z.object({ items: z.array(directoryLocationSchema).max(256) })
-export const directorySchema = z.object({
-  location: directoryLocationSchema,
-  breadcrumbs: z.array(directoryLocationSchema),
-  parent: directoryLocationSchema.nullable(),
-  items: z.array(directoryEntrySchema).max(250),
-  nextCursor: handle.nullable(),
-})
-export const inspectionSchema = z.object({
-  checkout: z.lazy(() => checkoutSchema),
-  linked: z.array(directoryLocationSchema),
-  branch: z.string().min(1).optional(),
-  remote: z.string().min(1).optional(),
-})
-export const browseInputSchema = z.strictObject({
-  handle,
-  hidden: z.boolean().optional(),
-  cursor: handle.optional(),
-})
-export const inspectInputSchema = z.strictObject({ handle })
-export const forgetInputSchema = z.strictObject({ target: z.lazy(() => targetSchema) })
 const idFields = { id }
 const requestFields = { ...idFields, type: z.literal('request'), scope: z.string().min(1).max(128) }
 export const optionalAgentReads = [
@@ -156,9 +94,3 @@ export type GatewayMessage = z.infer<typeof gatewayMessageSchema>
 export type AgentRequest = z.infer<typeof agentRequestSchema>
 export type AgentFrame = z.infer<typeof agentFrameSchema>
 export type ReadResource = z.infer<typeof readResourceSchema>
-export type DirectoryLocation = z.infer<typeof directoryLocationSchema>
-export type DirectoryEntry = z.infer<typeof directoryEntrySchema>
-export type Directory = z.infer<typeof directorySchema>
-export type Inspection = z.infer<typeof inspectionSchema>
-export type SessionStatus = z.infer<typeof sessionSchema>
-export type Pairing = z.infer<typeof pairingSchema>

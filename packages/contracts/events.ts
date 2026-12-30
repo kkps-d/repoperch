@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { targetSchema } from './index.ts'
+import { targetSchema } from './common.ts'
 
 export const invalidationAreaSchema = z.enum(['status', 'refs', 'paths', 'operation', 'resync'])
 export const invalidationSchema = z.object({
