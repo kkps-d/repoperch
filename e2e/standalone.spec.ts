@@ -3,7 +3,7 @@ import { createServer } from '@forkette/server'
 import { readFileSync, realpathSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { startUI } from '../scripts/vite'
-import { partiallyStaged, repository } from '../tests/repository'
+import { partiallyStaged, repository } from '../tests/fixtures/repository'
 
 test('navigator reveals a worktree tip, opens a separate tab and reviews a stash', async ({
   page,

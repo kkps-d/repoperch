@@ -197,6 +197,9 @@ importers:
       '@forkette/contracts':
         specifier: workspace:*
         version: link:packages/contracts
+      '@forkette/discovery':
+        specifier: workspace:*
+        version: link:packages/discovery
       '@forkette/server':
         specifier: workspace:*
         version: link:packages/server
@@ -298,11 +301,23 @@ importers:
         specifier: ^4.6.7
         version: 4.6.7
 
+  packages/discovery:
+    dependencies:
+      '@forkette/contracts':
+        specifier: workspace:*
+        version: link:../contracts
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
+
   packages/server:
     dependencies:
       '@forkette/contracts':
         specifier: workspace:*
         version: link:../contracts
+      '@forkette/discovery':
+        specifier: workspace:*
+        version: link:../discovery
       diff:
         specifier: ^10.0.1
         version: 10.0.1

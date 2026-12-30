@@ -1,8 +1,16 @@
 import { isUtf8 } from 'node:buffer'
 import { cloneGraphLimit, cloneSchema, type CloneObservation } from '@forkette/contracts'
-import { hash, ReadError, unavailable, unsupported, type Git, type Repository } from './git.ts'
-import { readRefs } from './history.ts'
-import { display, scan } from './status.ts'
+import {
+  hash,
+  ReadError,
+  unavailable,
+  unsupported,
+  type Git,
+  type Repository,
+} from './git/index.ts'
+import { readRefs } from './git/refs.ts'
+import { display } from './git/raw-changes.ts'
+import { scan } from './changes/status.ts'
 
 // Only normalize provider paths with known SSH and HTTPS equivalents.
 function remoteUrl(raw: string) {

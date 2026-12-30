@@ -4,6 +4,7 @@ WORKDIR /app
 RUN npm install -g pnpm@12.31.0
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY packages/contracts/package.json packages/contracts/
+COPY packages/discovery/package.json packages/discovery/
 COPY packages/server/package.json packages/server/
 
 FROM dependencies AS production

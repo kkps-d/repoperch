@@ -1,0 +1,10 @@
+{
+  "name": "@forkette/discovery",
+  "private": true,
+  "type": "module",
+  "exports": "./index.ts",
+  "dependencies": {
+    "@forkette/contracts": "workspace:*",
+    "zod": "^4.6.7"
+  }
+}

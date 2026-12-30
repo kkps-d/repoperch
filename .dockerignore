@@ -3,11 +3,14 @@
 !pnpm-lock.yaml
 !pnpm-workspace.yaml
 !packages/
+!packages/discovery/
+!packages/discovery/package.json
+!packages/discovery/*.ts
 !packages/server/
 !packages/server/package.json
-!packages/server/*.ts
+!packages/server/**/*.ts
 !packages/agent/
-!packages/agent/*.ts
+!packages/agent/**/*.ts
 !scripts/
 !scripts/agent.ts
 !scripts/package-agent.ts
@@ -18,7 +21,7 @@
 !packages/contracts/package.json
 !packages/contracts/*.ts
 !packages/gateway/
-!packages/gateway/*.ts
+!packages/gateway/**/*.ts
 !index.html
 !vite.config.js
 !tsconfig.json
@@ -26,3 +29,4 @@
 !src/**
 !public/
 !public/**
+packages/**/node_modules/

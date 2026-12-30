@@ -1,6 +1,6 @@
 import { writeFileSync } from 'node:fs'
 import { createHash } from 'node:crypto'
-import { blue } from '../tests/review-fixture'
+import { blue } from '../tests/fixtures/review-fixture'
 import { join } from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
 

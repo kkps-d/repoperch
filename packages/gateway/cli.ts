@@ -4,10 +4,10 @@ import { createInterface } from 'node:readline/promises'
 import { stdin, stdout } from 'node:process'
 import { Writable } from 'node:stream'
 import { z } from 'zod'
-import { hashPassword, passwordSchema, usernameSchema } from './auth.ts'
-import { gatewayCertificates, publicAddress } from './certificates.ts'
+import { hashPassword, passwordSchema, usernameSchema } from './auth/password.ts'
+import { gatewayCertificates, publicAddress } from './auth/certificates.ts'
 import { createGateway } from './index.ts'
-import { openStore } from './store.ts'
+import { openStore } from './storage/store.ts'
 
 const directory = resolve(process.env.FORKETTE_DATA ?? '.forkette/gateway')
 const publicUrl = process.env.FORKETTE_PUBLIC_URL ?? 'https://127.0.0.1:4317'

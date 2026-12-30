@@ -1,6 +1,6 @@
 import type { Statistics, StatisticsQuery } from '@forkette/contracts'
-import { readRefs } from './history.ts'
-import { unavailable, unsupported, type Git, type Repository } from './git.ts'
+import { readRefs } from './git/refs.ts'
+import { unavailable, unsupported, type Git, type Repository } from './git/index.ts'
 
 const maxCommits = 250_000
 const MiB = 1024 * 1024

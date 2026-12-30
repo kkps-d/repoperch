@@ -1,0 +1,6 @@
+export { createDiscovery } from './registrations.ts'
+export { localLocations } from './locations.ts'
+export { readState, writeState, statePath } from './state.ts'
+export { missing, ReadError } from './errors.ts'
+export { directoryIdentity, directoryInfo, samePath, stat } from './paths.ts'
+export type { Repository, RepositoryAccess } from './types.ts'

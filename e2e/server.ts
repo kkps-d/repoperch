@@ -1,7 +1,7 @@
 import { createServer } from '@forkette/server'
 import { startUI } from '../scripts/vite.ts'
-import { partiallyStaged, repository } from '../tests/repository.ts'
-import { reviewFixture } from '../tests/review-fixture.ts'
+import { partiallyStaged, repository } from '../tests/fixtures/repository.ts'
+import { reviewFixture } from '../tests/fixtures/review-fixture.ts'
 import { join } from 'node:path'
 import { execFileSync } from 'node:child_process'
 

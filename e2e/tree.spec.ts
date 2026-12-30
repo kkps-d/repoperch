@@ -3,7 +3,7 @@ import { createServer } from '@forkette/server'
 import { mkdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { startUI } from '../scripts/vite'
-import { repository } from '../tests/repository'
+import { repository } from '../tests/fixtures/repository'
 
 const expect = baseExpect.configure({ timeout: 12_000 })
 
