@@ -1,0 +1,77 @@
+.timeline-head,
+:is(.history-window, .file-preview) .diff-head {
+  background: var(--control);
+}
+:is(.history-window, .file-preview) .diff-info {
+  background: var(--popover);
+}
+:is(.history-window, .file-preview) :is([data-slot='toggle-group'], .view-switch, .diff-info select) {
+  background: var(--background);
+}
+:is(.history-window, .file-preview) .diff-info select {
+  color: var(--foreground);
+}
+:is(.history-window, .file-preview) :is([data-slot='toggle-group'], .view-switch) button[aria-pressed='true'] {
+  background: var(--selection);
+}
+:is(.history-window, .file-preview) .view-switch button[aria-pressed='true'] svg {
+  color: var(--foreground);
+}
+.file-preview {
+  border: 0;
+  padding: 0;
+  max-width: 96vw;
+  background: transparent;
+  color: inherit;
+  outline: none;
+}
+.padding-cell {
+  background: repeating-linear-gradient(135deg, transparent 0 3px, var(--diff-padding) 3px 5px);
+}
+
+.diff-info {
+  height: auto;
+  min-height: 38px;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.diff-info button:first-of-type {
+  margin-left: 0;
+}
+.diff-info select {
+  background: var(--popover);
+  border-radius: 6px;
+  padding: 3px 5px;
+}
+.diff-info select + button {
+  margin-left: auto;
+}
+.word-change {
+  border-radius: 2px;
+  background: var(--diff-add-word);
+}
+.remove .word-change {
+  background: var(--diff-remove-word);
+}
+.no-eol {
+  color: var(--muted-foreground);
+  user-select: none;
+}
+.hunk.current-hunk {
+  box-shadow: inset 2px 0 var(--highlight);
+}
+.hunk {
+  z-index: 1;
+  left: 0;
+}
+.diff .code .line {
+  min-width: 100%;
+  width: max-content;
+}
+.diff .code.wrap .line,
+.diff .code .pair .line {
+  width: 100%;
+}
+.diff .code .pair .line {
+  min-width: 0;
+}

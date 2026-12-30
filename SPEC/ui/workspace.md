@@ -15,7 +15,7 @@ The screen labels **Local Changes** and **All Commits** map to the Review and Hi
 
 ## File and folder picker
 
-Use the same [picker](../../src/picker/FilePicker.tsx) for file, folder and repository selection. The caller supplies a host-specific source, a confirmation callback and the dialog title. Only repository mode calls Git. File and folder mode are component capabilities for future callers. Production opens the picker in repository mode.
+Use the same [picker](../../src/features/picker/FilePicker.tsx) for file, folder and repository selection. The caller supplies a host-specific source, a confirmation callback and the dialog title. Only repository mode calls Git. File and folder mode are component capabilities for future callers. Production opens the picker in repository mode.
 
 - Open from **+ → Browse folders**, Quick Launch, the empty workspace or a machine’s management screen. Prefer the active online host and a registered checkout’s parent. A change of host clears selection, preview and navigation history. Never reuse a handle across hosts.
 - List favorites and drives separately. Offer recent directories from this session. Navigate with Back, Forward, Parent, the path bar and folders. Keep the host and path accessible on narrow screens.

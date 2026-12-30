@@ -8,6 +8,8 @@ Forkette lets one person review work by coding agents across headless computers 
 
 ## Where to resume
 
+**Frontend organization.** The [app shell and feature folders](SPEC/frontend.md#source-organization) share page types, controls and diff rendering. Real Git reads and the demo provider retain their existing scope. TypeScript, the production build, 80 Vitest tests and 50 Chrome tests passed. The build retains its chunk-size warning. Compared history, Quick Launch and Local Changes with main at 390 and 1440 pixels. Next, continue 3F on a second physical device.
+
 **Author pictures.** More → Gravatar is optional and off by default. Standalone and supported LAN agents return author email hashes for selected Git commits. The browser requests images from Gravatar. Older agents, offline views and the demo use initials. Update the gateway and agents together to enable the lookup on LAN. TypeScript, the production build, 15 history and gateway tests and 36 Chrome tests passed. The Git submodule test needed a rerun outside the Windows sandbox. Verified the inspector and offline roadmap at 390 and 1440 pixels. Chrome used simulated avatar responses. Next, resume 3F on a second physical device.
 
 **Merge review.** Commit and Changes now default to All for merges. Forkette combines real Git parent comparisons by path and lets reviewers switch the baseline for a shared file. The demo also supports the selector, including three-parent merges. See [commit inspector](SPEC/ui/commit-inspector.md). TypeScript and the production build passed with the existing bundle-size warning. All 49 Chrome tests passed across runs. Two picker tests needed a rerun with temporary repositories inside the workspace. Checked the offline roadmap and merge inspector at 390 and 1440 pixels. The next milestone remains 3F.
@@ -52,7 +54,7 @@ See [history traversal](SPEC/history.md), [read contracts](SPEC/read-api.md) and
 
 - [x] Add typed, paged history reads across `packages/contracts`, `packages/server` and `src/data/live.ts`. Adapt `src/data/model.ts` and `src/data/queries.ts` so the live UI can load pages without a complete in-memory demo index.
 - [x] Resolve HEAD, local branches, remote-tracking refs and tags from local objects. Freeze roots per traversal, preserve full object IDs and ordered parents, and return the first 100 rows in topological order. Cover unborn and detached HEAD.
-- [x] Connect `src/History.tsx` to paged rows. Preserve graph lanes, colors and joins across pages. Keep selection anchored by object ID and offer new history separately when refs move.
+- [x] Connect `src/features/history/History.tsx` to paged rows. Preserve graph lanes, colors and joins across pages. Keep selection anchored by object ID and offer new history separately when refs move.
 - [x] Show commit details, parent links and changed files. Compare roots against the empty tree. Let the reviewer select a merge parent and load the corresponding historical diff in the existing viewer.
 - [x] Verify with disposable Git repositories and Playwright. Compare one-row and 100-row pages, advance a ref mid-scroll, inspect root and multi-parent commits, and switch checkouts during a slow read. Retest live Local Changes and demo mode.
 

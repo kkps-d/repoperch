@@ -1,6 +1,6 @@
 import { QueryObserver } from '@tanstack/react-query'
 import { afterEach, describe, expect, test, vi } from 'vitest'
-import { mockProvider } from '../src/data/mock'
+import { mockProvider } from '../src/data/mock/provider'
 import type { Checkout, Inspection, Working } from '../src/data/model'
 import {
   createClient,

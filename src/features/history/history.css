@@ -1,0 +1,113 @@
+.graph-area {
+  flex: none;
+}
+.graph {
+  container-type: inline-size;
+}
+.live-history .columns {
+  grid-template-columns: var(--lane-width) minmax(180px, 1fr) 120px 112px 142px;
+  min-width: calc(var(--lane-width) + 554px);
+}
+.live-history .columns.header {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+.live-history .columns .author,
+.live-history .columns .date {
+  display: block;
+}
+.history-banner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.live-metadata {
+  grid-template-columns: 75px minmax(0, 1fr);
+}
+.live-commit-id {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.live-commit-id code {
+  overflow-wrap: anywhere;
+}
+.columns {
+  display: grid;
+  grid-template-columns: 78px minmax(0, 1fr) 130px 88px 142px;
+  align-items: center;
+  padding: 0;
+  gap: 0;
+}
+.columns > span,
+.columns > code {
+  padding: 0 8px;
+}
+.columns.header {
+  height: 40px;
+  background: var(--card);
+  color: var(--muted-foreground);
+  font-size: 12px;
+  font-weight: 500;
+}
+.columns.header > span {
+  color: var(--muted-foreground);
+}
+.columns.header button {
+  padding: 0;
+}
+.commit-row {
+  height: var(--commit-height);
+  font-size: 13px;
+  cursor: pointer;
+}
+.commit-row:hover:not([aria-selected='true']) {
+  background: var(--accent);
+}
+.commit-row > span,
+.commit-row > code {
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+.subject {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0 8px;
+  overflow: hidden;
+}
+.label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 500;
+  padding: 0 7px;
+  min-height: 20px;
+  height: 20px;
+  border-radius: 6px;
+  color: var(--ref-foreground);
+  background: var(--ref);
+  flex: none;
+  margin-right: 3px;
+}
+.label svg {
+  color: inherit;
+  width: 13px;
+  height: 13px;
+}
+.label.current {
+  background: var(--ref-head);
+  color: var(--highlight);
+}
+.label.Tags {
+  background: var(--warning);
+  color: var(--warning-foreground);
+}
+.label.Remotes {
+  background: var(--ref-remote);
+  color: var(--ref-remote-foreground);
+}

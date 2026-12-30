@@ -1,0 +1,81 @@
+.section-title {
+  font-size: 13px;
+  height: 38px;
+  font-weight: 550;
+  background: transparent;
+  padding: 0 12px;
+  border: 0;
+}
+.file-group .scroll {
+  padding: 0 8px 8px;
+}
+.file-group > .section-title {
+  border-radius: 0;
+}
+.section-title svg {
+  width: 14px;
+}
+.section-title {
+  justify-content: flex-start;
+}
+.section-title button {
+  margin-left: auto;
+  font-weight: 400;
+  color: var(--muted-foreground);
+}
+.file-group {
+  flex: 1;
+}
+.file-filter {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--border);
+  gap: 3px;
+}
+.file-filter .filter {
+  flex: 1;
+  margin: 0;
+}
+.file-filter button {
+  padding: 0 5px;
+}
+.file-row,
+.folder {
+  height: 26px;
+  padding: 0 12px;
+  gap: 8px;
+}
+.status {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 5px;
+  font: 600 12px/18px var(--font-code);
+  color: var(--status-default);
+  background: color-mix(in srgb, currentColor 13%, transparent);
+}
+.status-Added,
+.status-Untracked {
+  color: var(--status-added);
+  font-size: 15px;
+}
+.status-Deleted {
+  color: var(--status-deleted);
+  font-size: 15px;
+}
+.status-Modified {
+  color: var(--status-modified);
+}
+.status-Conflict {
+  color: var(--status-conflict);
+}
+.added {
+  color: var(--diff-added);
+}
+.removed {
+  color: var(--diff-removed);
+}
+.parent-path,
+.caption {
+  font-size: 12px;
+  color: var(--muted-foreground);
+}

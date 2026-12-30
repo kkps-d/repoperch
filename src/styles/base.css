@@ -1,0 +1,114 @@
+:root {
+  font: 14px/20px var(--font-ui);
+  letter-spacing: -0.012em;
+  font-synthesis: none;
+  -webkit-font-smoothing: antialiased;
+  font-variant-numeric: tabular-nums;
+  color-scheme: dark;
+  color: var(--foreground);
+  background: var(--background);
+}
+* {
+  box-sizing: border-box;
+}
+body,
+p,
+h2 {
+  margin: 0;
+}
+#root {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  overflow: hidden;
+}
+:where(button, input, select) {
+  color: inherit;
+  font: inherit;
+  border: none;
+  background: none;
+  padding: 0;
+  min-width: 0;
+}
+:where(button) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  cursor: pointer;
+  padding: 0 8px;
+  min-height: 24px;
+  border-radius: var(--radius);
+  white-space: nowrap;
+}
+:where(button:hover:not(:disabled)) {
+  background: var(--accent);
+}
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+button[aria-pressed='true'] {
+  background: var(--selection);
+  color: var(--primary);
+}
+:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
+}
+svg {
+  flex-shrink: 0;
+  color: var(--muted-foreground);
+}
+code,
+.code {
+  font: 12px/18px var(--font-code);
+  letter-spacing: normal;
+}
+.truncate {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.scroll {
+  overflow: auto;
+  min-height: 0;
+  flex: 1;
+  scrollbar-width: thin;
+  scrollbar-color: var(--scroll-thumb) transparent;
+}
+.header,
+.tabs,
+.section-title,
+.diff-head,
+.diff-info,
+.toolbar,
+.tab-strip,
+.tab-bar,
+.repo-tab,
+.tools,
+.context,
+.actions,
+.routes button,
+.tree-row,
+.folder,
+.file-row,
+.file-filter,
+.revisions > div,
+footer {
+  display: flex;
+  align-items: center;
+}
+.header,
+.tabs,
+.section-title,
+.diff-head,
+.diff-info,
+.revisions > div {
+  height: 32px;
+  flex: none;
+  padding: 0 8px;
+  gap: 8px;
+  border-bottom: 1px solid var(--border);
+}

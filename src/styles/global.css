@@ -1,0 +1,29 @@
+@import '@fontsource-variable/geist';
+@import '@fontsource-variable/geist-mono';
+@import 'tailwindcss/theme.css' layer(theme);
+@import 'tailwindcss/utilities.css' source(none);
+@import './theme.css';
+
+/* Shared rules precede the narrower layout and viewer overrides. */
+@import './base.css';
+@import '../app/workspace.css';
+@import '../features/history/history.css';
+@import '../features/inspector/inspector.css';
+@import '../features/changes/changes.css';
+@import '../features/diff/diff.css';
+@import '../app/dialogs.css';
+@import '../features/quick-launch/quick-launch.css';
+@import '../app/settings.css';
+@import '../features/session/session.css';
+@import '../app/responsive.css';
+@import '../features/changes/file-list.css';
+@import '../features/diff/diff-toolbar.css';
+@import '../features/file-history/timeline.css';
+@import '../features/diff/diff-content.css';
+
+@source "../components/ui";
+@source "../components/ReadState.tsx";
+@source "../features/session/Session.tsx";
+@source "../features/session/Hosts.tsx";
+@source inline("sr-only");
+@source inline("w-[min(340px,95vw)] px-2 py-1.5 text-xs font-medium text-muted-foreground shrink-0 min-w-0 block truncate overflow-hidden rounded-lg flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-accent ml-auto");

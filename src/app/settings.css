@@ -1,0 +1,81 @@
+.dialog-menu,
+.gravatar-settings,
+.repository-details {
+  padding: 12px 15px;
+}
+.dialog-menu {
+  display: grid;
+  gap: 2px;
+}
+.dialog-menu button,
+.gravatar-settings button {
+  width: 100%;
+  justify-content: flex-start;
+  min-height: 36px;
+  text-align: left;
+  gap: 10px;
+  white-space: normal;
+}
+.dialog-menu button svg + svg,
+.gravatar-settings button span {
+  margin-left: auto;
+}
+.dialog-actions button {
+  min-height: 30px;
+  white-space: normal;
+}
+.Repository .dialog-actions,
+.Scenarios .dialog-actions {
+  justify-content: space-between;
+}
+.repository-details {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 10px 16px;
+  margin: 0;
+}
+.repository-details dt,
+.gravatar-settings p,
+.gravatar-settings button span,
+.popup.Open > p {
+  color: var(--muted-foreground);
+}
+.repository-details dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.repository-details svg {
+  vertical-align: middle;
+  margin-right: 4px;
+  color: var(--highlight);
+}
+.repository-details code {
+  color: var(--secondary-foreground);
+}
+.gravatar-settings button {
+  min-height: 30px;
+  padding-inline: 0;
+  font-weight: 600;
+}
+.gravatar-settings button span {
+  font-size: 12px;
+  font-weight: 400;
+}
+.gravatar-settings button::after {
+  content: '';
+  width: 32px;
+  height: 20px;
+  border-radius: 12px;
+  background: var(--selection-badge) radial-gradient(circle at 10px, white 7px, transparent 7.5px);
+}
+.gravatar-settings button[aria-checked='true']::after {
+  background: var(--highlight) radial-gradient(circle at 22px, var(--background) 7px, transparent 7.5px);
+}
+.gravatar-settings p {
+  margin-top: 10px;
+}
+.result code {
+  margin-left: auto;
+  color: var(--muted-foreground);
+  font-size: 12px;
+}

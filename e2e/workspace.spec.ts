@@ -6,8 +6,8 @@ async function withProvider(page: Page, setup: string) {
     route.fulfill({
       contentType: 'application/javascript',
       body: `
-      import { mount } from '/src/mount.tsx'
-      import { mockProvider } from '/src/data/mock.ts'
+      import { mount } from '/src/app/mount.tsx'
+      import { mockProvider } from '/src/data/mock/provider.ts'
       const provider = mockProvider()
       const load = provider.inventory
       ${setup}

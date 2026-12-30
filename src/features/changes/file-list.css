@@ -1,0 +1,41 @@
+.file-icon {
+  flex: none;
+  width: 18px;
+  height: 18px;
+}
+.file-list .file-row,
+.file-list .folder {
+  height: 30px;
+  gap: 7px;
+  font-size: 13px;
+  border-radius: 6px;
+  padding-right: 6px;
+}
+.folder svg {
+  color: var(--muted-foreground);
+}
+.file-columns {
+  display: flex;
+  position: sticky;
+  top: 0;
+  padding: 0 6px 0 12px;
+  font-size: 12px;
+  background: var(--popover);
+  color: var(--muted-foreground);
+  line-height: 22px;
+}
+.file-columns span:last-child,
+.combined .parent-path {
+  margin-left: auto;
+  flex: 0 0 37%;
+  padding-left: 6px;
+}
+.file-columns span:last-child {
+  border-left: 1px solid var(--border);
+}
+.preview-help {
+  font-size: 12px;
+  padding: 4px 10px;
+  color: var(--muted-foreground);
+  background: var(--control);
+}

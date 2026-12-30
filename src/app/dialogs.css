@@ -1,0 +1,133 @@
+.revisions > div {
+  color: var(--muted-foreground);
+  font-size: 12px;
+  height: 38px;
+  padding-inline: 14px;
+}
+.revisions strong {
+  color: var(--foreground);
+  flex: 1;
+}
+.revisions > div > span:first-child {
+  min-width: 45px;
+}
+aside select {
+  margin: 0 8px 8px;
+}
+.commit-detail .diff:not(.preview) {
+  height: 240px;
+  border: 1px solid var(--border);
+}
+.empty {
+  padding: 20px;
+  text-align: center;
+  color: var(--muted-foreground);
+}
+.empty button {
+  color: var(--primary);
+}
+.banner {
+  padding: 7px 14px;
+  background: var(--warning);
+  color: var(--warning-foreground);
+}
+.overlay {
+  position: fixed;
+  inset: 0;
+  background: var(--overlay);
+  backdrop-filter: blur(3px);
+  z-index: 5;
+  display: grid;
+  place-items: center;
+}
+.popup,
+.history-window,
+.file-preview {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  z-index: 51;
+}
+.popup,
+.file-preview {
+  height: fit-content;
+}
+.file-preview {
+  width: fit-content;
+}
+.overlay {
+  z-index: 50;
+}
+.file-preview-overlay {
+  z-index: 60;
+}
+.file-preview {
+  z-index: 61;
+}
+.nav-tab-content:not([hidden]),
+.inspector-tab-content:not([hidden]) {
+  display: contents;
+}
+.popup,
+.preview,
+.history-window {
+  background: var(--popover);
+  border: 1px solid var(--input);
+  border-radius: var(--radius-panel);
+  box-shadow: 0 10px 35px #0007;
+}
+.popup,
+.preview {
+  overflow: auto;
+  max-height: 90dvh;
+  width: min(420px, 95vw);
+  padding: 10px;
+}
+.preview {
+  width: 94vw;
+  height: 88dvh;
+  background: var(--background);
+  padding: 0;
+}
+.popup {
+  padding: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  font-size: 13px;
+}
+.popup.Open {
+  width: min(680px, 95vw);
+  font-size: 14px;
+}
+.popup.More {
+  width: min(260px, 95vw);
+}
+.popup.Scenarios {
+  width: min(350px, 95vw);
+}
+.popup.Repository {
+  width: min(480px, 95vw);
+}
+.popup.Hosts {
+  width: min(510px, 95vw);
+}
+.popup .header,
+.statistics-dialog .header,
+.lan-heading {
+  display: flex;
+  flex: none;
+  align-items: center;
+  min-height: 42px;
+  padding: 0 12px 0 15px;
+  background: var(--control);
+  border-bottom: 1px solid var(--border);
+}
+.popup .header strong,
+.statistics-dialog .header h2,
+.lan-title {
+  flex: 1;
+  font-size: 14px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
