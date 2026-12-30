@@ -1,5 +1,5 @@
 import { test, expect, type BrowserContext, type Page, type Route } from '@playwright/test'
-import type { Checkout, Host } from '@forkette/contracts'
+import type { Checkout, Host } from '@repoperch/contracts'
 
 const owner = {
   userId: 'f66de430-2d6d-4fd8-a833-c82b1223d209',
@@ -53,7 +53,7 @@ async function simulate(context: BrowserContext, withRepositories = false) {
       return reply(route, { mode: 'lan', session: owner })
     }
     if (!signedIn) return issue(route, 401, 'UNAUTHORIZED', 'Sign in required')
-    if (method !== 'GET' && request.headers()['x-forkette-csrf'] !== owner.csrfToken)
+    if (method !== 'GET' && request.headers()['x-repoperch-csrf'] !== owner.csrfToken)
       return issue(route, 403, 'FORBIDDEN', 'Missing CSRF token')
     if (path === '/session' && method === 'DELETE') {
       signedIn = false
@@ -217,7 +217,7 @@ test('manages hosts and browses, registers and forgets a checkout from an empty 
   await expect(title).toBeVisible()
   expect((await title.boundingBox())!.height).toBeLessThan(36)
   await dialog.getByRole('button', { name: 'Add host' }).click()
-  await expect(dialog).toContainText('forkette-agent pair --gateway https://192.168.1.50:4317')
+  await expect(dialog).toContainText('repoperch-agent pair --gateway https://192.168.1.50:4317')
   await expect(dialog).toContainText('T6TK-8EYQ')
   await expect(dialog).toContainText('B4:2C:26:EF')
   await dialog.getByRole('button', { name: 'Done' }).click()

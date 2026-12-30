@@ -11,8 +11,8 @@ import { isIP } from 'node:net'
 import { hostname } from 'node:os'
 import { z } from 'zod'
 import WebSocket from 'ws'
-import { agentProtocolVersion, enrollmentSchema, pairInputSchema } from '@forkette/contracts'
-import { readState, statePath, writeState } from '@forkette/discovery'
+import { agentProtocolVersion, enrollmentSchema, pairInputSchema } from '@repoperch/contracts'
+import { readState, statePath, writeState } from '@repoperch/discovery'
 
 const identitySchema = enrollmentSchema.extend({
   issuer: z.string(),

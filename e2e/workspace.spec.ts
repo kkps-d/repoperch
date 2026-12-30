@@ -102,7 +102,7 @@ test('deep links, graph navigation and per-target state survive reload', async (
   await expect(page.locator('#commit-99999')).toHaveAttribute('aria-selected', 'true')
   await expect(page.locator('.inspector')).toContainText('5001 changed files')
   await page.waitForFunction(() =>
-    localStorage.getItem('forkette.mock.workspace.v2')?.includes('[99999]'),
+    localStorage.getItem('repoperch.mock.workspace.v2')?.includes('[99999]'),
   )
   await page.reload()
   await expect(page.locator('#commit-99999')).toHaveAttribute('aria-selected', 'true')

@@ -5,7 +5,7 @@ export async function startUI(api: string, port?: number) {
     server: {
       host: '127.0.0.1',
       port,
-      strictPort: port !== undefined && !!process.env.FORKETTE_PORT,
+      strictPort: port !== undefined && !!process.env.REPOPERCH_PORT,
       watch: port === undefined ? null : {},
       cors: false,
       proxy: { '/api/v1/': { target: api, changeOrigin: false } },

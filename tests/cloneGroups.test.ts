@@ -1,7 +1,7 @@
 import { QueryClient } from '@tanstack/react-query'
 import { pruneLocalClones } from '../src/features/clones/use-clones'
 import { expect, test } from 'vitest'
-import { cloneRepoKey, type CloneGroups, type CloneObservation } from '@forkette/contracts'
+import { cloneRepoKey, type CloneGroups, type CloneObservation } from '@repoperch/contracts'
 import { link, remoteChanged, repositories, suggestions, unlink } from '../src/features/clones/associations'
 import { identity } from '../src/data/model'
 import { mockProvider } from '../src/data/mock/provider'

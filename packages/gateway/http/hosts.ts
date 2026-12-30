@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { hostNameSchema, type Host } from '@forkette/contracts'
+import { hostNameSchema, type Host } from '@repoperch/contracts'
 import { expiredCursor } from '../problems.ts'
 import { pairingMs, secretDigest, type Device } from '../storage/store.ts'
 import { api, empty, envelope, hostParams, hostPath, opaqueToken, tokenFormat } from './paths.ts'

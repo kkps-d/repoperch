@@ -3,14 +3,14 @@ import { checkServerIdentity } from 'node:tls'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-const endpoint = new URL(process.env.FORKETTE_PUBLIC_URL!)
+const endpoint = new URL(process.env.REPOPERCH_PUBLIC_URL!)
 const request = get(
   {
     hostname: '127.0.0.1',
     port: endpoint.port || 443,
     path: '/health',
     headers: { Host: endpoint.host },
-    ca: readFileSync(join(process.env.FORKETTE_DATA!, 'tls', 'ca.crt')),
+    ca: readFileSync(join(process.env.REPOPERCH_DATA!, 'tls', 'ca.crt')),
     checkServerIdentity: (_, certificate) => checkServerIdentity(endpoint.hostname, certificate),
   },
   (response) => {

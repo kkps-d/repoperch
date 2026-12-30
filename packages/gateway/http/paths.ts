@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto'
 import { z } from 'zod'
-import { targetSchema } from '@forkette/contracts'
+import { targetSchema } from '@repoperch/contracts'
 
 export const api = '/api/v1'
 export const hostPath = api + '/hosts/:host'

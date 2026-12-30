@@ -1,4 +1,4 @@
-import type { Target } from '@forkette/contracts'
+import type { Target } from '@repoperch/contracts'
 import { type createRepositories } from './repositories.ts'
 import { type createSnapshots } from './snapshots.ts'
 import { type createPagination } from './pagination.ts'

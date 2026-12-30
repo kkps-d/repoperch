@@ -1,4 +1,4 @@
-import type { CloneGroups, CloneObservation } from '@forkette/contracts'
+import type { CloneGroups, CloneObservation } from '@repoperch/contracts'
 import type { AnyCheckout } from '@/data/model'
 
 export type CloneProps = {

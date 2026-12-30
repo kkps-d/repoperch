@@ -1,4 +1,4 @@
-import type { Checkout, Target } from '@forkette/contracts'
+import type { Checkout, Target } from '@repoperch/contracts'
 import type { localLocations } from './locations.ts'
 export type Repository = {
   checkout: Checkout

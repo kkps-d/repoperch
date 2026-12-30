@@ -2,13 +2,13 @@ import { join } from 'node:path'
 import { writeFileSync } from 'node:fs'
 import { setTimeout as delay } from 'node:timers/promises'
 import { describe, expect, test, vi } from 'vitest'
-import { eventId, type Invalidation, type Target } from '@forkette/contracts'
-import { createServer } from '@forkette/server'
+import { eventId, type Invalidation, type Target } from '@repoperch/contracts'
+import { createServer } from '@repoperch/server'
 import { readEventStream } from '../../src/data/events'
 import { identity } from '../../src/data/model'
 import { partiallyStaged } from '../fixtures/repository'
 
-const headers = { 'X-Forkette': '1' }
+const headers = { 'X-RepoPerch': '1' }
 const targetPath = (target: Target) =>
   `/api/v1/hosts/${target.host}/repositories/${target.repo}/worktrees/${target.worktree}`
 

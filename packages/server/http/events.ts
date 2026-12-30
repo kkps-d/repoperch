@@ -1,4 +1,4 @@
-import { eventId } from '@forkette/contracts'
+import { eventId } from '@repoperch/contracts'
 import { type RouteContext } from './context.ts'
 import { targetPath } from './paths.ts'
 import { empty } from '../service/validation.ts'

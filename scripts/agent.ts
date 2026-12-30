@@ -31,7 +31,7 @@ async function main() {
   })
   const commands = positionals.join(' ')
   const stateDirectory = resolve(
-    values.state || process.env.FORKETTE_AGENT_DATA || join(homedir(), '.forkette', 'agent'),
+    values.state || process.env.REPOPERCH_AGENT_DATA || join(homedir(), '.repoperch', 'agent'),
   )
   if (values.help || !commands) {
     console.log(
@@ -68,7 +68,7 @@ async function main() {
           systemModules +
             `
         $ErrorActionPreference='Stop'
-        $path=$env:FORKETTE_STATE
+        $path=$env:REPOPERCH_STATE
         if (Get-ChildItem -LiteralPath $path -Force) { throw 'Choose an empty directory for pairing' }
         $acl = New-Object System.Security.AccessControl.DirectorySecurity
         $acl.SetAccessRuleProtection($true,$false)
@@ -77,7 +77,7 @@ async function main() {
         Set-Acl -LiteralPath $path -AclObject $acl
       `,
         ],
-        { env: { ...process.env, FORKETTE_STATE: stateDirectory } },
+        { env: { ...process.env, REPOPERCH_STATE: stateDirectory } },
       )
     }
     const paired = await pairAgent({
@@ -105,8 +105,8 @@ async function main() {
     if (!isSea()) throw new Error('Install using the packaged agent executable')
     const env = {
       ...process.env,
-      FORKETTE_BINARY: process.execPath,
-      FORKETTE_STATE: stateDirectory,
+      REPOPERCH_BINARY: process.execPath,
+      REPOPERCH_STATE: stateDirectory,
     }
     if (windows)
       execFileSync(

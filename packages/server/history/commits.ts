@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { oidSchema, type Commit, type CommitDetail } from '@forkette/contracts'
+import { oidSchema, type Commit, type CommitDetail } from '@repoperch/contracts'
 import { unavailable, type Git, type Repository } from '../git/index.ts'
 import { iso, metadata, offset } from '../git/metadata.ts'
 import { revisionMissing, type Traversal } from './traversal.ts'

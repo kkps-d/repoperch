@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import querystring from 'fast-querystring'
-import { readInputSchema, type AgentRequest } from '@forkette/contracts'
+import { readInputSchema, type AgentRequest } from '@repoperch/contracts'
 import { ReadError } from './git/index.ts'
 import type { ReadOperation } from './service/reads.ts'
 import { failure } from './service/response.ts'

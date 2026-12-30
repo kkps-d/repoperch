@@ -1,5 +1,5 @@
 import { isUtf8 } from 'node:buffer'
-import { cloneGraphLimit, cloneSchema, type CloneObservation } from '@forkette/contracts'
+import { cloneGraphLimit, cloneSchema, type CloneObservation } from '@repoperch/contracts'
 import {
   hash,
   ReadError,

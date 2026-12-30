@@ -33,7 +33,7 @@ export function createWeb(certificates: Certificates, url: URL, frontend?: strin
       return
     }
     if (
-      request.headers['x-forkette'] !== '1' ||
+      request.headers['x-repoperch'] !== '1' ||
       request.headers['sec-fetch-site'] === 'cross-site' ||
       (origin && origin !== url.origin) ||
       (request.method !== 'GET' && origin !== url.origin)

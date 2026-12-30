@@ -5,8 +5,8 @@ import {
   hostSchema,
   pageSchema,
   statisticsSchema,
-} from '@forkette/contracts'
-import { createServer } from '@forkette/server'
+} from '@repoperch/contracts'
+import { createServer } from '@repoperch/server'
 import { z } from 'zod'
 import { repository } from '../fixtures/repository'
 
@@ -20,7 +20,7 @@ async function serve(path: string) {
   cleanup.push(() => app.close())
   const hosts = '/api/v1/hosts'
   const inventory = hosts + '/local/repositories'
-  const headers = { host: '127.0.0.1:4317', 'x-forkette': '1' }
+  const headers = { host: '127.0.0.1:4317', 'x-repoperch': '1' }
   const read = (url: string, query?: Record<string, string>) => app.inject({ url, query, headers })
   const { data } = envelopeSchema(z.array(hostSchema)).parse((await read(hosts)).json())
   expect(data[0].capabilities).toContain('statistics')

@@ -1,6 +1,6 @@
 import { Button } from '@/components/ui/button'
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
-import type { BlameLine, FileRevision as HistoryEntry, RevisionBlob } from '@forkette/contracts'
+import type { BlameLine, FileRevision as HistoryEntry, RevisionBlob } from '@repoperch/contracts'
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import { RemoteDiff } from '@/features/diff/RemoteDiff'
 import { lines, sourceLine } from '@/features/diff/lines'

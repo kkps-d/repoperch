@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useQueries } from '@tanstack/react-query'
-import { avatarBatchSize, type GraphRow } from '@forkette/contracts'
+import { avatarBatchSize, type GraphRow } from '@repoperch/contracts'
 import type { LiveCheckout } from '@/data/model'
 import { targetKey } from '@/data/queries'
 

@@ -1,4 +1,4 @@
-import type { GatewayMessage } from '@forkette/contracts'
+import type { GatewayMessage } from '@repoperch/contracts'
 import type { createAgentService } from '../service.ts'
 import { requestTimeout, type Send } from './transport.ts'
 

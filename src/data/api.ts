@@ -1,4 +1,4 @@
-import { envelopeSchema, issueSchema } from '@forkette/contracts'
+import { envelopeSchema, issueSchema } from '@repoperch/contracts'
 import type { z } from 'zod'
 
 export const api = '/api/v1'
@@ -24,8 +24,8 @@ export async function request<T extends z.ZodType>(
   options?: RequestInit & { csrf?: string; checkAuth?: boolean },
 ) {
   const headers = new Headers(options?.headers)
-  headers.set('X-Forkette', '1')
-  if (options?.csrf) headers.set('X-Forkette-CSRF', options.csrf)
+  headers.set('X-RepoPerch', '1')
+  if (options?.csrf) headers.set('X-RepoPerch-CSRF', options.csrf)
   if (options?.body) headers.set('Content-Type', 'application/json')
   const response = await fetch(api + path, { ...options, headers, cache: 'no-store' })
   if (options?.checkAuth !== false) checkSession(response)

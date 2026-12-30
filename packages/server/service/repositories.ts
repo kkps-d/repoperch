@@ -1,4 +1,4 @@
-import { type Target } from '@forkette/contracts'
+import { type Target } from '@repoperch/contracts'
 import { discover, missing, type Repository, type Git, type ReadGuard } from '../git/index.ts'
 import { symbolicHead } from '../git/refs.ts'
 

@@ -1,6 +1,6 @@
 import { basename, isAbsolute, normalize } from 'node:path'
-import { oidSchema } from '@forkette/contracts'
-import { samePath, type Repository } from '@forkette/discovery'
+import { oidSchema } from '@repoperch/contracts'
+import { samePath, type Repository } from '@repoperch/discovery'
 import type { Git } from './runner.ts'
 const limit = 4 * 1024 * 1024
 export async function relatedHistory(git: Git, repo: Repository, signal?: AbortSignal) {

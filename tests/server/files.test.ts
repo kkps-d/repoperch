@@ -12,8 +12,8 @@ import {
   pageSchema,
   revisionBlobSchema,
   treePageSchema,
-} from '@forkette/contracts'
-import { createServer } from '@forkette/server'
+} from '@repoperch/contracts'
+import { createServer } from '@repoperch/server'
 import { repository } from '../fixtures/repository'
 
 const cleanup: (() => void | Promise<void>)[] = []
@@ -40,7 +40,7 @@ async function serve(...repositories: string[]) {
   const request = (url: string, query: Record<string, string> = {}) =>
     app.inject({
       url: url + '?' + new URLSearchParams(query),
-      headers: { host: '127.0.0.1:4317', 'x-forkette': '1' },
+      headers: { host: '127.0.0.1:4317', 'x-repoperch': '1' },
     })
   const get = async (url: string, query?: Record<string, string>) => {
     const response = await request(url, query)

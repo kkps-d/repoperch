@@ -2,7 +2,7 @@ import { spawn } from 'node:child_process'
 import { access, realpath } from 'node:fs/promises'
 import { constants } from 'node:fs'
 import { delimiter, dirname, isAbsolute, join } from 'node:path'
-import { ReadError } from '@forkette/discovery'
+import { ReadError } from '@repoperch/discovery'
 import { unsupported, unavailable } from './errors.ts'
 async function executable(path?: string) {
   if (path && !isAbsolute(path)) throw unsupported()

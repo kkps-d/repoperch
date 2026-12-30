@@ -8,7 +8,7 @@ import {
   type AgentMessage,
   type GatewayMessage,
   type Target,
-} from '@forkette/contracts'
+} from '@repoperch/contracts'
 import { busy, offline, sameTarget, timeout } from '../problems.ts'
 type Result = Extract<AgentMessage, { type: 'result' }>
 export type AgentInputs = { [Command in AgentRequest as Command['operation']]: Command['input'] }

@@ -1,4 +1,4 @@
-import type { Directory, DirectoryEntry, DirectoryLocation } from '@forkette/contracts'
+import type { Directory, DirectoryEntry, DirectoryLocation } from '@repoperch/contracts'
 import type { ReactNode } from 'react'
 
 export type PickerSelection = {

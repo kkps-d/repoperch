@@ -1,4 +1,4 @@
-import { ReadError } from '@forkette/discovery'
+import { ReadError } from '@repoperch/discovery'
 export const unsupported = () =>
   new ReadError(422, 'UNSUPPORTED', 'This repository or file cannot be read safely.')
 export const stale = () =>

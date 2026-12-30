@@ -6,7 +6,7 @@ export {
   directoryInfo,
   directoryIdentity,
   type Repository,
-} from '@forkette/discovery'
+} from '@repoperch/discovery'
 export { unsupported, stale, unavailable } from './errors.ts'
 export { hash } from './hash.ts'
 export { gitReader, type Git } from './runner.ts'

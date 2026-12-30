@@ -1,7 +1,7 @@
 import { randomBytes, randomUUID } from 'node:crypto'
 import type { FastifyRequest } from 'fastify'
 import { z } from 'zod'
-import { agentProtocolVersion, pairInputSchema } from '@forkette/contracts'
+import { agentProtocolVersion, pairInputSchema } from '@repoperch/contracts'
 import { attemptLimit } from '../auth/password.ts'
 import type { Certificates } from '../auth/certificates.ts'
 import { busy, GatewayError, invalid, limited, offline } from '../problems.ts'

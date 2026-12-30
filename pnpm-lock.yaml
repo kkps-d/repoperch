@@ -194,13 +194,13 @@ importers:
       '@fontsource-variable/geist-mono':
         specifier: ^6.0.1
         version: 6.0.1
-      '@forkette/contracts':
+      '@repoperch/contracts':
         specifier: workspace:*
         version: link:packages/contracts
-      '@forkette/discovery':
+      '@repoperch/discovery':
         specifier: workspace:*
         version: link:packages/discovery
-      '@forkette/server':
+      '@repoperch/server':
         specifier: workspace:*
         version: link:packages/server
       '@tanstack/react-query':
@@ -303,7 +303,7 @@ importers:
 
   packages/discovery:
     dependencies:
-      '@forkette/contracts':
+      '@repoperch/contracts':
         specifier: workspace:*
         version: link:../contracts
       zod:
@@ -312,10 +312,10 @@ importers:
 
   packages/server:
     dependencies:
-      '@forkette/contracts':
+      '@repoperch/contracts':
         specifier: workspace:*
         version: link:../contracts
-      '@forkette/discovery':
+      '@repoperch/discovery':
         specifier: workspace:*
         version: link:../discovery
       diff:

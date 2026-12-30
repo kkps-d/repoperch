@@ -18,7 +18,7 @@ import type {
   StatisticsQuery,
   Status,
   Target,
-} from '@forkette/contracts'
+} from '@repoperch/contracts'
 export type Tree = Record<string, string>
 export type Revision = {
   id: string

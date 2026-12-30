@@ -190,8 +190,8 @@ describe('workspace persistence', () => {
     })
     vi.stubGlobal('localStorage', { getItem })
     try {
-      expect(initialWorkspace(targets, defaults, 'forkette')).toEqual(initial)
-      expect(getItem).toHaveBeenCalledWith('forkette')
+      expect(initialWorkspace(targets, defaults, 'repoperch')).toEqual(initial)
+      expect(getItem).toHaveBeenCalledWith('repoperch')
     } finally {
       vi.unstubAllGlobals()
     }
@@ -203,7 +203,7 @@ describe('workspace persistence', () => {
       getItem: (key: string) => (key.endsWith('.v1') ? JSON.stringify(state) : null),
     })
     try {
-      expect(initialWorkspace(targets, defaults, 'forkette.mock.workspace.v2')).toEqual(state)
+      expect(initialWorkspace(targets, defaults, 'repoperch.mock.workspace.v2')).toEqual(state)
     } finally {
       vi.unstubAllGlobals()
     }

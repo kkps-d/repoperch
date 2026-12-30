@@ -15,12 +15,12 @@ import {
   pageSchema,
   searchPageSchema,
   type GraphRow,
-} from '@forkette/contracts'
-import { createServer } from '@forkette/server'
+} from '@repoperch/contracts'
+import { createServer } from '@repoperch/server'
 import { repository } from '../fixtures/repository'
 
 const inventory = '/api/v1/hosts/local/repositories'
-const headers = { host: '127.0.0.1:4317', 'x-forkette': '1' }
+const headers = { host: '127.0.0.1:4317', 'x-repoperch': '1' }
 const cleanup: (() => void | Promise<void>)[] = []
 afterEach(async () => {
   while (cleanup.length) await cleanup.pop()!()

@@ -1,6 +1,6 @@
 import type { FastifyReply } from 'fastify'
 import { z } from 'zod'
-import { issueSchema, type Target } from '@forkette/contracts'
+import { issueSchema, type Target } from '@repoperch/contracts'
 import {
   agentError,
   GatewayError,

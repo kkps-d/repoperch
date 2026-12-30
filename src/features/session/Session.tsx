@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { sessionSchema, type SessionStatus } from '@forkette/contracts'
+import { sessionSchema, type SessionStatus } from '@repoperch/contracts'
 import { z } from 'zod'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
@@ -12,8 +12,8 @@ export type Account = NonNullable<SessionStatus['session']> & {
   signOut(): Promise<void>
 }
 
-export const workspaceKey = (namespace: string) => 'forkette.' + namespace + '.workspace.v2'
-const sessionNoticeKey = 'forkette.session-notice'
+export const workspaceKey = (namespace: string) => 'repoperch.' + namespace + '.workspace.v2'
+const sessionNoticeKey = 'repoperch.session-notice'
 
 type Access = SessionStatus | { mode: 'local' }
 

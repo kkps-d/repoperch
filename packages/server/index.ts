@@ -1,6 +1,6 @@
 import { resolve } from 'node:path'
-import { type Target } from '@forkette/contracts'
-import { createDiscovery, localLocations, statePath } from '@forkette/discovery'
+import { type Target } from '@repoperch/contracts'
+import { createDiscovery, localLocations, statePath } from '@repoperch/discovery'
 import { gitReader, type ReadGuard, type Repository } from './git/index.ts'
 import { historyReader } from './history/reader.ts'
 import { fileReader } from './files/reader.ts'

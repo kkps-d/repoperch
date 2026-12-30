@@ -1,5 +1,5 @@
 import { isUtf8 } from 'node:buffer'
-import type { RevisionBlob, TreeEntry } from '@forkette/contracts'
+import type { RevisionBlob, TreeEntry } from '@repoperch/contracts'
 import { ReadError, unavailable, unsupported, type Git, type Repository } from '../git/index.ts'
 import { pathLabel } from '../git/raw-changes.ts'
 import type { FileContext, Input, Paging } from './reader.ts'

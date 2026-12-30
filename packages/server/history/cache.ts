@@ -1,4 +1,4 @@
-import type { Change } from '@forkette/contracts'
+import type { Change } from '@repoperch/contracts'
 import type { Pair } from '../changes/status.ts'
 import { hash, ReadError, type Git, type Repository } from '../git/index.ts'
 import { pathLabel } from '../git/raw-changes.ts'

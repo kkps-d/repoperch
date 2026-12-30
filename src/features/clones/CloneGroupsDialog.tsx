@@ -5,7 +5,7 @@ import {
   type CloneGroups,
   type CloneMember,
   type CloneObservation,
-} from '@forkette/contracts'
+} from '@repoperch/contracts'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogClose, DialogContent, DialogTitle } from '@/components/ui/dialog'
 import { NativeSelect } from '@/components/ui/native-select'

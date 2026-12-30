@@ -2,11 +2,11 @@ import { expect, test, vi } from 'vitest'
 import * as status from '../../packages/server/changes/status.ts'
 import { createSnapshots } from '../../packages/server/service/snapshots.ts'
 import { gitReader, discover } from '../../packages/server/git/index.ts'
-import { createGitService } from '@forkette/server'
-import { checkoutSchema, envelopeSchema, pageSchema, type ReadResource } from '@forkette/contracts'
+import { createGitService } from '@repoperch/server'
+import { checkoutSchema, envelopeSchema, pageSchema, type ReadResource } from '@repoperch/contracts'
 import { partiallyStaged } from '../fixtures/repository.ts'
-import { reads } from '@forkette/contracts/reads'
-import { readResourceSchema } from '@forkette/contracts'
+import { reads } from '@repoperch/contracts/reads'
+import { readResourceSchema } from '@repoperch/contracts'
 
 test('history, comparison, file and host reads agree across both transports', async () => {
   const repo = partiallyStaged()
@@ -20,7 +20,7 @@ test('history, comparison, file and host reads agree across both transports', as
     async function compare(resource: ReadResource, query = '', oid?: string) {
       const response = await service.server.inject({
         url: base + reads[resource].path.replace(':oid', oid ?? '') + query,
-        headers: { host: '127.0.0.1', 'x-forkette': '1' },
+        headers: { host: '127.0.0.1', 'x-repoperch': '1' },
       })
       const agent = await service.read(
         { target, resource, query, oid },
@@ -56,7 +56,7 @@ test('history, comparison, file and host reads agree across both transports', as
 test('agent and standalone reads share checkout validation, history and invalidation on forget', async () => {
   const repo = partiallyStaged()
   const service = await createGitService({ repositories: [repo.path] })
-  const headers = { host: '127.0.0.1', 'x-forkette': '1' }
+  const headers = { host: '127.0.0.1', 'x-repoperch': '1' }
   const inventory = '/api/v1/hosts/local/repositories'
   try {
     const result = await service.server.inject({ url: inventory, headers })
@@ -127,7 +127,7 @@ test('working reads agree on filtering, patches, stale handles and malformed que
     async function compare(resource: 'status' | 'changes' | 'diff', query = '', expected = 200) {
       const direct = await service.server.inject({
         url: base + '/' + resource + query,
-        headers: { host: '127.0.0.1', 'x-forkette': '1' },
+        headers: { host: '127.0.0.1', 'x-repoperch': '1' },
       })
       const inject = vi.spyOn(service.server, 'inject')
       const agent = await service.read({ target, resource, query }, new AbortController().signal)

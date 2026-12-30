@@ -1,4 +1,4 @@
-import { createServer } from '@forkette/server'
+import { createServer } from '@repoperch/server'
 import { existsSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join, resolve } from 'node:path'
@@ -6,13 +6,13 @@ import { z } from 'zod'
 
 const dev = process.argv[2] === 'dev'
 const args = process.argv.slice(3)
-const configuredRepositories = process.env.FORKETTE_REPOSITORIES
+const configuredRepositories = process.env.REPOPERCH_REPOSITORIES
 const port = z.coerce
   .number()
   .int()
   .min(1)
   .max(65535)
-  .parse(process.env.FORKETTE_PORT ?? (dev ? 5173 : 4317))
+  .parse(process.env.REPOPERCH_PORT ?? (dev ? 5173 : 4317))
 const repositories = z
   .array(z.string().trim().min(1))
   .parse(args.length ? args : JSON.parse(configuredRepositories ?? '["."]'))
@@ -20,11 +20,11 @@ const localDataDirectory = z
   .string()
   .trim()
   .min(1)
-  .parse(process.env.FORKETTE_LOCAL_DATA ?? join(homedir(), '.forkette', 'local'))
+  .parse(process.env.REPOPERCH_LOCAL_DATA ?? join(homedir(), '.repoperch', 'local'))
 const host = '127.0.0.1'
 const app = await createServer({
   repositories,
-  gitPath: process.env.FORKETTE_GIT,
+  gitPath: process.env.REPOPERCH_GIT,
   localDataDirectory,
   addStartupRepositories: args.length > 0 || configuredRepositories !== undefined,
   onSkippedStartupRepository(path, error) {

@@ -19,7 +19,7 @@ import {
   statisticsSchema,
   type Checkout,
   type Target,
-} from '@forkette/contracts'
+} from '@repoperch/contracts'
 import { z } from 'zod'
 import { identity, type Change, type LiveCheckout, type Provider } from './model'
 import { request } from './api'

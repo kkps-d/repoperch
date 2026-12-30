@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import type { Commit } from '@forkette/contracts'
+import type { Commit } from '@repoperch/contracts'
 import { initials } from '@/components/AuthorAvatar'
 import type { LiveCheckout } from '@/data/model'
 import { commitQuery } from '@/data/queries'

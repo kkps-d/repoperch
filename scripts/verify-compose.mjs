@@ -7,7 +7,7 @@ import { request } from 'node:https'
 import { setTimeout as delay } from 'node:timers/promises'
 import assert from 'node:assert/strict'
 
-const project = 'forkette-check-' + randomUUID()
+const project = 'repoperch-check-' + randomUUID()
 const origin = 'https://127.0.0.1:4317'
 const password = randomUUID()
 const username = 'reviewer'
@@ -25,7 +25,7 @@ const compose = (args, input) =>
       ...args,
     ],
     {
-      env: { ...process.env, FORKETTE_IP: '127.0.0.1', FORKETTE_IMAGE: 'forkette-gateway:local' },
+      env: { ...process.env, REPOPERCH_IP: '127.0.0.1', REPOPERCH_IMAGE: 'repoperch-gateway:local' },
       input,
       encoding: 'utf8',
       timeout: 90000,
@@ -35,9 +35,9 @@ const compose = (args, input) =>
 const exec = (service, args, input) => compose(['exec', '-T', service, ...args], input)
 let ca, cookie, csrf, pin
 function api(path, body, method = body ? 'POST' : 'GET', expected = 200) {
-  const headers = { Origin: origin, 'X-Forkette': '1' }
+  const headers = { Origin: origin, 'X-RepoPerch': '1' }
   if (cookie) headers.Cookie = cookie
-  if (csrf) headers['X-Forkette-CSRF'] = csrf
+  if (csrf) headers['X-RepoPerch-CSRF'] = csrf
   if (body) headers['Content-Type'] = 'application/json'
   return new Promise((resolve, reject) => {
     const req = request(origin + '/api/v1' + path, { ca, headers, method }, (res) => {
@@ -139,7 +139,7 @@ async function checkBrowser() {
     const dialog = page.getByRole('dialog')
     await expect(dialog).toContainText('first')
     await expect(dialog).toContainText('second')
-    if (process.env.FORKETTE_PREVIEW) await page.screenshot({ path: process.env.FORKETTE_PREVIEW })
+    if (process.env.REPOPERCH_PREVIEW) await page.screenshot({ path: process.env.REPOPERCH_PREVIEW })
     await page.keyboard.press('Escape')
     const button = (name) => page.getByRole('button', { name, exact: true })
     await button('Repositories').click()
@@ -149,8 +149,8 @@ async function checkBrowser() {
     await expect(dialog.getByRole('button', { name: 'Compare', exact: true })).toBeVisible()
     await dialog.getByRole('button', { name: 'Close', exact: true }).click()
     const capture = async (name) => {
-      if (process.env.FORKETTE_CLONE_PREVIEWS)
-        await page.screenshot({ path: process.env.FORKETTE_CLONE_PREVIEWS + '/' + name + '.png' })
+      if (process.env.REPOPERCH_CLONE_PREVIEWS)
+        await page.screenshot({ path: process.env.REPOPERCH_CLONE_PREVIEWS + '/' + name + '.png' })
     }
     await expect(page.locator('.clone-table')).toContainText('Diverged', { timeout: 15000 })
     await capture('overview')

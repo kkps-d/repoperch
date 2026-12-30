@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { oidSchema, sideSchema } from '@forkette/contracts'
+import { oidSchema, sideSchema } from '@repoperch/contracts'
 import { ReadError } from '../git/index.ts'
 export const empty = z.strictObject({})
 const id = z.string().regex(/^[a-f0-9]{64}$/)

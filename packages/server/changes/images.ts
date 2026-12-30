@@ -3,7 +3,7 @@ import {
   imagePreviewEdgeLimit,
   imagePreviewPixelLimit,
   type DiffImage,
-} from '@forkette/contracts'
+} from '@repoperch/contracts'
 
 type Dimensions = { width: number; height: number }
 

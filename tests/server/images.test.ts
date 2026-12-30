@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { diffSchema, imagePreviewByteLimit } from '@forkette/contracts'
+import { diffSchema, imagePreviewByteLimit } from '@repoperch/contracts'
 import { imagePreview } from '../../packages/server/changes/images'
 
 const png = Buffer.from(

@@ -1,4 +1,4 @@
-import type { Target } from '@forkette/contracts'
+import type { Target } from '@repoperch/contracts'
 import { z } from 'zod'
 import { ReadError, missing, unavailable } from '../git/index.ts'
 import { invalid } from './validation.ts'

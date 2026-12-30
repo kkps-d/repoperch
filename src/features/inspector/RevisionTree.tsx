@@ -5,7 +5,7 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query'
-import type { RevisionBlob, TreeEntry } from '@forkette/contracts'
+import type { RevisionBlob, TreeEntry } from '@repoperch/contracts'
 import { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Action, Divider, Icon } from '@/components/controls'

@@ -5,7 +5,7 @@ import { secretDigest, sessionMs, type Store } from '../storage/store.ts'
 import { api, empty, envelope, opaqueToken, tokenFormat } from './paths.ts'
 import type { RouteContext } from './context.ts'
 
-const cookieName = '__Host-forkette'
+const cookieName = '__Host-repoperch'
 const cookieAttributes = 'Path=/; Secure; HttpOnly; SameSite=Strict'
 const sessionData = <T>(session: T) => ({ mode: 'lan' as const, session })
 function sessionToken(request: FastifyRequest) {
@@ -28,7 +28,7 @@ export function sessionAccess(store: Store) {
     const session = principal(request)
     if (!session) throw unauthorized()
     if (request.method !== 'GET') {
-      const header = request.headers['x-forkette-csrf']
+      const header = request.headers['x-repoperch-csrf']
       if (typeof header !== 'string' || !equalSecret(header, session.csrfToken)) throw forbidden()
     }
     return session

@@ -9,7 +9,7 @@ for (const mode of ['file', 'folder']) {
       page.on('request', (request) => {
         if (/\/(inspect|register|forget)$/.test(request.url())) operations.push(request.url())
       })
-      const parent = dirname(process.env.FORKETTE_TEST_REPO!)
+      const parent = dirname(process.env.REPOPERCH_TEST_REPO!)
       await page.goto('/e2e/picker.html?' + new URLSearchParams({ mode, parent }))
       const button = (name: string) => page.getByRole('button', { name, exact: true })
       const folder = button('demo')

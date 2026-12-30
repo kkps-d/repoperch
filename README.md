@@ -38,10 +38,10 @@ Explicit startup paths add to saved registrations each time you supply them. Wit
 
 | Setting | Meaning |
 | --- | --- |
-| `FORKETTE_REPOSITORIES` | JSON array of directory strings, for example `["../app","../docs"]`. Command-line directories take precedence. |
-| `FORKETTE_LOCAL_DATA` | Standalone registration directory, default `~/.forkette/local`. Use a private location outside your repositories. |
-| `FORKETTE_PORT` | Browser port, default 5173 for development and 4317 for the built app |
-| `FORKETTE_GIT` | Optional absolute path to the Git executable. Otherwise the service resolves Git on PATH at startup. |
+| `REPOPERCH_REPOSITORIES` | JSON array of directory strings, for example `["../app","../docs"]`. Command-line directories take precedence. |
+| `REPOPERCH_LOCAL_DATA` | Standalone registration directory, default `~/.repoperch/local`. Use a private location outside your repositories. |
+| `REPOPERCH_PORT` | Browser port, default 5173 for development and 4317 for the built app |
+| `REPOPERCH_GIT` | Optional absolute path to the Git executable. Otherwise the service resolves Git on PATH at startup. |
 
 ## Review a checkout
 

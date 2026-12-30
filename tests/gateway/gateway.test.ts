@@ -27,7 +27,7 @@ import {
   pairingSchema,
   sessionSchema,
   type Target,
-} from '@forkette/contracts'
+} from '@repoperch/contracts'
 import { pairAgent, runAgent } from '../../packages/agent/index.ts'
 import { certificateRequest, loadIdentity } from '../../packages/agent/identity/enrollment.ts'
 import { hashPassword } from '../../packages/gateway/auth/password.ts'
@@ -52,7 +52,7 @@ async function freePort() {
 }
 
 async function gatewayFixture() {
-  const root = mkdtempSync(join(tmpdir(), 'forkette-gateway-'))
+  const root = mkdtempSync(join(tmpdir(), 'repoperch-gateway-'))
   const directory = join(root, 'data')
   const store = openStore(directory)
   store.createOwner('owner', await hashPassword(password))
@@ -95,10 +95,10 @@ async function gatewayFixture() {
           servername: '',
           agent: false,
           headers: {
-            'X-Forkette': '1',
+            'X-RepoPerch': '1',
             ...(cookie ? { Cookie: cookie } : {}),
             ...(method !== 'GET' && path !== api + '/pair' ? { Origin: publicUrl } : {}),
-            ...(csrf ? { 'X-Forkette-CSRF': csrf } : {}),
+            ...(csrf ? { 'X-RepoPerch-CSRF': csrf } : {}),
             ...(body
               ? { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(body) }
               : {}),
@@ -131,7 +131,7 @@ async function gatewayFixture() {
           {
             ca,
             agent: false,
-            headers: { 'X-Forkette': '1', Cookie: cookie! },
+            headers: { 'X-RepoPerch': '1', Cookie: cookie! },
           },
           (response) => {
             expect(response.statusCode).toBe(200)
@@ -165,7 +165,7 @@ async function gatewayFixture() {
       expect(auth.status).toBe(200)
       const set = auth.headers['set-cookie']?.[0] ?? ''
       expect(set).toMatch(
-        /^__Host-forkette=[a-f0-9]{64}; .*Path=\/; Secure; HttpOnly; SameSite=Strict$/,
+        /^__Host-repoperch=[a-f0-9]{64}; .*Path=\/; Secure; HttpOnly; SameSite=Strict$/,
       )
       cookie = set.split(';')[0]
       csrf = envelopeSchema(sessionSchema).parse(auth.body).data.session!.csrfToken
@@ -211,7 +211,7 @@ test('uses a trusted IP certificate and secures owner, pairing, and device renew
     ).toBe(403)
     await fixture.login()
     expect(
-      (await send(api + '/pairings', { method: 'POST', headers: { 'X-Forkette-CSRF': '' } }))
+      (await send(api + '/pairings', { method: 'POST', headers: { 'X-RepoPerch-CSRF': '' } }))
         .status,
     ).toBe(403)
     const pairing = await fixture.pairing()
@@ -473,7 +473,7 @@ test('routes two real Git agents independently and persists offline registration
         await fixture.send(groupPath, {
           method: 'PUT',
           data,
-          headers: { 'X-Forkette-CSRF': 'wrong' },
+          headers: { 'X-RepoPerch-CSRF': 'wrong' },
         })
       ).status,
     ).toBe(403)

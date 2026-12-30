@@ -1,5 +1,5 @@
 import { setTimeout as delay } from 'node:timers/promises'
-import { statePath } from '@forkette/discovery'
+import { statePath } from '@repoperch/discovery'
 import { createAgentService } from './service.ts'
 import { loadIdentity } from './identity/enrollment.ts'
 import { attach } from './connection/connect.ts'

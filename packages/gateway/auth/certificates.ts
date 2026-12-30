@@ -21,7 +21,7 @@ const windowsOpenSSL = [
   join(programFiles, 'Git/usr/bin/openssl.exe'),
 ]
 const implementation =
-  process.env.FORKETTE_OPENSSL ??
+  process.env.REPOPERCH_OPENSSL ??
   (process.platform === 'win32' ? windowsOpenSSL.find(existsSync) : undefined) ??
   'openssl'
 
@@ -44,7 +44,7 @@ export function publicAddress(value: string) {
     url.search ||
     url.hash
   )
-    throw new Error('FORKETTE_PUBLIC_URL must be an HTTPS origin with an IP address.')
+    throw new Error('REPOPERCH_PUBLIC_URL must be an HTTPS origin with an IP address.')
   return { url, ip }
 }
 

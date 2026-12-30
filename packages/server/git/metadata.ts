@@ -1,6 +1,6 @@
 import { unavailable } from './errors.ts'
 import type { Git } from './runner.ts'
-import type { Repository } from '@forkette/discovery'
+import type { Repository } from '@repoperch/discovery'
 const MiB = 1024 * 1024
 export function iso(value: string) {
   const date = new Date(value)

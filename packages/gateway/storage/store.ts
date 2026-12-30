@@ -9,7 +9,7 @@ import {
   type CloneGroups,
   type CloneMember,
   type Target,
-} from '@forkette/contracts'
+} from '@repoperch/contracts'
 import { GatewayError, missing } from '../problems.ts'
 
 export const idleMs = 30 * 60 * 1000

@@ -1,4 +1,4 @@
-import { type Host } from '@forkette/contracts'
+import { type Host } from '@repoperch/contracts'
 import { hash, missing } from '../git/index.ts'
 import { type RouteContext } from './context.ts'
 import { envelope } from './setup.ts'

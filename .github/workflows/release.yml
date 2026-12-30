@@ -1,4 +1,4 @@
-name: Verify and package Forkette
+name: Verify and package RepoPerch
 on:
   pull_request:
   push:

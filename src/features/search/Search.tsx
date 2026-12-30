@@ -1,6 +1,6 @@
 import { skipToken, useInfiniteQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import type { SearchQuery } from '@forkette/contracts'
+import type { SearchQuery } from '@repoperch/contracts'
 import { ChevronDown, Search } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'

@@ -11,15 +11,15 @@ import {
 } from 'node:fs'
 import { join, relative } from 'node:path'
 import { expect, test, vi } from 'vitest'
-import { directorySchema, inspectionSchema, locationsSchema, envelopeSchema, navigatorSchema } from '@forkette/contracts'
+import { directorySchema, inspectionSchema, locationsSchema, envelopeSchema, navigatorSchema } from '@repoperch/contracts'
 import type {
   AgentRequest,
   Checkout,
   Directory,
   DirectoryLocation,
-} from '@forkette/contracts'
+} from '@repoperch/contracts'
 import { createAgentService } from '../../packages/agent/service'
-import { ReadError, samePath } from '@forkette/discovery'
+import { ReadError, samePath } from '@repoperch/discovery'
 import { partiallyStaged } from '../fixtures/repository'
 
 function dispatcher(service: Awaited<ReturnType<typeof createAgentService>>, signal: AbortSignal) {

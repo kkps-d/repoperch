@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
-import { eventId, type Invalidation, type InvalidationArea } from '@forkette/contracts'
-import { ReadError, type Repository } from '@forkette/discovery'
+import { eventId, type Invalidation, type InvalidationArea } from '@repoperch/contracts'
+import { ReadError, type Repository } from '@repoperch/discovery'
 import { localWatches, sharedWatches } from './watchers.ts'
 export type WatchFrame =
   | { event: 'watch'; data: { mode: 'live' | 'polling' } }

@@ -5,7 +5,7 @@ import {
   cloneRepoKey,
   type CloneGroups,
   type CloneObservation,
-} from '@forkette/contracts'
+} from '@repoperch/contracts'
 import { request } from '@/data/api'
 import { readClone } from '@/data/clones'
 import { identity, type AnyCheckout } from '@/data/model'
@@ -43,7 +43,7 @@ function initialGroups(key: string, demo: boolean): CloneGroups {
 // so keep them until the final registered worktree for that repository is gone.
 export function pruneLocalClones(client: QueryClient, namespace: string, checkouts: AnyCheckout[]) {
   const key = ['clone-groups', namespace]
-  const pref = 'forkette.' + namespace + '.clones'
+  const pref = 'repoperch.' + namespace + '.clones'
   const state = client.getQueryData<CloneGroups>(key) ?? initialGroups(pref, false)
   const active = new Set(checkouts.map(cloneRepoKey))
   const registered = (item: Pick<AnyCheckout, 'host' | 'repo'>) => active.has(cloneRepoKey(item))
@@ -103,7 +103,7 @@ export function useClones({
   focus,
 }: Options) {
   const client = useQueryClient()
-  const pref = 'forkette.' + namespace + '.clones'
+  const pref = 'repoperch.' + namespace + '.clones'
   const [start, setStart] = useState(() => startup(pref + '.startup'))
   const [selectedView, setView] = useState<View>(() => (start && !direct ? 'overview' : 'checkout'))
   const view = noTabs && selectedView === 'checkout' ? 'overview' : selectedView

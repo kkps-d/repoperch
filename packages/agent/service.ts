@@ -1,6 +1,6 @@
-import { createGitService } from '@forkette/server'
-import type { AgentRequest } from '@forkette/contracts'
-import { createDiscovery, localLocations } from '@forkette/discovery'
+import { createGitService } from '@repoperch/server'
+import type { AgentRequest } from '@repoperch/contracts'
+import { createDiscovery, localLocations } from '@repoperch/discovery'
 export async function createAgentService(
   stateDirectory: string,
   hostId: string,

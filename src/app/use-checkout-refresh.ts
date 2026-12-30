@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
-import type { InvalidationArea } from '@forkette/contracts'
+import type { InvalidationArea } from '@repoperch/contracts'
 import { useCheckoutEvents } from '@/data/events'
 import { identity, type AnyCheckout, type LiveCheckout } from '@/data/model'
 import { historyHeadQuery, historyQuery, snapshotQuery, targetKey } from '@/data/queries'

@@ -1,4 +1,4 @@
-import type { Statistics, StatisticsQuery } from '@forkette/contracts'
+import type { Statistics, StatisticsQuery } from '@repoperch/contracts'
 import { readRefs } from './git/refs.ts'
 import { unavailable, unsupported, type Git, type Repository } from './git/index.ts'
 

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, test } from 'vitest'
 import { existsSync, mkdirSync, readFileSync, unlinkSync } from 'node:fs'
 import { join } from 'node:path'
-import { createServer } from '@forkette/server'
+import { createServer } from '@repoperch/server'
 import {
   changeSchema,
   checkoutSchema,
@@ -10,7 +10,7 @@ import {
   pageSchema,
   statusSchema,
   type Target,
-} from '@forkette/contracts'
+} from '@repoperch/contracts'
 import { partiallyStaged, repository } from '../fixtures/repository'
 import { discover, gitReader, type Git } from '../../packages/server/git/index'
 import { scan } from '../../packages/server/changes/status'
@@ -41,7 +41,7 @@ test('retries unstable index scans and bounds retries during sustained edits', a
 }, 15000)
 
 const inventory = '/api/v1/hosts/local/repositories'
-const headers = { host: '127.0.0.1:4317', 'x-forkette': '1' }
+const headers = { host: '127.0.0.1:4317', 'x-repoperch': '1' }
 const cleanup: (() => void | Promise<void>)[] = []
 afterEach(async () => {
   while (cleanup.length) await cleanup.pop()!()

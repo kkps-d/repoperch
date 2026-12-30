@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { skipToken, useQuery, useQueryClient } from '@tanstack/react-query'
-import type { Checkout as RegisteredCheckout, Host, Target } from '@forkette/contracts'
+import type { Checkout as RegisteredCheckout, Host, Target } from '@repoperch/contracts'
 import { identity, type AnyCheckout, type Provider } from '@/data/model'
 import { checkout, readHosts } from '@/data/live'
 import { pruneLocalClones } from '@/features/clones/use-clones'
@@ -11,7 +11,7 @@ export type Navigation = {
   navigate: (target?: Target, replace?: boolean) => void
 }
 
-const inventoryNotice = 'forkette.inventory-notice'
+const inventoryNotice = 'repoperch.inventory-notice'
 export type AppProps = Navigation & { provider: Provider<AnyCheckout>; account?: Account }
 
 export function useInventory({ provider, account, ...navigation }: AppProps) {

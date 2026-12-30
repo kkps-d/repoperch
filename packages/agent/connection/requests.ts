@@ -1,5 +1,5 @@
-import { ReadError } from '@forkette/discovery'
-import type { GatewayMessage } from '@forkette/contracts'
+import { ReadError } from '@repoperch/discovery'
+import type { GatewayMessage } from '@repoperch/contracts'
 import type { createAgentService } from '../service.ts'
 import { subscribe } from './subscriptions.ts'
 import { issue, requestTimeout, type Send } from './transport.ts'

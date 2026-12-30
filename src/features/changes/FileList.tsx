@@ -47,7 +47,7 @@ export function FileList({
   const [filter, setFilter] = useState('')
   const [folded, setFolded] = useState<string[]>([])
   const preference =
-    'forkette.files.' + (review ? 'local' : 'File Tree' in sections ? 'snapshot' : 'changes')
+    'repoperch.files.' + (review ? 'local' : 'File Tree' in sections ? 'snapshot' : 'changes')
   const [mode, setMode] = useState<ViewMode>(() => {
     try {
       const saved = localStorage.getItem(preference)

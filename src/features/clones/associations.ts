@@ -4,7 +4,7 @@ import {
   type CloneMember,
   type CloneObservation,
   type ClonePair,
-} from '@forkette/contracts'
+} from '@repoperch/contracts'
 import { identity, type AnyCheckout } from '@/data/model'
 
 type Remote = CloneObservation['remotes'][number]

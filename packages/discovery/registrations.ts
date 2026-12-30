@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { checkoutSchema, type Target } from '@forkette/contracts'
+import { checkoutSchema, type Target } from '@repoperch/contracts'
 import { createBrowser } from './browse.ts'
 import { createHandles } from './handles.ts'
 import { createInspection } from './inspect.ts'

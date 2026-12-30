@@ -1,4 +1,4 @@
-import { directorySchema, locationsSchema } from '@forkette/contracts'
+import { directorySchema, locationsSchema } from '@repoperch/contracts'
 import { request } from '@/data/api'
 import type { PickerSource } from './types'
 

@@ -4,7 +4,7 @@ import {
   optionalAgentReads,
   agentProtocolVersion,
   gatewayMessageSchema,
-} from '@forkette/contracts'
+} from '@repoperch/contracts'
 import type { createAgentService } from '../service.ts'
 import type { Identity } from '../identity/enrollment.ts'
 import { createRenewal } from '../identity/renewal.ts'
@@ -22,8 +22,8 @@ export function attach(
     const socket = new WebSocket(identity.agentUrl, {
       // Advertise optional v1 reads on the authenticated upgrade. Older gateways ignore this.
       headers: {
-        'X-Forkette-Reads': 'clones',
-        ...Object.fromEntries(optionalAgentReads.map((read) => ['X-Forkette-' + read, '1'])),
+        'X-RepoPerch-Reads': 'clones',
+        ...Object.fromEntries(optionalAgentReads.map((read) => ['X-RepoPerch-' + read, '1'])),
       },
       ca: identity.issuer,
       cert: identity.certificate,

@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import type { Checkout as RegisteredCheckout, Host } from '@forkette/contracts'
+import type { Checkout as RegisteredCheckout, Host } from '@repoperch/contracts'
 import { useGravatarPreference } from '@/components/AuthorAvatar'
 import { demoGraph } from '@/data/clones'
 import { checkoutFeatures } from '@/data/live'

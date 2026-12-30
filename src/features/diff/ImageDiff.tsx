@@ -2,7 +2,7 @@ import { useMemo, useState, type PointerEvent } from 'react'
 import { Toggle } from '@/components/ui/toggle'
 import { Slider } from '@/components/ui/slider'
 import { ChevronsLeftRight } from 'lucide-react'
-import type { Diff, DiffImage } from '@forkette/contracts'
+import type { Diff, DiffImage } from '@repoperch/contracts'
 import { Action } from '@/components/controls'
 
 const modes = ['Side-by-Side', 'Swipe', 'Onion Skin'] as const

@@ -1,5 +1,5 @@
 import { diffArrays } from 'diff'
-import type { Diff } from '@forkette/contracts'
+import type { Diff } from '@repoperch/contracts'
 
 export function textLines(text = '') {
   return text.replaceAll('\r\n', '\n').match(/[^\n]*\n|[^\n]+$/g) ?? []

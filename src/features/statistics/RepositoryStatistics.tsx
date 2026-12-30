@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
-import { statisticsQuerySchema, type Statistics, type StatisticsQuery } from '@forkette/contracts'
+import { statisticsQuerySchema, type Statistics, type StatisticsQuery } from '@repoperch/contracts'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { ScrollArea } from '@/components/ui/scroll-area'

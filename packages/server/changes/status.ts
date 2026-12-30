@@ -2,8 +2,8 @@ import { display } from '../git/raw-changes.ts'
 import { join } from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { isUtf8 } from 'node:buffer'
-import type { Change, Side, Status } from '@forkette/contracts'
-import { statusSchema } from '@forkette/contracts'
+import type { Change, Side, Status } from '@repoperch/contracts'
+import { statusSchema } from '@repoperch/contracts'
 import {
   hash,
   ReadError,

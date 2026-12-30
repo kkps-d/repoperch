@@ -1,4 +1,4 @@
-import { eventId } from '@forkette/contracts'
+import { eventId } from '@repoperch/contracts'
 import { invalid } from '../problems.ts'
 import { empty, targetParams, targetPath } from './paths.ts'
 import type { RouteContext } from './context.ts'

@@ -1,5 +1,5 @@
-import { envelopeSchema, oidSchema, readResourceSchema } from '@forkette/contracts'
-import { reads } from '@forkette/contracts/reads'
+import { envelopeSchema, oidSchema, readResourceSchema } from '@repoperch/contracts'
+import { reads } from '@repoperch/contracts/reads'
 import { agentError, invalid, sameTarget } from '../problems.ts'
 import { targetParams, targetPath } from './paths.ts'
 import type { RouteContext } from './context.ts'

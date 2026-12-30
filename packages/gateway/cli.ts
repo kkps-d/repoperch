@@ -9,8 +9,8 @@ import { gatewayCertificates, publicAddress } from './auth/certificates.ts'
 import { createGateway } from './index.ts'
 import { openStore } from './storage/store.ts'
 
-const directory = resolve(process.env.FORKETTE_DATA ?? '.forkette/gateway')
-const publicUrl = process.env.FORKETTE_PUBLIC_URL ?? 'https://127.0.0.1:4317'
+const directory = resolve(process.env.REPOPERCH_DATA ?? '.repoperch/gateway')
+const publicUrl = process.env.REPOPERCH_PUBLIC_URL ?? 'https://127.0.0.1:4317'
 const command = process.argv[2] ?? 'start'
 const port = z.coerce.number().int().min(1).max(65535)
 
@@ -105,9 +105,9 @@ async function run() {
       const gateway = createGateway({
         directory,
         publicUrl,
-        bind: process.env.FORKETTE_BIND,
-        webPort: process.env.FORKETTE_PORT ? port.parse(process.env.FORKETTE_PORT) : undefined,
-        agentPort: port.parse(process.env.FORKETTE_AGENT_PORT ?? 4318),
+        bind: process.env.REPOPERCH_BIND,
+        webPort: process.env.REPOPERCH_PORT ? port.parse(process.env.REPOPERCH_PORT) : undefined,
+        agentPort: port.parse(process.env.REPOPERCH_AGENT_PORT ?? 4318),
         frontend,
       })
       try {

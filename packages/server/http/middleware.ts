@@ -25,7 +25,7 @@ export function installMiddleware(
     if (
       !host ||
       !loopback.test(host) ||
-      request.headers['x-forkette'] !== '1' ||
+      request.headers['x-repoperch'] !== '1' ||
       request.headers['sec-fetch-site'] === 'cross-site' ||
       (origin &&
         origin !== 'http://' + host &&

@@ -1,6 +1,6 @@
 import { isUtf8 } from 'node:buffer'
 import { join } from 'node:path'
-import type { Change } from '@forkette/contracts'
+import type { Change } from '@repoperch/contracts'
 import {
   hash,
   ReadError,

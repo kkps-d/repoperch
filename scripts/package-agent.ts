@@ -8,10 +8,10 @@ import { tmpdir } from 'node:os'
 
 // Run on each target OS and architecture with the matching Node 24 runtime.
 const require = createRequire(import.meta.url)
-const work = mkdtempSync(join(tmpdir(), 'forkette-sea-'))
+const work = mkdtempSync(join(tmpdir(), 'repoperch-sea-'))
 const mac = process.platform === 'darwin'
 const win = process.platform === 'win32'
-const name = 'forkette-agent-' + process.platform + '-' + process.arch + (win ? '.exe' : '')
+const name = 'repoperch-agent-' + process.platform + '-' + process.arch + (win ? '.exe' : '')
 const output = resolve('release', name)
 const main = join(work, 'agent.cjs')
 const blob = join(work, 'agent.blob')

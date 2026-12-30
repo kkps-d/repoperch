@@ -1,6 +1,6 @@
 import { Badge } from '@/components/ui/badge'
 import { Icon } from '@/components/controls'
-import type { Status as ApiStatus } from '@forkette/contracts'
+import type { Status as ApiStatus } from '@repoperch/contracts'
 
 export function HistoryRefs({ refs, head }: { refs: string[]; head: ApiStatus['head'] }) {
   return refs.map((ref) => {

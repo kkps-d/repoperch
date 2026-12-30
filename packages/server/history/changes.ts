@@ -1,4 +1,4 @@
-import type { Change } from '@forkette/contracts'
+import type { Change } from '@repoperch/contracts'
 import {
   hash,
   ReadError,

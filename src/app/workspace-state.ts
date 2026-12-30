@@ -131,9 +131,9 @@ export function restore(
 export function initialWorkspace(targets: AnyCheckout[], defaults: number[], key: string) {
   try {
     const raw = localStorage.getItem(key)
-    if (!raw && key === 'forkette.mock.workspace.v2') {
+    if (!raw && key === 'repoperch.mock.workspace.v2') {
       // v1 stored fixture positions. Convert once, before saving by stable identity.
-      const legacy = localStorage.getItem('forkette.mock.workspace.v1')
+      const legacy = localStorage.getItem('repoperch.mock.workspace.v1')
       if (legacy) {
         const valid = z.int().nonnegative().max(targets.length - 1)
         const state = settings

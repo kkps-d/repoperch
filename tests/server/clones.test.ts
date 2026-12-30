@@ -7,8 +7,8 @@ import {
   envelopeSchema,
   cloneGraphLimit,
   type CloneObservation,
-} from '@forkette/contracts'
-import { createGitService } from '@forkette/server'
+} from '@repoperch/contracts'
+import { createGitService } from '@repoperch/server'
 import { repository, partiallyStaged } from '../fixtures/repository.ts'
 
 const cleanup: (() => void | Promise<void>)[] = []

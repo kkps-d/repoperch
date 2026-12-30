@@ -5,6 +5,6 @@ dist/
 /test-results/
 /playwright-report/
 /release/
-/.forkette/
-/forkette-data/
+/.repoperch/
+/repoperch-data/
 /.env

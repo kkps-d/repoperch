@@ -1,15 +1,15 @@
 services:
   gateway:
     build: .
-    image: ${FORKETTE_IMAGE:-forkette-gateway:local}
+    image: ${REPOPERCH_IMAGE:-repoperch-gateway:local}
     restart: unless-stopped
     init: true
     ports:
-      - "${FORKETTE_IP:-127.0.0.1}:4317:4317"
-      - "${FORKETTE_IP:-127.0.0.1}:4318:4318"
+      - "${REPOPERCH_IP:-127.0.0.1}:4317:4317"
+      - "${REPOPERCH_IP:-127.0.0.1}:4318:4318"
     environment:
-      FORKETTE_PUBLIC_URL: https://${FORKETTE_IP:-127.0.0.1}:4317
-      FORKETTE_AGENT_PORT: "4318"
+      REPOPERCH_PUBLIC_URL: https://${REPOPERCH_IP:-127.0.0.1}:4317
+      REPOPERCH_AGENT_PORT: "4318"
     volumes:
       - data:/data
     read_only: true

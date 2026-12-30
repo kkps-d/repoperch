@@ -1,6 +1,6 @@
 import type { FastifyInstance } from 'fastify'
-import { readResourceSchema, targetSchema } from '@forkette/contracts'
-import { reads } from '@forkette/contracts/reads'
+import { readResourceSchema, targetSchema } from '@repoperch/contracts'
+import { reads } from '@repoperch/contracts/reads'
 import type { ReadOperation } from '../service/reads.ts'
 import { connected } from './setup.ts'
 import { targetPath } from './paths.ts'

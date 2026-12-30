@@ -1,5 +1,5 @@
 import { isUtf8 } from 'node:buffer'
-import type { BlameLine, BlamePage } from '@forkette/contracts'
+import type { BlameLine, BlamePage } from '@repoperch/contracts'
 import { unavailable, unsupported } from '../git/index.ts'
 import type { FileContext, Input, Paging } from './reader.ts'
 import { width, type revisionFiles } from './revision.ts'

@@ -1,5 +1,5 @@
 import { isUtf8 } from 'node:buffer'
-import { oidSchema } from '@forkette/contracts'
+import { oidSchema } from '@repoperch/contracts'
 import { unavailable } from './errors.ts'
 export function display(raw: string) {
   return raw.replace(/[\\\x00-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]/g, (char) => {

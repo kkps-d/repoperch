@@ -1,4 +1,4 @@
-import type { Target } from '@forkette/contracts'
+import type { Target } from '@repoperch/contracts'
 import type { createAgentListener } from '../agents/listener.ts'
 import type { Store } from '../storage/store.ts'
 import { missing } from '../problems.ts'

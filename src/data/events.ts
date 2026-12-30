@@ -4,7 +4,7 @@ import {
   invalidationSchema,
   type Invalidation,
   type InvalidationArea,
-} from '@forkette/contracts'
+} from '@repoperch/contracts'
 import { identity, type LiveCheckout } from './model'
 import { checkSession } from './api'
 
@@ -154,7 +154,7 @@ export function useCheckoutEvents(
       let unavailable = false
       try {
         const headers: Record<string, string> = {
-          'X-Forkette': '1',
+          'X-RepoPerch': '1',
           Accept: 'text/event-stream',
         }
         if (cursor) headers['Last-Event-ID'] = eventId(cursor)

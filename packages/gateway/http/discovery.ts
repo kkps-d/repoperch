@@ -6,7 +6,7 @@ import {
   inspectionSchema,
   inspectInputSchema,
   locationsSchema,
-} from '@forkette/contracts'
+} from '@repoperch/contracts'
 import { agentError, busy, invalid } from '../problems.ts'
 import { empty, envelope, hostParams, hostPath, targetParams } from './paths.ts'
 import type { RouteContext } from './context.ts'

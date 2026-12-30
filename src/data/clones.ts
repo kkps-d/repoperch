@@ -5,7 +5,7 @@ import {
   cloneSchema,
   type CloneObservation,
   type CloneCommit,
-} from '@forkette/contracts'
+} from '@repoperch/contracts'
 import { identity, type AnyCheckout, type Checkout } from './model'
 import { request } from './api'
 

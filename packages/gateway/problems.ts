@@ -1,4 +1,4 @@
-import type { Target } from '@forkette/contracts'
+import type { Target } from '@repoperch/contracts'
 
 export class GatewayError extends Error {
   readonly status: number

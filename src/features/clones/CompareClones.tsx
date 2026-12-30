@@ -15,7 +15,7 @@ import {
   Settings2,
   X,
 } from 'lucide-react'
-import { compareClones, type CloneCommit } from '@forkette/contracts'
+import { compareClones, type CloneCommit } from '@repoperch/contracts'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogTitle, DialogClose } from '@/components/ui/dialog'
 import { ScrollArea } from '@/components/ui/scroll-area'

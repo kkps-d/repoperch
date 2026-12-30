@@ -6,7 +6,7 @@ import {
   type Host,
   type Pairing,
   type Target,
-} from '@forkette/contracts'
+} from '@repoperch/contracts'
 import type { UseQueryResult } from '@tanstack/react-query'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -340,7 +340,7 @@ function HostsPanel({
                   <dl className="lan-details">
                     <dt>Command</dt>
                     <dd>
-                      <code>forkette-agent pair --gateway {pairing.gateway}</code>
+                      <code>repoperch-agent pair --gateway {pairing.gateway}</code>
                     </dd>
                     <dt>Trusted issuer fingerprint</dt>
                     <dd>

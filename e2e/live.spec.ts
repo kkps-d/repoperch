@@ -27,7 +27,7 @@ test('real checkout reads each comparison on demand and refreshes a selected pat
   await page.locator('.file-row[title="untracked.txt"]').click()
   await expect(diff).toContainText('not staged')
   await files.first().click()
-  const path = join(process.env.FORKETTE_TEST_REPO!, 'file with spaces.txt')
+  const path = join(process.env.REPOPERCH_TEST_REPO!, 'file with spaces.txt')
   try {
     writeFileSync(path, 'another edit by an agent\n')
     await page.getByRole('button', { name: 'Refresh', exact: true }).click()
@@ -61,7 +61,7 @@ test('retries an expired comparison using fresh metadata and the selected side',
   await page.goto('/')
   await page.getByRole('button', { name: /^Local Changes/ }).first().click()
   await expect(page.locator('main .diff .code')).toContainText('working version')
-  const path = join(process.env.FORKETTE_TEST_REPO!, 'untracked.txt')
+  const path = join(process.env.REPOPERCH_TEST_REPO!, 'untracked.txt')
   try {
     writeFileSync(path, 'written after status\n')
     await page.locator('.file-row[title="untracked.txt"]').click()
@@ -80,7 +80,7 @@ test('a same-length edit updates the active diff without moving the selection', 
   await page.getByRole('button', { name: /^Local Changes/ }).first().click()
   const diff = page.locator('main .diff .code')
   await expect(diff).toContainText('working version')
-  const path = join(process.env.FORKETTE_TEST_REPO!, 'file with spaces.txt')
+  const path = join(process.env.REPOPERCH_TEST_REPO!, 'file with spaces.txt')
   try {
     writeFileSync(path, 'updated version\n')
     await expect(diff).toContainText('updated version', { timeout: 8000 })
@@ -294,7 +294,7 @@ test('a ref update is offered separately while reviewing an older commit', async
   await graph.getByText('Topic change', { exact: true }).click()
   const tag = (...args: string[]) =>
     execFileSync('git', ['-c', 'tag.gpgSign=false', 'tag', ...args], {
-      cwd: process.env.FORKETTE_HISTORY_REPO!,
+      cwd: process.env.REPOPERCH_HISTORY_REPO!,
       env: Object.fromEntries(Object.entries(process.env).filter(([key]) => !/^GIT_/i.test(key))),
     })
   tag('review-marker')
@@ -343,7 +343,7 @@ test('reconnect reconciles edits missed while the stream was offline', async ({ 
   const diff = page.locator('main .diff .code')
   await expect(diff).toContainText('working version')
   await expect(page.getByText(/Connection lost/)).toBeVisible()
-  const path = join(process.env.FORKETTE_TEST_REPO!, 'file with spaces.txt')
+  const path = join(process.env.REPOPERCH_TEST_REPO!, 'file with spaces.txt')
   try {
     writeFileSync(path, 'changed while disconnected\n')
     offline = false

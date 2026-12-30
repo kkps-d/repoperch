@@ -1,4 +1,4 @@
-import type { FileHistoryPage, FileRevision } from '@forkette/contracts'
+import type { FileHistoryPage, FileRevision } from '@repoperch/contracts'
 import { ReadError, unavailable } from '../git/index.ts'
 import { metadata } from '../git/metadata.ts'
 import { rawChanges } from '../git/raw-changes.ts'

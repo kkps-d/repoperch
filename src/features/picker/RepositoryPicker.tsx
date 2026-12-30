@@ -1,6 +1,6 @@
 import { useCallback, useState } from 'react'
 import { GitBranch } from 'lucide-react'
-import { checkoutSchema, inspectionSchema, type Checkout, type Host } from '@forkette/contracts'
+import { checkoutSchema, inspectionSchema, type Checkout, type Host } from '@repoperch/contracts'
 import { Button } from '@/components/ui/button'
 import { DialogClose, DialogTitle } from '@/components/ui/dialog'
 import {

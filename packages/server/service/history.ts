@@ -3,7 +3,7 @@ import {
   avatarQuerySchema,
   searchQuerySchema,
   statisticsQuerySchema,
-} from '@forkette/contracts'
+} from '@repoperch/contracts'
 import { repositoryStatistics } from '../statistics.ts'
 import { type ReadContext, type ReadRequest } from './context.ts'
 import { envelope } from './response.ts'

@@ -28,7 +28,7 @@ Default to matching full local branch names. Allow an explicit pair such as desk
 
 ## Group storage and agent compatibility
 
-The gateway exposes authenticated `GET /api/v1/clone-groups` and CSRF-protected `PUT /api/v1/clone-groups`. Store the confirmed groups, per-member branch overrides and dismissed suggestions per owner. Verify registered host and repository IDs. Use the previous revision to reject stale updates with HTTP 409. Prune missing repositories when their final worktree is forgotten or the host is revoked. An agent advertises the optional read with `X-Forkette-Reads: clones` on the authenticated WebSocket upgrade. Reject unsupported comparisons without interrupting its existing streams.
+The gateway exposes authenticated `GET /api/v1/clone-groups` and CSRF-protected `PUT /api/v1/clone-groups`. Store the confirmed groups, per-member branch overrides and dismissed suggestions per owner. Verify registered host and repository IDs. Use the previous revision to reject stale updates with HTTP 409. Prune missing repositories when their final worktree is forgotten or the host is revoked. An agent advertises the optional read with `X-RepoPerch-Reads: clones` on the authenticated WebSocket upgrade. Reject unsupported comparisons without interrupting its existing streams.
 
 ## Relationship labels
 

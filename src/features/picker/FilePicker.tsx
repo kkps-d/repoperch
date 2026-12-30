@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
-import type { Directory, DirectoryEntry, DirectoryLocation } from '@forkette/contracts'
+import type { Directory, DirectoryEntry, DirectoryLocation } from '@repoperch/contracts'
 import {
   ArrowUp,
   ChevronDown,

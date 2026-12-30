@@ -1,4 +1,4 @@
-import type { GraphRow } from '@forkette/contracts'
+import type { GraphRow } from '@repoperch/contracts'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Action } from '@/components/controls'
 import { copy, useMenu } from '@/components/Menu'

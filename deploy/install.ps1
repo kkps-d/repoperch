@@ -3,26 +3,26 @@ $principal = [Security.Principal.WindowsPrincipal]::new([Security.Principal.Wind
 if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
     throw 'Installing a Windows service requires an elevated terminal.'
 }
-$root = Join-Path $env:ProgramFiles 'ForketteAgent'
+$root = Join-Path $env:ProgramFiles 'RepoPerchAgent'
 $state = Join-Path $root 'state'
 $hostExe = Join-Path $root 'service.exe'
-$source = Join-Path $env:FORKETTE_STATE 'identity.json'
+$source = Join-Path $env:REPOPERCH_STATE 'identity.json'
 if (!(Test-Path -LiteralPath $source -PathType Leaf)) { throw 'Pair the agent first.' }
-if ((Get-Service ForketteAgent -ErrorAction SilentlyContinue) -or (Test-Path -LiteralPath $root)) {
-    throw 'ForketteAgent already exists. Refusing to replace an existing installation.'
+if ((Get-Service RepoPerchAgent -ErrorAction SilentlyContinue) -or (Test-Path -LiteralPath $root)) {
+    throw 'RepoPerchAgent already exists. Refusing to replace an existing installation.'
 }
 $null = New-Item -ItemType Directory -Path $root
-Copy-Item -LiteralPath $env:FORKETTE_BINARY -Destination (Join-Path $root 'agent.exe')
+Copy-Item -LiteralPath $env:REPOPERCH_BINARY -Destination (Join-Path $root 'agent.exe')
 # Use the Windows Service Control Manager under a dedicated virtual account.
 $code = @'
 using System;
 using System.Diagnostics;
 using System.IO;
 using System.ServiceProcess;
-sealed class ForketteService : ServiceBase {
+sealed class RepoPerchService : ServiceBase {
     Process agent;
     volatile bool stopping;
-    static void Main() { Run(new ForketteService { ServiceName = "ForketteAgent" }); }
+    static void Main() { Run(new RepoPerchService { ServiceName = "RepoPerchAgent" }); }
     protected override void OnStart(string[] args) {
         string root = AppDomain.CurrentDomain.BaseDirectory;
         agent = new Process {
@@ -41,8 +41,8 @@ sealed class ForketteService : ServiceBase {
 }
 '@
 Add-Type -TypeDefinition $code -Language CSharp -ReferencedAssemblies System.ServiceProcess.dll,System.dll -OutputAssembly $hostExe -OutputType ConsoleApplication
-$account = 'NT SERVICE\ForketteAgent'
-& "$env:SystemRoot\System32\sc.exe" create ForketteAgent binPath= ('\"' + $hostExe + '\"') start= auto obj= $account
+$account = 'NT SERVICE\RepoPerchAgent'
+& "$env:SystemRoot\System32\sc.exe" create RepoPerchAgent binPath= ('\"' + $hostExe + '\"') start= auto obj= $account
 if ($LASTEXITCODE -ne 0) { throw 'Cannot register service.' }
 $null = New-Item -ItemType Directory -Path $state
 $acl = New-Object System.Security.AccessControl.DirectorySecurity
@@ -54,10 +54,10 @@ foreach ($sid in @('S-1-5-18','S-1-5-32-544')) {
 $acl.AddAccessRule([System.Security.AccessControl.FileSystemAccessRule]::new($account,'Modify','ContainerInherit,ObjectInherit','None','Allow'))
 Set-Acl -LiteralPath $state -AclObject $acl
 foreach ($file in @('identity.json','registrations.json')) {
-    $inputPath = Join-Path $env:FORKETTE_STATE $file
+    $inputPath = Join-Path $env:REPOPERCH_STATE $file
     if (Test-Path -LiteralPath $inputPath) {
         [System.IO.File]::WriteAllBytes((Join-Path $state $file), [System.IO.File]::ReadAllBytes($inputPath))
     }
 }
-Start-Service ForketteAgent
-Write-Output 'Service installed. Grant NT SERVICE\ForketteAgent read and traverse permissions on the desired repositories.'
+Start-Service RepoPerchAgent
+Write-Output 'Service installed. Grant NT SERVICE\RepoPerchAgent read and traverse permissions on the desired repositories.'

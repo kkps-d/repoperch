@@ -1,6 +1,6 @@
 import WebSocket from 'ws'
-import { agentMessageLimit, type AgentMessage } from '@forkette/contracts'
-import { ReadError } from '@forkette/discovery'
+import { agentMessageLimit, type AgentMessage } from '@repoperch/contracts'
+import { ReadError } from '@repoperch/discovery'
 
 export const requestTimeout = 15_000
 export type Send = (message: AgentMessage) => void

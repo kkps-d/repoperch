@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { agentMessageSchema } from '@forkette/contracts'
+import { agentMessageSchema } from '@repoperch/contracts'
 import {
   certificateRequest,
   updateCertificate,

@@ -1,4 +1,4 @@
-import type { Commit, GraphRow } from '@forkette/contracts'
+import type { Commit, GraphRow } from '@repoperch/contracts'
 import { hash, unavailable, unsupported, type Git, type Repository } from '../git/index.ts'
 import { metadata } from '../git/metadata.ts'
 import { commit, commitParents } from './commits.ts'

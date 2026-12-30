@@ -1,4 +1,4 @@
-import type { ReadResource } from '@forkette/contracts'
+import type { ReadResource } from '@repoperch/contracts'
 import type { LinkResolver } from '../navigator.ts'
 import type { ReadContext, ReadRequest } from './context.ts'
 import { createChangeReads } from './changes.ts'

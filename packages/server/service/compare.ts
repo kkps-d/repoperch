@@ -1,4 +1,4 @@
-import { compareQuerySchema, compareWorkingQuerySchema } from '@forkette/contracts'
+import { compareQuerySchema, compareWorkingQuerySchema } from '@repoperch/contracts'
 import { compareWorking } from '../changes/working-comparison.ts'
 import { type ReadContext, type ReadRequest } from './context.ts'
 import { envelope } from './response.ts'

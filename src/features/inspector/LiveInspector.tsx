@@ -4,7 +4,7 @@ import type {
   CommitDetail,
   GraphRow as ApiGraphRow,
   Status as ApiStatus,
-} from '@forkette/contracts'
+} from '@repoperch/contracts'
 import { Button } from '@/components/ui/button'
 import { AuthorAvatar } from '@/components/AuthorAvatar'
 import { highlight, type SearchHighlights } from '@/features/search/Search'

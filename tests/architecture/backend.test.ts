@@ -22,11 +22,11 @@ test('backend modules respect deployment boundaries and avoid contract barrel cy
       if (!file.endsWith('.ts') || file.includes('/node_modules/')) continue
       const source = readFileSync(file, 'utf8')
       for (const { fileName: specifier } of ts.preProcessFile(source, true, true).importedFiles) {
-        if (specifier.startsWith('@forkette/')) {
+        if (specifier.startsWith('@repoperch/')) {
           const dependency =
-            specifier === '@forkette/contracts/reads'
+            specifier === '@repoperch/contracts/reads'
               ? 'contracts'
-              : specifier.slice('@forkette/'.length)
+              : specifier.slice('@repoperch/'.length)
           if (!allowed.includes(dependency)) violations.push(file + ' imports ' + specifier)
         } else if (specifier.startsWith('.')) {
           const target = path.join(path.dirname(file), specifier)

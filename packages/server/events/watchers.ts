@@ -1,7 +1,7 @@
 import { lstatSync, watch, type FSWatcher } from 'node:fs'
 import { basename, dirname, join } from 'node:path'
-import type { InvalidationArea } from '@forkette/contracts'
-import type { Repository } from '@forkette/discovery'
+import type { InvalidationArea } from '@repoperch/contracts'
+import type { Repository } from '@repoperch/discovery'
 type Change = (areas?: InvalidationArea[]) => void
 const sharedMetadata = /^(?:refs|packed-refs|reftable|config|shallow|info)(?:[\\/]|$)/
 const operationMetadata =

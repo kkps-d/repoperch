@@ -6,7 +6,7 @@ services:
     build:
       context: .
       target: agent-test
-    image: forkette-test-agent:local
+    image: repoperch-test-agent:local
     network_mode: service:gateway
     cap_drop: [ALL]
   second:

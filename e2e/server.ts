@@ -1,4 +1,4 @@
-import { createServer } from '@forkette/server'
+import { createServer } from '@repoperch/server'
 import { startUI } from '../scripts/vite.ts'
 import { partiallyStaged, repository } from '../tests/fixtures/repository.ts'
 import { reviewFixture } from '../tests/fixtures/review-fixture.ts'
@@ -50,10 +50,10 @@ export default async function start() {
   try {
     const api = await server.listen({ host: '127.0.0.1', port: 0 })
     const ui = await startUI(api)
-    process.env.FORKETTE_BASE_URL = ui.resolvedUrls!.local[0]
-    process.env.FORKETTE_REVIEW_REPO = review.path
-    process.env.FORKETTE_TEST_REPO = repo.path
-    process.env.FORKETTE_HISTORY_REPO = history.path
+    process.env.REPOPERCH_BASE_URL = ui.resolvedUrls!.local[0]
+    process.env.REPOPERCH_REVIEW_REPO = review.path
+    process.env.REPOPERCH_TEST_REPO = repo.path
+    process.env.REPOPERCH_HISTORY_REPO = history.path
     return async () => {
       await Promise.all([ui.close(), server.close()])
       repo.dispose()

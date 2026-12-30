@@ -1,4 +1,4 @@
-import type { ComparePage, CompareQuery } from '@forkette/contracts'
+import type { ComparePage, CompareQuery } from '@repoperch/contracts'
 import {
   hash,
   ReadError,

@@ -101,7 +101,7 @@ test('compares a commit with the tracked working copy and returns to the parent 
   await expect(diff).toContainText('initial')
   await expect(diff).toContainText('Working text')
   await expect(diff).not.toContainText('Index text')
-  const file = join(process.env.FORKETTE_REVIEW_REPO!, 'partial.txt')
+  const file = join(process.env.REPOPERCH_REVIEW_REPO!, 'partial.txt')
   try {
     writeFileSync(file, 'Updated text\n')
     await expect(diff).toContainText('Updated text', { timeout: 15000 })

@@ -1,5 +1,5 @@
 import Fastify, { type FastifyReply, type FastifyRequest } from 'fastify'
-import { targetSchema, type Target } from '@forkette/contracts'
+import { targetSchema, type Target } from '@repoperch/contracts'
 import { type Repository } from '../git/index.ts'
 import { installMiddleware } from './middleware.ts'
 

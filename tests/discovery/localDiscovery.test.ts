@@ -2,7 +2,7 @@ import { mkdtempSync, readFileSync, realpathSync, rmSync } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
 import { expect, test } from 'vitest'
-import { createServer } from '@forkette/server'
+import { createServer } from '@repoperch/server'
 import {
   checkoutSchema,
   directorySchema,
@@ -11,13 +11,13 @@ import {
   locationsSchema,
   pageSchema,
   statusSchema,
-} from '@forkette/contracts'
-import { samePath } from '@forkette/discovery'
+} from '@repoperch/contracts'
+import { samePath } from '@repoperch/discovery'
 import { partiallyStaged } from '../fixtures/repository.ts'
 
 const prefix = '/api/v1/hosts/local'
 const loopback = '127.0.0.1:4317'
-const headers = { host: loopback, 'x-forkette': '1' }
+const headers = { host: loopback, 'x-repoperch': '1' }
 const browser = {
   ...headers,
   origin: 'http://' + loopback,
@@ -26,7 +26,7 @@ const browser = {
 
 test('discovers and forgets a real linked worktree without changing its repository', async () => {
   const fixture = partiallyStaged()
-  const state = realpathSync(mkdtempSync(join(tmpdir(), 'forkette standalone ')))
+  const state = realpathSync(mkdtempSync(join(tmpdir(), 'repoperch standalone ')))
   const linked = join(realpathSync(fixture.root), 'linked')
   fixture.git('worktree', 'add', '-b', 'review', linked)
   const index = join(fixture.path, '.git', 'index')
@@ -113,7 +113,7 @@ test('discovers and forgets a real linked worktree without changing its reposito
 }, 30_000)
 
 test('protects standalone discovery routes with loopback request checks', async () => {
-  const state = realpathSync(mkdtempSync(join(tmpdir(), 'forkette standalone ')))
+  const state = realpathSync(mkdtempSync(join(tmpdir(), 'repoperch standalone ')))
   const app = await createServer({
     repositories: [],
     localDataDirectory: state,
@@ -130,7 +130,7 @@ test('protects standalone discovery routes with loopback request checks', async 
     expect((await send({ ...browser, origin: 'http://example.test' })).statusCode).toBe(403)
     expect((await send({ ...browser, origin: 'http://127.0.0.1:5099' })).statusCode).toBe(403)
     expect((await send({ ...browser, 'sec-fetch-site': 'same-site' })).statusCode).toBe(403)
-    expect((await send({ ...browser, 'x-forkette': '' })).statusCode).toBe(403)
+    expect((await send({ ...browser, 'x-repoperch': '' })).statusCode).toBe(403)
     expect((await send({ ...browser, 'content-type': 'text/plain' })).statusCode).toBe(403)
     expect((await send(browser, '/repositories')).statusCode).toBe(405)
     expect((await send(browser)).statusCode).toBe(410)

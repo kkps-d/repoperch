@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { createServer } from '@forkette/server'
+import { createServer } from '@repoperch/server'
 import { join } from 'node:path'
 import { startUI } from '../scripts/vite'
 import { repository } from '../tests/fixtures/repository'

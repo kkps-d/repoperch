@@ -1,5 +1,5 @@
 import { isAbsolute, join } from 'node:path'
-import type { NavigatorData } from '@forkette/contracts'
+import type { NavigatorData } from '@repoperch/contracts'
 import type { Git, Repository } from './git/index.ts'
 import type { readRefs } from './git/refs.ts'
 

@@ -1,4 +1,4 @@
-import type { GraphRow } from '@forkette/contracts'
+import type { GraphRow } from '@repoperch/contracts'
 import { useLayoutEffect, useMemo, useRef } from 'react'
 
 export function useHistorySelection(

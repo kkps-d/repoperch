@@ -7,7 +7,7 @@ import {
   agentMessageSchema,
   agentProtocolVersion,
   type Target,
-} from '@forkette/contracts'
+} from '@repoperch/contracts'
 import { GatewayError, agentError, missing, offline } from '../problems.ts'
 import type { Certificates } from '../auth/certificates.ts'
 import type { Store } from '../storage/store.ts'
@@ -55,8 +55,8 @@ export function createAgentListener(store: Store, certificates: Certificates) {
     websocket.handleUpgrade(request, socket, head, (ws) => {
       const peer = channel(
         ws,
-        request.headers['x-forkette-reads'] === 'clones',
-        optionalAgentReads.filter((read) => request.headers['x-forkette-' + read] === '1'),
+        request.headers['x-repoperch-reads'] === 'clones',
+        optionalAgentReads.filter((read) => request.headers['x-repoperch-' + read] === '1'),
       )
       let ready = false
       let renewing = false

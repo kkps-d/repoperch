@@ -1,4 +1,4 @@
-import type { SearchPage, SearchQuery } from '@forkette/contracts'
+import type { SearchPage, SearchQuery } from '@repoperch/contracts'
 import { hash, unavailable, unsupported, type Git, type Repository } from '../git/index.ts'
 import { metadata } from '../git/metadata.ts'
 import { pathLabel, rawChanges } from '../git/raw-changes.ts'

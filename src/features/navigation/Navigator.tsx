@@ -13,7 +13,7 @@ import {
   Lock,
   Tag,
 } from 'lucide-react'
-import { checkoutSchema, type Checkout, type NavigatorData, type Status } from '@forkette/contracts'
+import { checkoutSchema, type Checkout, type NavigatorData, type Status } from '@repoperch/contracts'
 import { toast } from 'sonner'
 import { Filter } from '@/components/controls'
 import { copy, useMenu } from '@/components/Menu'

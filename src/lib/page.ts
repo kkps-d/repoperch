@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { oidSchema, type ComparePage } from '@forkette/contracts'
+import { oidSchema, type ComparePage } from '@repoperch/contracts'
 import type { AnyCheckout } from '@/data/model'
 
 export const inspectorTabs = ['Commit', 'Changes', 'File Tree'] as const

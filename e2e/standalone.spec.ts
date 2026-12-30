@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { createServer } from '@forkette/server'
+import { createServer } from '@repoperch/server'
 import { readFileSync, realpathSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { startUI } from '../scripts/vite'
