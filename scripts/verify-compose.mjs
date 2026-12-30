@@ -131,6 +131,9 @@ async function checkBrowser() {
     await page.getByRole('button', { name: 'Sign in', exact: true }).click()
     await page.getByRole('button', { name: 'Open', exact: true }).click()
     await page.getByRole('option', { name: /first \/ sample/ }).click()
+    // Newly opened checkouts start in All Commits, even with pending changes.
+    await expect(page.getByRole('listbox', { name: 'Commit history' })).toBeVisible()
+    await page.getByRole('button', { name: /^Local Changes/ }).click()
     await expect(page.locator('main .diff .code')).toContainText('changed', { timeout: 10000 })
     await page.getByRole('button', { name: 'Hosts', exact: true }).click()
     const dialog = page.getByRole('dialog')

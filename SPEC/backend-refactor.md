@@ -22,11 +22,26 @@ Complete each step with the relevant existing tests. Keep public entry points st
 8. Group gateway HTTP routes by sessions, pairing, hosts, discovery, clone groups, reads and events. Keep authentication and storage separate from agent connections and pending work. Separate native connection lifecycle, renewal, request handling, subscriptions and discovery dispatch. Preserve one owner for each connection, timer and cancellation map.
 9. Group tests by subsystem with shared disposable repository fixtures. Verify TypeScript, production assets, real Git, two agents through the gateway, browser workflows, packaging and Docker where available. Record limitations in the roadmap.
 
+### Where to make changes after A
+
+| Concern | Entry points and ownership |
+| --- | --- |
+| API data and protocol validation | [Contract exports](../packages/contracts/index.ts) expose the public schemas. Inside this package import directly from common, checkout, history, comparison, discovery or protocol. |
+| Local and remote folder browsing | [Discovery](../packages/discovery/registrations.ts) owns saved registrations and serializes updates. [RepositoryAccess](../packages/discovery/types.ts) supplies inspection, worktree enumeration and registration callbacks. |
+| Standalone API | [Server composition](../packages/server/index.ts) wires HTTP routes to per-instance [repositories](../packages/server/service/repositories.ts), [snapshots](../packages/server/service/snapshots.ts) and [pagination](../packages/server/service/pagination.ts). |
+| Native Git | [Runner](../packages/server/git/runner.ts) bounds subprocesses. [History](../packages/server/history/reader.ts) owns one cache per reader. [Revision files](../packages/server/files/reader.ts) reuse that reader. [Events](../packages/server/events/index.ts) coordinate watcher lifetimes and replay. |
+| Gateway | [Gateway startup](../packages/gateway/index.ts) combines the store, HTTPS routes and agent listener. [Active work](../packages/gateway/http/work.ts) tracks session cancellation. [Agent channels](../packages/gateway/agents/channel.ts) own pending requests and subscriptions. |
+| Native agent | [Agent startup](../packages/agent/index.ts) manages reconnects. [Connection](../packages/agent/connection/connect.ts) owns the socket, heartbeat and renewal. [Dispatch](../packages/agent/service.ts) selects discovery or Git reads. |
+
+The [boundary test](../tests/architecture/backend.test.ts) checks package imports including dynamic imports. The [read regression test](../tests/server/agent-reads.test.ts) exercises the same real checkout through HTTP and the injected agent reader. The [handle test](../tests/discovery/handles.test.ts) covers expiration and scope isolation.
+
 ## Refactor B — service architecture, deferred
 
 Start only after A is validated. Introduce transport-independent read operations accepting a validated target, input, scope and AbortSignal. Both Fastify and agent dispatch should call the same operation. Keep checkout authorization, error translation, generation checks and resource bounds identical. Centralize resource names, paths and response schemas in a typed registry with a server-only export when appropriate.
 
 First compare HTTP and agent responses for each resource using the same fixtures. Include malformed input, stale handles, missing targets, cancellation and session expiry. Migrate one resource family at a time, retaining the injection path until parity is established. Then retire internal HTTP injection and consolidate request lifecycle handling. Do not change the network API as part of this migration.
+
+**Known cancellation issue.** On a partially staged checkout, calling `service.read({ target, resource: 'status', query: '' }, AbortSignal.abort())` returned 200 in both a08cc40 and A. The agent discards late replies, but this does not prove the underlying read stopped. Track cancellation through [Fastify injection](../packages/server/http/agent.ts) and the Git runner in a separate fix. Test a pre-aborted call and an in-flight cancellation while another consumer shares a snapshot scan.
 
 ## Acceptance and rollback
 
