@@ -12,6 +12,7 @@ import { Badge } from './components/ui/badge'
 import { Button } from './components/ui/button'
 import { Dialog, DialogClose, DialogContent, DialogTitle } from './components/ui/dialog'
 import { Input } from './components/ui/input'
+import { ScrollArea } from './components/ui/scroll-area'
 import { Icon } from './controls'
 import { ApiError, request } from './data/api'
 import { identity, type AnyCheckout } from './data/model'
@@ -175,25 +176,29 @@ function LocalPanel({
           </Button>
         </DialogClose>
       </div>
-      <div className="lan-panel">
+      <ScrollArea>
+        <div className="lan-panel">
+          {target && (
+            <RemovalConfirmation
+              busy={busy}
+              text={forgetWarning(target)}
+              action="Forget checkout"
+              confirm={() => forgetCheckout(target)}
+              cancel={() => setForget(undefined)}
+            />
+          )}
+          {error && (
+            <p className="lan-error" role="alert">
+              {error}
+            </p>
+          )}
+          <CheckoutRows registered={local} busy={busy} open={open} onForget={setForget} />
+        </div>
+      </ScrollArea>
+      <div className="dialog-actions">
         <Button variant="default" onClick={browse} disabled={busy}>
-          <Icon name="folder" /> Browse folders
+          <Icon name="open" /> Browse folders
         </Button>
-        {target && (
-          <RemovalConfirmation
-            busy={busy}
-            text={forgetWarning(target)}
-            action="Forget checkout"
-            confirm={() => forgetCheckout(target)}
-            cancel={() => setForget(undefined)}
-          />
-        )}
-        {error && (
-          <p className="lan-error" role="alert">
-            {error}
-          </p>
-        )}
-        <CheckoutRows registered={local} busy={busy} open={open} onForget={setForget} />
       </div>
     </>
   )
@@ -244,7 +249,7 @@ function HostsPanel({
     <>
       <div className="lan-heading">
         {page !== 'hosts' && (
-          <Button variant="outline" aria-label="Back to Hosts" onClick={() => setSection('hosts')}>
+          <Button size="icon" aria-label="Back to Hosts" onClick={() => setSection('hosts')}>
             <Icon name="left" />
           </Button>
         )}
@@ -257,140 +262,143 @@ function HostsPanel({
           </Button>
         </DialogClose>
       </div>
-      <div className="lan-panel">
-        {page === 'hosts' && (
-          <>
-            <div className="lan-actions">
-              <Button variant="default" onClick={pair}>
-                <Icon name="plus" /> Add host
-              </Button>
-              <Button
-                variant="outline"
-                disabled={hosts.isFetching}
-                onClick={() => void hosts.refetch()}
-              >
-                <Icon name="refresh" /> Refresh hosts
-              </Button>
-            </div>
-            {hosts.isError || !hosts.data ? <ReadState result={hosts} label="hosts" /> : null}
-            {hosts.data?.length === 0 && <p>No paired hosts. Add a host to browse its folders.</p>}
-            <Rows>
-              {hosts.data?.map((item) => {
-                const count = checkouts.filter((checkout) => checkout.host === item.id).length
-                return (
-                  <li key={item.id}>
-                    <button
-                      className="lan-list-button"
-                      onClick={() => {
-                        setSelected(item.id)
-                        setSection('host')
-                      }}
-                    >
-                      <Icon name="host" />
-                      <div>
-                        <strong>{item.name}</strong>
-                        <small>
-                          {count} {count === 1 ? 'checkout' : 'checkouts'}
-                        </small>
-                      </div>
-                      <HostStatus host={item} />
-                      <Icon name="right" />
-                    </button>
-                  </li>
-                )
-              })}
-            </Rows>
-            <div className="lan-account">
-              <span>Signed in as {account.username}</span>
-              <Button
-                variant="outline"
-                disabled={busy}
-                onClick={() => void run(() => account.signOut())}
-              >
-                Sign out
-              </Button>
-            </div>
-            {error && (
-              <p className="lan-error" role="alert">
-                {error}
-              </p>
-            )}
-          </>
-        )}
-        {page === 'pair' && (
-          <>
-            {busy && <p role="status">Creating pairing code…</p>}
-            {error && (
-              <p className="lan-error" role="alert">
-                {error}
-              </p>
-            )}
-            {pairing && !expiry && (
-              <>
-                <p>
-                  Run this command on the machine you want to pair. Enter the fingerprint and
-                  pairing code when prompted.
+      {page === 'hosts' && (
+        <>
+          <div className="dialog-actions host-toolbar">
+            <Button variant="default" onClick={pair}>
+              <Icon name="plus" /> Add host
+            </Button>
+            <Button disabled={hosts.isFetching} onClick={() => void hosts.refetch()}>
+              <Icon name="refresh" /> Refresh hosts
+            </Button>
+          </div>
+          <ScrollArea>
+            <div className="lan-panel">
+              {hosts.isError || !hosts.data ? <ReadState result={hosts} label="hosts" /> : null}
+              {hosts.data?.length === 0 && (
+                <p>No paired hosts. Add a host to browse its folders.</p>
+              )}
+              {hosts.data?.length ? (
+                <Rows>
+                  {hosts.data?.map((item) => {
+                    const count = checkouts.filter((checkout) => checkout.host === item.id).length
+                    return (
+                      <li key={item.id}>
+                        <button
+                          className="lan-list-button"
+                          onClick={() => {
+                            setSelected(item.id)
+                            setSection('host')
+                          }}
+                        >
+                          <Icon name="host" />
+                          <div>
+                            <strong>{item.name}</strong>
+                            <small>
+                              {count} {count === 1 ? 'checkout' : 'checkouts'}
+                            </small>
+                          </div>
+                          <HostStatus online={item.online} />
+                          <Icon name="right" />
+                        </button>
+                      </li>
+                    )
+                  })}
+                </Rows>
+              ) : null}
+              {error && (
+                <p className="lan-error" role="alert">
+                  {error}
                 </p>
-                <dl className="lan-details">
-                  <dt>Command</dt>
-                  <dd>
-                    <code>forkette-agent pair --gateway {pairing.gateway}</code>
-                  </dd>
-                  <dt>Trusted issuer fingerprint</dt>
-                  <dd>
-                    <code>{pairing.fingerprint}</code>
-                  </dd>
-                  <dt>Pairing code</dt>
-                  <dd>
-                    <code>{pairing.code}</code>
-                  </dd>
-                  <dt>Expires</dt>
-                  <dd>
-                    <time dateTime={pairing.expiresAt}>
-                      {new Date(pairing.expiresAt).toLocaleTimeString()}
-                    </time>
-                  </dd>
-                </dl>
-                <Button
-                  variant="default"
-                  onClick={() => {
-                    setPairing(undefined)
-                    setSection('hosts')
-                    void hosts.refetch()
-                  }}
-                >
-                  Done
-                </Button>
-              </>
-            )}
-            {!busy && (expiry || error) && (
-              <>
-                {expiry && <p>This pairing code has expired.</p>}
-                <Button variant="outline" onClick={pair}>
-                  Create a new code
-                </Button>
-              </>
-            )}
-          </>
-        )}
-        {page === 'host' && host && (
-          <HostDetail
-            key={host.id}
-            {...{ account, host, registered, remove, open }}
-            refresh={() => void hosts.refetch()}
-            browse={() => browse(host.id)}
-          />
-        )}
-      </div>
+              )}
+            </div>
+          </ScrollArea>
+          <div className="dialog-actions lan-account">
+            <span>Signed in as {account.username}</span>
+            <Button disabled={busy} onClick={() => void run(() => account.signOut())}>
+              Sign out
+            </Button>
+          </div>
+        </>
+      )}
+      {page === 'pair' && (
+        <>
+          <ScrollArea>
+            <div className="lan-panel">
+              {busy && <p role="status">Creating pairing code…</p>}
+              {error && (
+                <p className="lan-error" role="alert">
+                  {error}
+                </p>
+              )}
+              {pairing && !expiry && (
+                <>
+                  <p>
+                    Run this command on the machine you want to pair. Enter the fingerprint and
+                    pairing code when prompted.
+                  </p>
+                  <dl className="lan-details">
+                    <dt>Command</dt>
+                    <dd>
+                      <code>forkette-agent pair --gateway {pairing.gateway}</code>
+                    </dd>
+                    <dt>Trusted issuer fingerprint</dt>
+                    <dd>
+                      <code>{pairing.fingerprint}</code>
+                    </dd>
+                    <dt>Pairing code</dt>
+                    <dd className="pairing-code">
+                      <code>{pairing.code}</code>
+                      <time dateTime={pairing.expiresAt}>
+                        Expires at {new Date(pairing.expiresAt).toLocaleTimeString()}
+                      </time>
+                    </dd>
+                  </dl>
+                </>
+              )}
+              {!busy && expiry && <p>This pairing code has expired.</p>}
+            </div>
+          </ScrollArea>
+          {pairing && !expiry && (
+            <div className="dialog-actions">
+              <Button
+                variant="default"
+                onClick={() => {
+                  setPairing(undefined)
+                  setSection('hosts')
+                  void hosts.refetch()
+                }}
+              >
+                Done
+              </Button>
+            </div>
+          )}
+          {!busy && (expiry || error) && (
+            <div className="dialog-actions">
+              <Button variant="outline" onClick={pair}>
+                Create a new code
+              </Button>
+            </div>
+          )}
+        </>
+      )}
+      {page === 'host' && host && (
+        <HostDetail
+          key={host.id}
+          {...{ account, host, registered, remove, open }}
+          refresh={() => void hosts.refetch()}
+          browse={() => browse(host.id)}
+        />
+      )}
     </>
   )
 }
 
-function HostStatus({ host }: { host: Host }) {
+export function HostStatus({ online }: { online: boolean }) {
   return (
     <Badge className="lan-status" variant="outline">
-      <span className={'dot' + (host.online ? '' : ' offline')} />
-      {host.online ? 'Connected' : 'Offline'}
+      <span className={online ? 'dot' : 'dot offline'} />
+      {online ? 'Connected' : 'Offline'}
     </Badge>
   )
 }
@@ -443,42 +451,46 @@ function RemovalConfirmation({
   )
 }
 
-function CheckoutRows({
+export function CheckoutRows({
   registered,
   busy,
   open,
   onForget,
 }: {
   registered: AnyCheckout[]
-  busy: boolean
+  busy?: boolean
   open: RepositoryActions['open']
-  onForget: (item: AnyCheckout) => void
+  onForget?: (item: AnyCheckout) => void
 }) {
   return (
     <>
-      <h3>Registered checkouts</h3>
+      {onForget && <h3>Registered checkouts</h3>}
       {registered.length === 0 && <p>No checkouts registered.</p>}
-      <Rows>
-        {registered.map((item) => (
-          <li key={identity(item)} className="lan-row-actions">
-            <button className="lan-list-button" onClick={() => open(item)} disabled={busy}>
-              <Icon name="open" />
-              <div>
-                <strong>{item.name}</strong>
-                <small>{item.path}</small>
-              </div>
-            </button>
-            <Button
-              variant="outline"
-              disabled={busy}
-              aria-label={'Forget ' + item.path}
-              onClick={() => onForget(item)}
-            >
-              Forget
-            </Button>
-          </li>
-        ))}
-      </Rows>
+      {registered.length > 0 && (
+        <Rows>
+          {registered.map((item) => (
+            <li key={identity(item)} className={onForget ? 'lan-row-actions' : undefined}>
+              <button className="lan-list-button" onClick={() => open(item)} disabled={busy}>
+                <Icon name="open" />
+                <div>
+                  <strong>{item.name}</strong>
+                  <small>{item.path}</small>
+                </div>
+                {!onForget && <Icon name="right" />}
+              </button>
+              {onForget && (
+                <Button
+                  disabled={busy}
+                  aria-label={'Forget ' + item.path}
+                  onClick={() => onForget(item)}
+                >
+                  Forget
+                </Button>
+              )}
+            </li>
+          ))}
+        </Rows>
+      )}
     </>
   )
 }
@@ -543,30 +555,64 @@ function HostDetail({
 
   return (
     <>
-      <div className="lan-actions">
-        <HostStatus host={host} />
-        <span className="lan-muted">
-          {host.lastContact
-            ? 'Last contact ' + new Date(host.lastContact).toLocaleString()
-            : 'No contact yet'}
-        </span>
-      </div>
-      <div className="lan-actions">
-        <Button variant="default" disabled={!host.online || busy} onClick={browse}>
-          <Icon name="folder" /> Browse folders
-        </Button>
+      <ScrollArea>
+        <div className="lan-panel">
+          <div className="lan-actions">
+            <HostStatus online={host.online} />
+            <span className="lan-muted">
+              {host.lastContact
+                ? 'Last contact ' + new Date(host.lastContact).toLocaleString()
+                : 'No contact yet'}
+            </span>
+          </div>
+          {rename && (
+            <form className="lan-inline-form" onSubmit={saveName}>
+              <label htmlFor="host-name">Host name</label>
+              <Input
+                id="host-name"
+                name="name"
+                defaultValue={host.name}
+                maxLength={80}
+                autoFocus
+                required
+              />
+              <Button variant="default" disabled={busy} type="submit">
+                Save name
+              </Button>
+            </form>
+          )}
+          {confirm && (
+            <RemovalConfirmation
+              busy={busy}
+              text={
+                confirm.checkout
+                  ? forgetWarning(confirm.checkout)
+                  : 'Revoke access for ' +
+                    host.name +
+                    ' and close its tabs? The agent must pair again before it can reconnect.'
+              }
+              action={confirm.checkout ? 'Forget checkout' : 'Confirm revoke'}
+              confirm={confirmRemoval}
+              cancel={() => setConfirm(undefined)}
+            />
+          )}
+          {error && (
+            <p className="lan-error" role="alert">
+              {error}
+            </p>
+          )}
+          <CheckoutRows
+            {...{ registered, busy, open }}
+            onForget={(item) => {
+              setConfirm({ checkout: item })
+              setRename(false)
+            }}
+          />
+        </div>
+      </ScrollArea>
+      <div className="dialog-actions">
         <Button
-          variant="outline"
-          disabled={busy}
-          onClick={() => {
-            setRename(!rename)
-            setConfirm(undefined)
-          }}
-        >
-          Rename
-        </Button>
-        <Button
-          variant="outline"
+          className="revoke-host"
           disabled={busy}
           onClick={() => {
             setConfirm({})
@@ -575,50 +621,19 @@ function HostDetail({
         >
           Revoke host
         </Button>
+        <Button
+          disabled={busy}
+          onClick={() => {
+            setRename(!rename)
+            setConfirm(undefined)
+          }}
+        >
+          Rename
+        </Button>
+        <Button variant="default" disabled={!host.online || busy} onClick={browse}>
+          <Icon name="open" /> Browse folders
+        </Button>
       </div>
-      {rename && (
-        <form className="lan-inline-form" onSubmit={saveName}>
-          <label htmlFor="host-name">Host name</label>
-          <Input
-            id="host-name"
-            name="name"
-            defaultValue={host.name}
-            maxLength={80}
-            autoFocus
-            required
-          />
-          <Button variant="default" disabled={busy} type="submit">
-            Save name
-          </Button>
-        </form>
-      )}
-      {confirm && (
-        <RemovalConfirmation
-          busy={busy}
-          text={
-            confirm.checkout
-              ? forgetWarning(confirm.checkout)
-              : 'Revoke access for ' +
-                host.name +
-                ' and close its tabs? The agent must pair again before it can reconnect.'
-          }
-          action={confirm.checkout ? 'Forget checkout' : 'Confirm revoke'}
-          confirm={confirmRemoval}
-          cancel={() => setConfirm(undefined)}
-        />
-      )}
-      {error && (
-        <p className="lan-error" role="alert">
-          {error}
-        </p>
-      )}
-      <CheckoutRows
-        {...{ registered, busy, open }}
-        onForget={(item) => {
-          setConfirm({ checkout: item })
-          setRename(false)
-        }}
-      />
     </>
   )
 }

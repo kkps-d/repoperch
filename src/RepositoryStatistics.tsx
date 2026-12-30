@@ -1,9 +1,10 @@
-import { useEffect, useState, type CSSProperties } from 'react'
+import { useEffect, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { statisticsQuerySchema, type Statistics, type StatisticsQuery } from '@forkette/contracts'
 import { Button } from './components/ui/button'
 import { Input } from './components/ui/input'
+import { ScrollArea } from './components/ui/scroll-area'
 import { targetKey } from './data/queries'
 import type { LiveCheckout } from './data/model'
 import { ReadState } from './ReadState'
@@ -158,34 +159,18 @@ function Contributors({ contributors }: Pick<Statistics, 'contributors'>) {
 }
 
 function TopContributors({ series, total }: { series: Series[]; total: number }) {
-  let offset = 0
-  const sectors = series.map(({ count }, index) => {
-    const start = offset
-    offset += count
-    return `${colors[index]} ${(start / total) * 100}% ${(offset / total) * 100}%`
-  })
   return (
-    <div className="statistics-share">
-      <div
-        className="statistics-donut"
-        style={{ '--sectors': sectors.join(', ') } as CSSProperties}
-        aria-hidden="true"
-      >
-        <div>
-          <strong>{formatCount.format(total)}</strong>
-          <span>{total === 1 ? 'Commit' : 'Commits'}</span>
-        </div>
-      </div>
-      <ul className="statistics-shares">
-        {series.map(({ name, count }, index) => (
-          <li key={index}>
-            <Swatch index={index} />
-            <span title={name}>{name}</span>
-            <strong>{formatPercent.format(count / total)}</strong>
-          </li>
-        ))}
-      </ul>
-    </div>
+    <ul className="statistics-shares">
+      {series.map(({ name, count }, index) => (
+        <li key={index}>
+          <span title={name}>{name}</span>
+          <span className="statistics-track" aria-hidden="true">
+            <span style={{ background: colors[index], width: `${(count / total) * 100}%` }} />
+          </span>
+          <strong>{formatPercent.format(count / total)}</strong>
+        </li>
+      ))}
+    </ul>
   )
 }
 
@@ -211,10 +196,7 @@ function Charts({ data, filterKey }: { data: Statistics; filterKey: string }) {
     <div className="statistics-cards">
       <section className="statistics-card" aria-labelledby="statistics-months">
         <div className="statistics-card-heading">
-          <div>
-            <h3 id="statistics-months">Commits per month</h3>
-            <p>Months with commits</p>
-          </div>
+          <h3 id="statistics-months">Commits per month</h3>
           <span className="statistics-total" aria-live="polite">
             {commitCount(data.total)}
           </span>
@@ -292,10 +274,7 @@ export function RepositoryStatistics({ target }: { target: LiveCheckout }) {
   }, [result.isFetching])
 
   return (
-    <div className="statistics-body">
-      <p className="statistics-path" title={target.path}>
-        {target.path}
-      </p>
+    <>
       <div className="statistics-filters">
         <form
           onSubmit={(event) => {
@@ -327,7 +306,7 @@ export function RepositoryStatistics({ target }: { target: LiveCheckout }) {
             </Button>
             <Button
               size="default"
-              variant="outline"
+              variant="ghost"
               type="button"
               onClick={() => {
                 setFilter(allDates)
@@ -346,34 +325,40 @@ export function RepositoryStatistics({ target }: { target: LiveCheckout }) {
               : 'Enter a valid date with a four-digit year.'}
           </p>
         )}
-        <p className="statistics-scope">All Commits · Author dates in UTC</p>
       </div>
-      {result.data?.shallow && (
-        <p className="statistics-notice" role="status">
-          Only commits available in this shallow checkout are counted.
-        </p>
-      )}
-      {(result.isError || (!result.data && busy)) && (
-        <ReadState result={result} label="repository statistics" />
-      )}
-      {result.data && (
-        <>
-          {busy && (
-            <p className="statistics-scope" role="status">
-              Updating statistics…
+      <ScrollArea>
+        <div className="statistics-body">
+          <p className="statistics-scope" title={target.path}>
+            {target.path} · All Commits · Author dates in UTC
+          </p>
+          {result.data?.shallow && (
+            <p className="statistics-notice" role="status">
+              Only commits available in this shallow checkout are counted.
             </p>
           )}
-          {result.data.total ? (
-            <Charts data={result.data} filterKey={JSON.stringify(filter)} />
-          ) : (
-            <p className="statistics-empty" role="status">
-              {result.data.bounds
-                ? 'No commits in this date range.'
-                : 'No commits in this repository.'}
-            </p>
+          {(result.isError || (!result.data && busy)) && (
+            <ReadState result={result} label="repository statistics" />
           )}
-        </>
-      )}
-    </div>
+          {result.data && (
+            <>
+              {busy && (
+                <p className="statistics-scope" role="status">
+                  Updating statistics…
+                </p>
+              )}
+              {result.data.total ? (
+                <Charts data={result.data} filterKey={JSON.stringify(filter)} />
+              ) : (
+                <p className="statistics-empty" role="status">
+                  {result.data.bounds
+                    ? 'No commits in this date range.'
+                    : 'No commits in this repository.'}
+                </p>
+              )}
+            </>
+          )}
+        </div>
+      </ScrollArea>
+    </>
   )
 }

@@ -1,10 +1,11 @@
 .popup.clone-groups {
-  width: min(720px, 95vw);
+  width: min(586px, 95vw);
 }
 .clone-groups fieldset {
   min-width: 0;
   border: 0;
   margin: 0;
+  gap: 10px;
 }
 .clone-groups section,
 .clone-card,
@@ -15,14 +16,22 @@
   overflow-wrap: anywhere;
 }
 .clone-card {
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  padding: 12px;
+  border: 1px solid var(--input);
+  border-radius: 6px;
+  padding: 10px;
   background: var(--card);
 }
-.clone-member + .clone-member {
+.clone-card:has(.clone-member) {
+  padding: 0;
+  gap: 0;
+}
+.clone-member,
+.clone-compare-actions {
+  padding: 10px;
+}
+.clone-member + .clone-member,
+.clone-compare-actions {
   border-top: 1px solid var(--border);
-  padding-top: 8px;
 }
 .clone-actions {
   display: flex;
@@ -30,16 +39,45 @@
   flex-wrap: wrap;
   gap: 8px;
 }
-.clone-actions > :not(button) {
+.clone-actions > :not(button, svg) {
   flex: 1 1 180px;
   min-width: 0;
 }
 .clone-actions > select {
   max-width: 100%;
   text-overflow: ellipsis;
+  height: 30px;
+  font-size: 12px;
+  border-radius: 5px;
+}
+.clone-member .clone-actions > select {
+  flex: 0 1 180px;
+}
+.clone-groups .lan-panel > section > .clone-actions > select {
+  flex-basis: 150px;
+}
+.clone-actions > strong {
+  font-weight: 550;
+}
+.clone-actions button {
+  min-height: 30px;
+}
+.clone-compare-actions {
+  justify-content: flex-end;
+}
+.clone-compare-actions > small:has(~ select) {
+  flex-basis: 100%;
+}
+.clone-compare-actions > small {
+  flex-basis: 180px;
+}
+@media (max-width: 480px) {
+  .clone-groups .lan-panel > section > .clone-actions > select,
+  .clone-member .clone-actions > select {
+    flex: 1 1 100%;
+  }
 }
 .clone-actions > small,
-.clone-actions > code,
 .clone-groups summary {
   color: var(--muted-foreground);
 }

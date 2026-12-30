@@ -9,6 +9,7 @@ import {
 import { Button } from './components/ui/button'
 import { Dialog, DialogClose, DialogContent, DialogTitle } from './components/ui/dialog'
 import { NativeSelect } from './components/ui/native-select'
+import { ScrollArea } from './components/ui/scroll-area'
 import { Icon } from './controls'
 import { identity, type AnyCheckout } from './data/model'
 import {
@@ -112,135 +113,144 @@ export function CloneGroupsDialog({
             </Button>
           </DialogClose>
         </div>
-        <fieldset className="lan-panel" disabled={busy || loading}>
-          {(error || readError) && (
-            <p className="lan-error" role="alert">
-              {error || readError}
-            </p>
-          )}
-          {groups.groups.map((group) => (
-            <LinkedGroup
-              key={group.id}
-              {...{ group, repos, observations, describe, compare }}
-              update={(item, changes) =>
-                void submit({
-                  ...groups,
-                  groups: groups.groups.map((candidate) =>
-                    candidate === group
-                      ? {
-                          ...group,
-                          members: group.members.map((current) =>
-                            current === item ? { ...current, ...changes } : current,
-                          ),
-                        }
-                      : candidate,
-                  ),
-                })
-              }
-              remove={(item) => void submit(unlink(groups, item))}
-            />
-          ))}
-          {proposed.length > 0 && (
-            <section>
-              <h3>Suggested matches</h3>
-              <p>Check that both clones track the same project before linking them.</p>
-              {proposed.map((pair) => (
-                <div key={JSON.stringify(pair)} className="clone-card">
-                  {pair.map((item) => (
-                    <div key={cloneRepoKey(item)}>
-                      {describe(item)} · {item.remote}
+        <ScrollArea>
+          <fieldset className="lan-panel" disabled={busy || loading}>
+            {(error || readError) && (
+              <p className="lan-error" role="alert">
+                {error || readError}
+              </p>
+            )}
+            {groups.groups.length > 0 && <h3>Linked repositories</h3>}
+            {groups.groups.map((group) => (
+              <LinkedGroup
+                key={group.id}
+                {...{ group, repos, observations, describe, compare }}
+                update={(item, changes) =>
+                  void submit({
+                    ...groups,
+                    groups: groups.groups.map((candidate) =>
+                      candidate === group
+                        ? {
+                            ...group,
+                            members: group.members.map((current) =>
+                              current === item ? { ...current, ...changes } : current,
+                            ),
+                          }
+                        : candidate,
+                    ),
+                  })
+                }
+                remove={(item) => void submit(unlink(groups, item))}
+              />
+            ))}
+            {proposed.length > 0 && (
+              <section>
+                <h3>Suggested matches</h3>
+                <p>Check that both clones track the same project before linking them.</p>
+                {proposed.map((pair) => (
+                  <div key={JSON.stringify(pair)} className="clone-card">
+                    <div className="clone-actions">
+                      <strong>{describe(pair[0])}</strong>
+                      <Icon name="swap" />
+                      <strong>{describe(pair[1])}</strong>
                     </div>
-                  ))}
+                    <div className="clone-actions">
+                      <small>
+                        {pair[0].remote} · {pair[0].match}
+                      </small>
+                      <Button
+                        onClick={() =>
+                          void submit({ ...groups, dismissed: [...groups.dismissed, pair] })
+                        }
+                      >
+                        Dismiss
+                      </Button>
+                      <Button variant="outline" onClick={() => void submit(link(groups, pair))}>
+                        Link
+                      </Button>
+                    </div>
+                  </div>
+                ))}
+              </section>
+            )}
+            <section>
+              <h3>Link manually</h3>
+              {list.length < 2 ? (
+                <p>Register two repositories to link their clones.</p>
+              ) : (
+                <>
                   <div className="clone-actions">
-                    <code>{pair[0].match}</code>
-                    <Button
-                      onClick={() =>
-                        void submit({ ...groups, dismissed: [...groups.dismissed, pair] })
-                      }
+                    <NativeSelect
+                      aria-label="First repository"
+                      value={first}
+                      onChange={(event) => setFirst(event.target.value)}
                     >
-                      Dismiss
-                    </Button>
-                    <Button variant="outline" onClick={() => void submit(link(groups, pair))}>
-                      Link
+                      <option value="">First repository</option>
+                      {list.map((repo) => (
+                        <option key={repo.key} value={repo.key}>
+                          {label(repo)}
+                        </option>
+                      ))}
+                    </NativeSelect>
+                    <NativeSelect
+                      aria-label="Second repository"
+                      value={second}
+                      onChange={(event) => setSecond(event.target.value)}
+                    >
+                      <option value="">Second repository</option>
+                      {list.map((repo) => (
+                        <option
+                          key={repo.key}
+                          value={repo.key}
+                          disabled={
+                            !!left && !canLink(groups, left.checkouts[0], repo.checkouts[0])
+                          }
+                        >
+                          {label(repo)}
+                        </option>
+                      ))}
+                    </NativeSelect>
+                    <Button variant="outline" disabled={!canConnect} onClick={manualLink}>
+                      Link repositories
                     </Button>
                   </div>
-                </div>
-              ))}
+                  {left && right && !canConnect && (
+                    <p>Select a different repository outside the linked group.</p>
+                  )}
+                  {list.some(
+                    (repo) => new Set(repo.observation?.remotes.map(({ name }) => name)).size > 1,
+                  ) && (
+                    <details>
+                      <summary>Choose fetch remotes for suggestions</summary>
+                      {list.map((repo) => {
+                        const names = [
+                          ...new Set(repo.observation?.remotes.map(({ name }) => name)),
+                        ]
+                        if (names.length < 2) return null
+                        return (
+                          <label key={repo.key} className="clone-actions">
+                            <span>{label(repo)}</span>
+                            <NativeSelect
+                              value={remoteNames[repo.key] ?? ''}
+                              onChange={(event) =>
+                                setRemoteNames({ ...remoteNames, [repo.key]: event.target.value })
+                              }
+                            >
+                              <option value="">Automatic</option>
+                              {names.map((name) => (
+                                <option key={name}>{name}</option>
+                              ))}
+                            </NativeSelect>
+                          </label>
+                        )
+                      })}
+                    </details>
+                  )}
+                </>
+              )}
             </section>
-          )}
-          <section>
-            <h3>Link manually</h3>
-            {list.length < 2 ? (
-              <p>Register two repositories to link their clones.</p>
-            ) : (
-              <>
-                <div className="clone-actions">
-                  <NativeSelect
-                    aria-label="First repository"
-                    value={first}
-                    onChange={(event) => setFirst(event.target.value)}
-                  >
-                    <option value="">First repository</option>
-                    {list.map((repo) => (
-                      <option key={repo.key} value={repo.key}>
-                        {label(repo)}
-                      </option>
-                    ))}
-                  </NativeSelect>
-                  <NativeSelect
-                    aria-label="Second repository"
-                    value={second}
-                    onChange={(event) => setSecond(event.target.value)}
-                  >
-                    <option value="">Second repository</option>
-                    {list.map((repo) => (
-                      <option
-                        key={repo.key}
-                        value={repo.key}
-                        disabled={!!left && !canLink(groups, left.checkouts[0], repo.checkouts[0])}
-                      >
-                        {label(repo)}
-                      </option>
-                    ))}
-                  </NativeSelect>
-                  <Button variant="outline" disabled={!canConnect} onClick={manualLink}>
-                    Link repositories
-                  </Button>
-                </div>
-                {left && right && !canConnect && (
-                  <p>Select a different repository outside the linked group.</p>
-                )}
-                {list.some(
-                  (repo) => new Set(repo.observation?.remotes.map(({ name }) => name)).size > 1,
-                ) && (
-                  <details>
-                    <summary>Choose fetch remotes for suggestions</summary>
-                    {list.map((repo) => {
-                      const names = [...new Set(repo.observation?.remotes.map(({ name }) => name))]
-                      if (names.length < 2) return null
-                      return (
-                        <label key={repo.key} className="clone-actions">
-                          <span>{label(repo)}</span>
-                          <NativeSelect
-                            value={remoteNames[repo.key] ?? ''}
-                            onChange={(event) =>
-                              setRemoteNames({ ...remoteNames, [repo.key]: event.target.value })
-                            }
-                          >
-                            <option value="">Automatic</option>
-                            {names.map((name) => (
-                              <option key={name}>{name}</option>
-                            ))}
-                          </NativeSelect>
-                        </label>
-                      )
-                    })}
-                  </details>
-                )}
-              </>
-            )}
-          </section>
-        </fieldset>
+          </fieldset>
+        </ScrollArea>
       </DialogContent>
     </Dialog>
   )
@@ -273,6 +283,12 @@ function LinkedGroup({
   const keys = group.members.map(cloneRepoKey)
   const left = checkout(keys.includes(first) ? first : keys[0])
   const right = checkout(keys.includes(second) ? second : keys[1])
+  const firstMember = group.members[0]
+  const sharedRemote =
+    firstMember.match &&
+    group.members.every(
+      (item) => item.match === firstMember.match && item.remote === firstMember.remote,
+    )
   return (
     <section className="clone-card">
       {group.members.map((item) => {
@@ -286,6 +302,7 @@ function LinkedGroup({
         return (
           <div className="clone-member" key={key}>
             <div className="clone-actions">
+              <Icon name="host" />
               <strong>{describe(item)}</strong>
               <Button onClick={() => remove(item)} aria-label={'Unlink ' + describe(item)}>
                 Unlink
@@ -318,7 +335,9 @@ function LinkedGroup({
                   <option key={branch}>{branch}</option>
                 ))}
               </NativeSelect>
-              <small>{item.match ? item.remote + ' · ' + item.match : 'Manual link'}</small>
+              {!sharedRemote && (
+                <small>{item.match ? item.remote + ' · ' + item.match : 'Manual link'}</small>
+              )}
             </div>
             {changed && (
               <div className="clone-actions">
@@ -342,7 +361,12 @@ function LinkedGroup({
           </div>
         )
       })}
-      <div className="clone-actions">
+      <div className="clone-actions clone-compare-actions">
+        {sharedRemote && (
+          <small>
+            {firstMember.remote} · {firstMember.match}
+          </small>
+        )}
         {group.members.length > 2 && (
           <>
             <NativeSelect

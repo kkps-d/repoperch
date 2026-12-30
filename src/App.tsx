@@ -2,7 +2,22 @@ import { pruneLocalClones, useClones } from './useClones'
 import { demoGraph } from './data/clones'
 import { CloneGroupsDialog } from './CloneGroups'
 import { CloneMenu, CompareClones, Repositories } from './CloneViews'
-import { GitCompareArrows, PanelsTopLeft, GitFork, FolderGit2 } from 'lucide-react'
+import {
+  ChartColumn,
+  ChevronLeft,
+  ChevronRight,
+  FilePenLine,
+  FlaskConical,
+  FolderGit2,
+  GitCompareArrows,
+  GitFork,
+  PanelsTopLeft,
+  Pause,
+  Play,
+  RotateCcw,
+  Unplug,
+  UserRound,
+} from 'lucide-react'
 import type {
   Checkout as RegisteredCheckout,
   Host,
@@ -70,7 +85,7 @@ import { ReadState, EmptyInventory } from './ReadState'
 import { FileTools } from './Timeline'
 import { Inspector, Review } from './Review'
 import { checkout, checkoutFeatures, readHosts } from './data/live'
-import { HostsDialog } from './Hosts'
+import { CheckoutRows, HostsDialog, HostStatus } from './Hosts'
 import { workspaceKey, type Account } from './Session'
 import './style.css'
 
@@ -1850,7 +1865,12 @@ function Workspace({
             if (opener?.isConnected && document.activeElement === document.body) opener.focus()
           }}
         >
-          <div className={panel === 'Repository Statistics' ? 'statistics-header' : 'header'}>
+          <div className="header">
+            {panel === 'Scenarios' && (
+              <Button aria-label="Back to More" onClick={() => show('More')}>
+                <ChevronLeft size={16} />
+              </Button>
+            )}
             <DialogTitle asChild>
               {panel === 'Repository Statistics' ? (
                 <h2>Repository Statistics</h2>
@@ -1961,150 +1981,200 @@ function Workspace({
           )}
           {panel === 'Repository' && (
             <>
-              <p>
-                {label} · {branch}
-              </p>
-              {head && head.kind !== 'unborn' && <p>{head.oid}</p>}
-              <p>{target.path}</p>
-              <Button onClick={() => navigator.clipboard.writeText(target.path)}>
-                Copy host path
-              </Button>
-              {target.live && target.statisticsEnabled && (
-                <Button onClick={() => show('Repository Statistics')}>Repository Statistics…</Button>
-              )}
+              <ScrollArea>
+                <dl className="repository-details">
+                  <dt>Checkout</dt>
+                  <dd>
+                    {hostName(target.host)} / <strong>{target.name}</strong>
+                  </dd>
+                  <dt>Branch</dt>
+                  <dd>
+                    <Icon name="branch" /> {branch}
+                  </dd>
+                  {head && head.kind !== 'unborn' && (
+                    <>
+                      <dt>HEAD</dt>
+                      <dd>
+                        <code>{head.oid}</code>
+                      </dd>
+                    </>
+                  )}
+                  <dt>Host path</dt>
+                  <dd>
+                    <code>{target.path}</code>
+                  </dd>
+                </dl>
+              </ScrollArea>
+              <div className="dialog-actions">
+                <Button onClick={() => navigator.clipboard.writeText(target.path)}>
+                  <Icon name="copy" /> Copy host path
+                </Button>
+                {target.live && target.statisticsEnabled && (
+                  <Button variant="outline" onClick={() => show('Repository Statistics')}>
+                    <ChartColumn size={16} /> Repository Statistics…
+                  </Button>
+                )}
+              </div>
             </>
           )}
           {panel === 'Repository Statistics' && target.live && (
             <RepositoryStatistics key={checkoutKey} target={target} />
           )}
-          {panel === 'Hosts' &&
-            [...new Set(targets.map((t) => t.host))].map((host) => (
-              <div key={host}>
-                <p>
-                  {host} · {offline && host === demo?.host ? 'Offline' : 'Connected'}
-                </p>
-                {targets.map(
-                  (item, index) =>
-                    item.host === host && (
-                      <Button key={index} onClick={() => open(index)}>
-                        {item.name}
-                        <span>{item.path}</span>
-                      </Button>
-                    ),
+          {panel === 'Hosts' && (
+            <ScrollArea>
+              <div className="lan-panel">
+                {[...new Set(targets.map((t) => t.host))].map((host) => (
+                  <section key={host}>
+                    <div className="lan-actions">
+                      <Icon name="host" /> <strong>{host}</strong>
+                      <HostStatus online={!offline || host !== demo?.host} />
+                    </div>
+                    <CheckoutRows
+                      registered={targets.filter((item) => item.host === host)}
+                      open={(item) => open(targets.indexOf(item))}
+                    />
+                  </section>
+                ))}
+              </div>
+            </ScrollArea>
+          )}
+          {panel === 'More' && (
+            <ScrollArea>
+              <div className="dialog-menu">
+                {narrow && !standalone && (
+                  <Button onClick={() => show('Open')}>
+                    <Icon name="open" /> Open
+                  </Button>
+                )}
+                {narrow && !overview && !comparing && (
+                  <Button
+                    onClick={() => {
+                      setPanel('')
+                      void refresh()
+                    }}
+                  >
+                    <Icon name="refresh" /> Refresh
+                  </Button>
+                )}
+                {narrow && canFind && (
+                  <Button
+                    onClick={() => {
+                      setPanel('')
+                      find()
+                    }}
+                  >
+                    <Icon name="find" /> Find
+                  </Button>
+                )}
+                {narrow && !standalone && (
+                  <Button
+                    onClick={() => {
+                      if (openHosts) {
+                        setPanel('')
+                        openHosts()
+                      } else show('Hosts')
+                    }}
+                  >
+                    <Icon name="host" /> Hosts
+                  </Button>
+                )}
+                {target.live && (
+                  <Button onClick={() => show('Gravatar')}>
+                    <UserRound size={16} /> Gravatar
+                  </Button>
+                )}
+                <Button onClick={reset}>
+                  <PanelsTopLeft size={16} /> Reset layout
+                </Button>
+                {demo && (
+                  <Button onClick={() => show('Scenarios')}>
+                    <FlaskConical size={16} /> Mock scenarios <ChevronRight size={16} />
+                  </Button>
                 )}
               </div>
-            ))}
-          {panel === 'More' && (
-            <>
-              {narrow && !standalone && <Button onClick={() => show('Open')}>Open</Button>}
-              {narrow && !overview && !comparing && (
-                <Button
-                  onClick={() => {
-                    setPanel('')
-                    void refresh()
-                  }}
-                >
-                  Refresh
-                </Button>
-              )}
-              {narrow && canFind && (
-                <Button
-                  onClick={() => {
-                    setPanel('')
-                    find()
-                  }}
-                >
-                  Find
-                </Button>
-              )}
-              {narrow && !standalone && (
-                <Button
-                  onClick={() => {
-                    if (openHosts) {
-                      setPanel('')
-                      openHosts()
-                    } else show('Hosts')
-                  }}
-                >
-                  Hosts
-                </Button>
-              )}
-              {target.live && <Button onClick={() => show('Gravatar')}>Gravatar</Button>}
-              <Button onClick={reset}>Reset layout</Button>
-              {demo && <Button onClick={() => show('Scenarios')}>Mock scenarios</Button>}
-            </>
+            </ScrollArea>
           )}
           {panel === 'Gravatar' && (
-            <>
-              <p>
-                Show author pictures in All Commits and Commit details. Your browser sends a hash
-                of each author’s email to Gravatar for the checkouts you review in this workspace.
-              </p>
-              {target.live && !target.avatarsEnabled && (
-                <p>Update this host’s agent to enable Gravatar lookups.</p>
-              )}
-              <Button
-                role="switch"
-                aria-label="Use Gravatar"
-                aria-checked={gravatar.enabled}
-                onClick={gravatar.toggle}
-              >
-                Use Gravatar <span>{gravatar.enabled ? 'On' : 'Off'}</span>
-              </Button>
-            </>
+            <ScrollArea>
+              <div className="gravatar-settings">
+                <Button
+                  role="switch"
+                  aria-label="Use Gravatar"
+                  aria-checked={gravatar.enabled}
+                  onClick={gravatar.toggle}
+                >
+                  Use Gravatar <span>{gravatar.enabled ? 'On' : 'Off'}</span>
+                </Button>
+                <p>
+                  Show author pictures in All Commits and Commit details. Your browser sends a hash
+                  of each author’s email to Gravatar for the checkouts you review in this workspace.
+                </p>
+                {target.live && !target.avatarsEnabled && (
+                  <p>Update this host’s agent to enable Gravatar lookups.</p>
+                )}
+              </div>
+            </ScrollArea>
           )}
           {demo && panel === 'Scenarios' && (
             <>
-              <Button
-                onClick={() => {
-                  if (!simulate) {
-                    demo.reset()
-                    observe()
-                    openChanges(demo.target)
-                  }
-                  setSimulate(!simulate)
-                  setPanel('')
-                }}
-              >
-                {simulate ? 'Pause simulated updates' : 'Simulate live agent edits'}
-              </Button>
-              {demo.actions.map((action) => (
+              <ScrollArea>
+                <div className="dialog-menu">
+                  <Button
+                    onClick={() => {
+                      if (!simulate) {
+                        demo.reset()
+                        observe()
+                        openChanges(demo.target)
+                      }
+                      setSimulate(!simulate)
+                      setPanel('')
+                    }}
+                  >
+                    {simulate ? <Pause size={16} /> : <Play size={16} />}
+                    {simulate ? 'Pause simulated updates' : 'Simulate live agent edits'}
+                  </Button>
+                  {demo.actions.map((action, index) => (
+                    <Button
+                      key={action.name}
+                      onClick={() => {
+                        setSimulate(false)
+                        action.run()
+                        void client.invalidateQueries({
+                          queryKey: workingQuery(targets[demo.target]).queryKey,
+                        })
+                        openChanges(demo.target)
+                      }}
+                    >
+                      {index === 0 ? <FilePenLine size={16} /> : <Icon name="changes" />}
+                      {action.name}
+                    </Button>
+                  ))}
+                  <Button
+                    onClick={() => {
+                      setOffline(!offline)
+                      setPanel('')
+                    }}
+                  >
+                    <Unplug size={16} /> {offline ? 'Reconnect' : 'Disconnect'} {demo.host}
+                  </Button>
+                </div>
+              </ScrollArea>
+              <div className="dialog-actions">
                 <Button
-                  key={action.name}
                   onClick={() => {
                     setSimulate(false)
-                    action.run()
+                    demo.reset()
+                    setOffline(false)
+                    setPagesById({})
                     void client.invalidateQueries({
                       queryKey: workingQuery(targets[demo.target]).queryKey,
                     })
-                    openChanges(demo.target)
+                    reset()
                   }}
                 >
-                  {action.name}
+                  <RotateCcw size={16} /> Reset scenarios
                 </Button>
-              ))}
-              <Button
-                onClick={() => {
-                  setOffline(!offline)
-                  setPanel('')
-                }}
-              >
-                {offline ? 'Reconnect' : 'Disconnect'} {demo.host}
-              </Button>
-              <Button
-                onClick={() => {
-                  setSimulate(false)
-                  demo.reset()
-                  setOffline(false)
-                  setPagesById({})
-                  void client.invalidateQueries({
-                    queryKey: workingQuery(targets[demo.target]).queryKey,
-                  })
-                  reset()
-                }}
-              >
-                Reset scenarios
-              </Button>
+              </div>
             </>
           )}
         </DialogContent>
