@@ -1,3 +1,4 @@
+import { Badge } from '@/components/ui/badge'
 import { Action, Icon } from '@/components/controls'
 import { Button } from '@/components/ui/button'
 import { Brand } from '@/components/Brand'
@@ -50,13 +51,13 @@ export function WorkspaceHeader(workspace: WorkspaceState) {
             {hostName(target.host)}
             <span>/</span>
             <strong>{target.name}</strong>
-            <span
+            <Badge
               className="branch-chip"
               title={head && head.kind !== 'unborn' ? head.oid : branch}
             >
               <Icon name="branch" />
               <span className="truncate">{branch}</span>
-            </span>
+            </Badge>
             <Icon name="down" />
           </Button>
         )}

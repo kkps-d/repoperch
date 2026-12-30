@@ -5,17 +5,14 @@
 :is(.history-window, .file-preview) .diff-info {
   background: var(--popover);
 }
-:is(.history-window, .file-preview) :is([data-slot='toggle-group'], .view-switch, .diff-info select) {
+:is(.history-window, .file-preview) :is([data-slot='toggle-group'], .diff-info select) {
   background: var(--background);
 }
 :is(.history-window, .file-preview) .diff-info select {
   color: var(--foreground);
 }
-:is(.history-window, .file-preview) :is([data-slot='toggle-group'], .view-switch) button[aria-pressed='true'] {
+:is(.history-window, .file-preview) [data-slot='toggle-group'] button[aria-checked='true'] {
   background: var(--selection);
-}
-:is(.history-window, .file-preview) .view-switch button[aria-pressed='true'] svg {
-  color: var(--foreground);
 }
 .file-preview {
   border: 0;

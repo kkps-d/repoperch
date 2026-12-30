@@ -1,3 +1,4 @@
+import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import type { BlameLine, FileRevision as HistoryEntry, RevisionBlob } from '@repoperch/contracts'
@@ -245,7 +246,7 @@ function Timeline({
               ? entry.previousPath + ' → ' + entry.displayPath
               : entry.displayPath
             return (
-              <button
+              <Button
                 key={entry.oid}
                 className={index === selected ? 'chosen' : ''}
                 aria-current={index === selected}
@@ -282,7 +283,7 @@ function Timeline({
                     {label}
                   </small>
                 </span>
-              </button>
+              </Button>
             )
           })}
           {(history.isError || !history.data || needsMatch) && (
@@ -444,7 +445,7 @@ function SourceReader({
               }
             }}
           >
-            <input
+            <Input
               aria-label="Line number"
               type="number"
               min="1"
@@ -507,7 +508,7 @@ function SourceReader({
               data-line={origin.line}
               data-highlighted={highlight === origin.line || undefined}
             >
-              <button
+              <Button
                 className="origin"
                 style={{
                   borderColor: 'hsl(' + (parseInt(origin.oid.slice(0, 4), 16) % 360) + ' 58% 62%)',
@@ -539,7 +540,7 @@ function SourceReader({
               >
                 <code>{origin.oid.slice(0, 7)}</code>
                 <span className="truncate">{origin.author}</span>
-              </button>
+              </Button>
               <span className="gutter">{origin.line}</span>
               <code>{sourceLine(position.displayPath, origin.text)}</code>
             </div>

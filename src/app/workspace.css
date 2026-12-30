@@ -66,13 +66,14 @@ kbd {
   font-weight: 550;
 }
 .branch-chip {
-  display: inline-flex;
   min-width: 0;
-  align-items: center;
+  background: transparent;
+  font-size: inherit;
   gap: 5px;
   color: var(--highlight);
   border-left: 1px solid var(--input);
   padding-left: 10px;
+  border-radius: 0;
   margin-left: 3px;
   font-weight: 500;
 }
@@ -239,7 +240,6 @@ main,
 }
 [data-slot='tabs-list'],
 .inspector .tabs [data-slot='tabs-list'],
-.view-switch,
 [data-slot='toggle-group'] {
   display: flex;
   align-items: center;
@@ -259,8 +259,7 @@ main,
   font-size: 13px;
 }
 .tabs :is(.active, [data-state='active']),
-.view-switch button[aria-pressed='true'],
-[data-slot='toggle-group'] button[data-state='on'] {
+[data-slot='toggle-group'] button[aria-checked='true'] {
   color: var(--primary);
   background: var(--input);
   box-shadow:

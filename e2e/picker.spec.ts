@@ -26,7 +26,7 @@ for (const mode of ['file', 'folder']) {
         await page.keyboard.press('Enter')
         await expect(page.locator('output')).toHaveText('file file with spaces.txt')
       } else {
-        await button('Column view').click()
+        await page.getByRole('radio', { name: 'Column view' }).click()
         await folder.click()
         await button('Select folder').click()
         await expect(page.locator('output')).toHaveText('directory demo')

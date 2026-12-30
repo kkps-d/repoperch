@@ -1,3 +1,4 @@
+import { Button } from '@/components/ui/button'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import {
@@ -293,9 +294,9 @@ export function Navigator({
       <Filter placeholder="Filter refs" value={filter} update={update} />
       <div className="scroll tree">
         {query.isError && (
-          <button className="tree-row" onClick={() => void query.refetch()}>
+          <Button className="tree-row" onClick={() => void query.refetch()}>
             Retry loading references
-          </button>
+          </Button>
         )}
         {query.isLoading && <span role="status">Loading references…</span>}
         {trees.length > 1 &&

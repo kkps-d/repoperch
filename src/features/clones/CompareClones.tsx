@@ -1,5 +1,4 @@
 import { useState } from 'react'
-import { Dialog as DialogPrimitive } from 'radix-ui'
 import {
   ArrowLeftRight,
   ArrowUpRight,
@@ -17,7 +16,13 @@ import {
 } from 'lucide-react'
 import { compareClones, type CloneCommit } from '@repoperch/contracts'
 import { Button } from '@/components/ui/button'
-import { Dialog, DialogContent, DialogTitle, DialogClose } from '@/components/ui/dialog'
+import {
+  Dialog,
+  DialogContent,
+  DialogTitle,
+  DialogClose,
+  DialogTrigger,
+} from '@/components/ui/dialog'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { copy } from '@/components/Menu'
 import { identity } from '@/data/model'
@@ -41,12 +46,12 @@ function PairEditor({ props, sides }: { props: CloneProps; sides: Side[] }) {
         if (open) setPair(sides.map((s) => s.item))
       }}
     >
-      <DialogPrimitive.Trigger asChild>
+      <DialogTrigger asChild>
         <Button className="clone-button">
           <Settings2 size={15} />
           Edit pair
         </Button>
-      </DialogPrimitive.Trigger>
+      </DialogTrigger>
       <DialogContent className="clone-ui clone-editor" aria-describedby={undefined}>
         <div className="clone-line clone-heading">
           <DialogTitle>Edit pair</DialogTitle>
@@ -139,14 +144,14 @@ function SideCard({ side, props, index }: { side: Side; props: CloneProps; index
         />
         <span className="clone-tip">
           {oid ? (
-            <button
+            <Button
               title={oid}
               aria-label={'Copy ' + side.host + ' commit ID'}
               onClick={() => copy(oid)}
             >
               <Hash oid={oid} />
               <Copy size={14} />
-            </button>
+            </Button>
           ) : (
             'No tip'
           )}

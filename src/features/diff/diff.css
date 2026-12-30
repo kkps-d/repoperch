@@ -15,12 +15,16 @@
 .diff-head .actions {
   gap: 6px;
 }
-.view-switch {
+.diff-head .view-switch {
   height: 30px;
 }
-.view-switch button {
+.diff-head .view-switch button {
+  padding: 0;
   min-width: 29px;
   border-radius: 5px;
+}
+.view-switch button[aria-checked='true'] svg {
+  color: inherit;
 }
 .diff-info {
   color: var(--muted-foreground);

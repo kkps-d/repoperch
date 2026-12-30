@@ -1,10 +1,11 @@
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { Button } from '@/components/ui/button'
 import { Toggle } from '@/components/ui/toggle'
 import { NativeSelect } from '@/components/ui/native-select'
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
 import { Fragment, useMemo, useLayoutEffect, useRef, useState } from 'react'
 import { FileIcon } from '@/components/FileIcon'
-import { Action, Filter } from '@/components/controls'
+import { Action, Filter, Icon, IconTooltip } from '@/components/controls'
 import { compare, fromHunks } from '@/lib/comparison'
 import type { Diff as ApiDiff } from '@repoperch/contracts'
 import { diffWordsWithSpace } from 'diff'
@@ -300,23 +301,29 @@ export function Patch({
               setFind(!find)
             }}
           />
-          <div className="view-switch">
-            <Action
-              icon="list"
-              label="Unified"
-              active={!columns}
-              click={() => (preview ? setPreviewSplit(false) : setSplit(false))}
-            />
-            <Action
-              icon="split"
-              label="Split"
-              active={columns}
-              disabled={preview && !wide}
-              click={() =>
-                wide ? (preview ? setPreviewSplit(true) : setSplit(true)) : setPreview(true)
-              }
-            />
-          </div>
+          <ToggleGroup
+            type="single"
+            className="view-switch"
+            aria-label="Diff layout"
+            value={columns ? 'split' : 'unified'}
+            onValueChange={(value) => {
+              if (!value) return
+              if (value === 'split' && !wide) setPreview(true)
+              else if (preview) setPreviewSplit(value === 'split')
+              else setSplit(value === 'split')
+            }}
+          >
+            <IconTooltip label="Unified">
+              <ToggleGroupItem value="unified" aria-label="Unified">
+                <Icon name="list" />
+              </ToggleGroupItem>
+            </IconTooltip>
+            <IconTooltip label="Split">
+              <ToggleGroupItem value="split" aria-label="Split" disabled={preview && !wide}>
+                <Icon name="split" />
+              </ToggleGroupItem>
+            </IconTooltip>
+          </ToggleGroup>
           <Action
             icon={preview ? 'close' : 'expand'}
             label={preview ? 'Close preview' : 'Open preview'}

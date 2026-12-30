@@ -78,6 +78,7 @@
   width: 100%;
   border-bottom: 1px solid var(--border);
   border-radius: 0;
+  font-weight: 400;
 }
 .revisions-feed time {
   margin-left: auto;
@@ -105,10 +106,14 @@
   width: 190px;
   justify-content: flex-start;
   border-left: 3px solid;
+  font-weight: 400;
   border-radius: 0;
   font:
     12px 'Segoe UI',
     sans-serif;
+}
+.attribution .origin:hover {
+  background: var(--accent);
 }
 .attribution .origin code {
   color: var(--primary);

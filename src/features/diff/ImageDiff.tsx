@@ -1,5 +1,5 @@
 import { useMemo, useState, type PointerEvent } from 'react'
-import { Toggle } from '@/components/ui/toggle'
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { Slider } from '@/components/ui/slider'
 import { ChevronsLeftRight } from 'lucide-react'
 import type { Diff, DiffImage } from '@repoperch/contracts'
@@ -189,13 +189,24 @@ export function ImageDiff({
               <span className="text-right text-foreground tabular-nums">{sliderValue}%</span>
             </div>
           )}
-          <div className="image-diff-modes" role="group" aria-label="Image comparison mode">
-            {canOverlay &&
-              modes.map((item) => (
-                <Toggle key={item} pressed={view === item} onPressedChange={() => setMode(item)}>
-                  {item}
-                </Toggle>
-              ))}
+          <div className="image-diff-modes">
+            {canOverlay && (
+              <ToggleGroup
+                type="single"
+                aria-label="Image comparison mode"
+                value={view}
+                onValueChange={(value) => {
+                  const next = modes.find((item) => item === value)
+                  if (next) setMode(next)
+                }}
+              >
+                {modes.map((item) => (
+                  <ToggleGroupItem key={item} value={item}>
+                    {item}
+                  </ToggleGroupItem>
+                ))}
+              </ToggleGroup>
+            )}
             {openPreview && <Action icon="expand" label="Open preview" click={openPreview} />}
           </div>
         </div>

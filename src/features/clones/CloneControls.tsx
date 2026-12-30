@@ -1,3 +1,4 @@
+import { Badge } from '@/components/ui/badge'
 import type { ReactNode } from 'react'
 import {
   ArrowDown,
@@ -33,10 +34,10 @@ export function Pill({
   children: ReactNode
 }) {
   return (
-    <span className={'clone-pill ' + tone}>
+    <Badge className={'clone-pill ' + tone}>
       {Glyph && <Glyph size={14} />}
       {children}
-    </span>
+    </Badge>
   )
 }
 

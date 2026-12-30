@@ -197,10 +197,10 @@ export function Repositories(props: CloneProps) {
                   <thead>
                     <tr>
                       <th aria-sort={ascending ? 'ascending' : 'descending'}>
-                        <button onClick={() => setAscending(!ascending)}>
+                        <Button onClick={() => setAscending(!ascending)}>
                           Repository
                           <Sort size={14} />
-                        </button>
+                        </Button>
                       </th>
                       {hosts.map((host) => (
                         <th key={host}>

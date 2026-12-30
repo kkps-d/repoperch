@@ -7,7 +7,7 @@ test('commit files expand independently and open the requested path in Changes',
   await page.getByRole('button', { name: 'All Commits', exact: true }).click()
   await page.locator('#commit-1').click()
   await page.getByRole('tab', { name: 'Changes', exact: true }).click()
-  await page.getByRole('button', { name: 'Split', exact: true }).click()
+  await page.getByRole('radio', { name: 'Split', exact: true }).click()
   await expect(page.locator('main .diff .pair').first()).toBeVisible()
   await page.getByRole('tab', { name: 'Commit', exact: true }).click()
   const rows = page.locator('.commit-detail .file-row')

@@ -1,6 +1,7 @@
 import { useRef, useState, type ReactNode } from 'react'
 
 import { Button } from './ui/button'
+import { Toggle } from './ui/toggle'
 import { Input } from './ui/input'
 import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip'
 import {
@@ -13,6 +14,7 @@ import {
   PanelLeftOpen,
   PanelBottomClose,
   PanelBottomOpen,
+  PanelRight,
   ChevronDown,
   ChevronRight,
   ChevronLeft,
@@ -67,6 +69,7 @@ const icons = {
   expand: Maximize,
   collapse: Minimize,
   split: Columns2,
+  preview: PanelRight,
   list: List,
   tree: ListTree,
   swap: ArrowLeftRight,
@@ -78,6 +81,14 @@ export type Symbol = keyof typeof icons
 export function Icon({ name }: { name: Symbol }) {
   const Glyph = icons[name]
   return <Glyph size={16} strokeWidth={1.8} aria-hidden="true" />
+}
+export function IconTooltip({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>{children}</TooltipTrigger>
+      <TooltipContent>{label}</TooltipContent>
+    </Tooltip>
+  )
 }
 export function Action({
   icon,
@@ -94,20 +105,23 @@ export function Action({
   active?: boolean
   disabled?: boolean
 }) {
-  const control = (
-    <Button aria-label={label} aria-pressed={active} disabled={disabled} onClick={click}>
+  const content = (
+    <>
       <Icon name={icon} />
       {children}
-    </Button>
+    </>
   )
-  return children || disabled ? (
-    control
-  ) : (
-    <Tooltip>
-      <TooltipTrigger asChild>{control}</TooltipTrigger>
-      <TooltipContent>{label}</TooltipContent>
-    </Tooltip>
-  )
+  const control =
+    active === undefined ? (
+      <Button aria-label={label} disabled={disabled} onClick={click}>
+        {content}
+      </Button>
+    ) : (
+      <Toggle aria-label={label} pressed={active} disabled={disabled} onPressedChange={click}>
+        {content}
+      </Toggle>
+    )
+  return children || disabled ? control : <IconTooltip label={label}>{control}</IconTooltip>
 }
 export function Filter({
   value,

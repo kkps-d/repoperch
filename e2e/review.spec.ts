@@ -122,8 +122,8 @@ test('renders native PNGs, swipes across them and blends with the keyboard', asy
     .click()
   await page.locator('.file-row[title="colors.png"]').click()
   const viewer = page.locator('main .image-diff')
-  await expect(viewer.getByRole('button', { name: 'Side-by-Side' })).toHaveAttribute(
-    'aria-pressed',
+  await expect(viewer.getByRole('radio', { name: 'Side-by-Side' })).toHaveAttribute(
+    'aria-checked',
     'true',
   )
   await expect
@@ -141,14 +141,14 @@ test('renders native PNGs, swipes across them and blends with the keyboard', asy
       [100, 80],
       [100, 80],
     ])
-  await viewer.getByRole('button', { name: 'Swipe' }).click()
+  await viewer.getByRole('radio', { name: 'Swipe' }).click()
   const position = viewer.getByRole('slider', { name: 'Swipe position' })
   await expect(position).toHaveAttribute('aria-valuenow', '50')
   await position.press('ArrowRight')
   await expect(viewer.getByText('51%')).toBeVisible()
   await viewer.locator('.image-diff-swipe').click({ position: { x: 25, y: 30 } })
   await expect(position).toHaveAttribute('aria-valuenow', '25')
-  await viewer.getByRole('button', { name: 'Onion Skin' }).click()
+  await viewer.getByRole('radio', { name: 'Onion Skin' }).click()
   const opacity = viewer.getByRole('slider', { name: 'Overlay opacity' })
   await expect(opacity).toHaveAttribute('aria-valuenow', '100')
   await opacity.press('ArrowLeft')

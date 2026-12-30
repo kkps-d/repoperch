@@ -124,7 +124,7 @@ function Revisions({ target, file, blame, reveal, entries }: HistoryProps & { en
               {entries.map(({ index, file }, i) => {
                 const c = target.revision(index)
                 return (
-                  <button
+                  <Button
                     key={index}
                     className={position === i ? 'chosen' : ''}
                     aria-current={position === i}
@@ -158,7 +158,7 @@ function Revisions({ target, file, blame, reveal, entries }: HistoryProps & { en
                       <FileStatus status={file.status} />
                       <small className="truncate">{file.path}</small>
                     </span>
-                  </button>
+                  </Button>
                 )
               })}
               {entries.length === 200 && <small>Latest 200 changes</small>}
@@ -188,7 +188,7 @@ function Revisions({ target, file, blame, reveal, entries }: HistoryProps & { en
                       <div className="line" key={i}>
                         {mode === 'Blame' &&
                           (origin ? (
-                            <button
+                            <Button
                               className="origin"
                               style={{
                                 borderColor: 'hsl(' + owner * 57 + ' 58% 62%)',
@@ -205,7 +205,7 @@ function Revisions({ target, file, blame, reveal, entries }: HistoryProps & { en
                             >
                               <code>{origin.id.slice(0, 7)}</code>
                               {origin.author}
-                            </button>
+                            </Button>
                           ) : (
                             <span>Older</span>
                           ))}

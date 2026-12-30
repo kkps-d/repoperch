@@ -77,9 +77,17 @@
   padding: 0;
   color: var(--secondary-foreground);
 }
-.fp-toolbar > button[aria-pressed='true'] {
-  width: 35px;
-  background: #343438;
+.fp-toolbar [data-slot='toggle-group'] {
+  height: 34px;
+  padding: 2px;
+}
+.fp-toolbar [data-slot='toggle-group'] button {
+  width: 32px;
+  padding: 0;
+}
+.fp-toolbar button[aria-checked='true'] svg,
+.fp-toolbar button[aria-pressed='true'] svg {
+  color: var(--foreground);
 }
 .fp-toolbar .fp-current {
   width: auto;
@@ -110,6 +118,9 @@
 }
 .fp-search input {
   flex: 1;
+  background: transparent;
+  border: none;
+  padding: 0;
   outline: none;
   font-size: 13px;
   color: var(--foreground);
@@ -381,28 +392,11 @@
   height: 14px;
   accent-color: var(--primary);
 }
-.fp-outline,
-.fp-confirm {
-  min-height: 32px;
-  padding-inline: 12px;
+.fp-footer button,
+.fp-preview button {
   font-size: 13px;
-  font-weight: 500;
 }
-.fp .fp-outline {
-  background: #232326;
-  border: 1px solid #414147;
-  color: var(--foreground);
-}
-.fp .fp-confirm {
-  color: var(--primary-foreground);
-  background: var(--primary);
-}
-.fp .fp-confirm:hover:not(:disabled) {
-  background: var(--secondary-foreground);
-}
-.fp .fp-outline:hover:not(:disabled) {
-  background: var(--selection);
-}
+
 @container (width < 930px) {
   .fp-places [data-slot='scroll-area-viewport'] {
     padding-inline: 6px;

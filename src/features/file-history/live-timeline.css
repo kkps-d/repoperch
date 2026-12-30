@@ -24,10 +24,7 @@
 .timeline-reader-tools input {
   width: 7ch;
   padding: 2px 4px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
   background: var(--card);
-  color: var(--foreground);
 }
 
 .timeline-reader .attribution {

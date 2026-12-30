@@ -1,9 +1,11 @@
+import { Action, IconTooltip } from '@/components/controls'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import type { Directory, DirectoryEntry, DirectoryLocation } from '@repoperch/contracts'
 import {
-  ArrowUp,
   ChevronDown,
-  ChevronLeft,
   ChevronRight,
   ChevronUp,
   Clock,
@@ -19,9 +21,7 @@ import {
   House,
   List,
   Monitor,
-  PanelRight,
   Search,
-  X,
 } from 'lucide-react'
 import {
   DropdownMenu,
@@ -148,7 +148,7 @@ function Places({
     return items.map((item) => {
       const Icon = isRoot(item) ? HardDrive : (shortcuts.get(item.name.toLowerCase()) ?? FolderGit)
       return (
-        <button
+        <Button
           key={item.displayPath}
           disabled={disabled}
           title={item.displayPath}
@@ -160,20 +160,20 @@ function Places({
         >
           <Icon size={16} />
           <span className="truncate">{item.name}</span>
-        </button>
+        </Button>
       )
     })
   }
   return (
     <ScrollArea className="fp-places" viewport={{ role: 'navigation', 'aria-label': 'Places' }}>
       <h3>Favorites</h3>
-      <button
+      <Button
         disabled={disabled || !recent.length}
         aria-expanded={showRecent}
         onClick={() => setShowRecent(!showRecent)}
       >
         <Clock size={16} /> Recents
-      </button>
+      </Button>
       {showRecent && rows(recent, true)}
       {rows(favorites)}
       {roots.length > 0 && <h3>Locations</h3>}
@@ -235,13 +235,13 @@ function Preview({
       {error && <div role="alert">{error}</div>}
       {entry?.kind === 'directory' && !entry.handle && <div>This folder is inaccessible.</div>}
       {inspect && !preview && (
-        <button className="fp-outline" disabled={Boolean(busy)} onClick={inspect}>
+        <Button variant="outline" size="default" disabled={Boolean(busy)} onClick={inspect}>
           {entry ? 'Inspect folder' : 'Inspect this folder'}
-        </button>
+        </Button>
       )}
       {preview?.links?.length ? <h3>Linked worktrees</h3> : null}
       {preview?.links?.map((item) => (
-        <button
+        <Button
           key={item.displayPath}
           disabled={Boolean(busy)}
           title={item.displayPath}
@@ -249,7 +249,7 @@ function Preview({
         >
           <FolderGit size={16} />
           <span className="truncate">{item.displayPath}</span>
-        </button>
+        </Button>
       ))}
     </ScrollArea>
   )
@@ -540,38 +540,34 @@ export function FilePicker({
       <Places {...{ locations, recent, current: dir, navigate, disabled }} />
       <div className="fp-main">
         <div className="fp-toolbar">
-          <button
-            aria-label="Back"
-            title="Back"
+          <Action
+            icon="left"
+            label="Back"
             disabled={disabled || index <= 0}
-            onClick={() => navigate(history[index - 1], { position: index - 1 })}
-          >
-            <ChevronLeft />
-          </button>
-          <button
-            aria-label="Forward"
-            title="Forward"
+            click={() => navigate(history[index - 1], { position: index - 1 })}
+          />
+          <Action
+            icon="right"
+            label="Forward"
             disabled={disabled || index >= history.length - 1}
-            onClick={() => navigate(history[index + 1], { position: index + 1 })}
-          >
-            <ChevronRight />
-          </button>
-          <button
-            aria-label="Parent folder"
-            title="Parent folder"
+            click={() => navigate(history[index + 1], { position: index + 1 })}
+          />
+          <Action
+            icon="up"
+            label="Parent folder"
             disabled={disabled || !dir?.parent}
-            onClick={() => dir?.parent && navigate(dir.parent)}
-          >
-            <ArrowUp />
-          </button>
+            click={() => dir?.parent && navigate(dir.parent)}
+          />
           <DropdownMenu>
-            <DropdownMenuTrigger
-              className="fp-current"
-              disabled={disabled || !groups.length}
-              title={dir?.location.displayPath}
-            >
-              <span className="truncate">{dir?.location.name ?? 'Locations'}</span>
-              <ChevronDown />
+            <DropdownMenuTrigger asChild>
+              <Button
+                className="fp-current"
+                disabled={disabled || !groups.length}
+                title={dir?.location.displayPath}
+              >
+                <span className="truncate">{dir?.location.name ?? 'Locations'}</span>
+                <ChevronDown />
+              </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="start">
               {groups.map(
@@ -591,33 +587,34 @@ export function FilePicker({
               )}
             </DropdownMenuContent>
           </DropdownMenu>
-          <button
-            aria-pressed={!columnView}
-            aria-label="List view"
-            title="List view"
-            onClick={() => setColumnView(false)}
+          <ToggleGroup
+            type="single"
+            aria-label="Folder view"
+            value={columnView ? 'columns' : 'list'}
+            onValueChange={(value) => {
+              if (value) setColumnView(value === 'columns')
+            }}
           >
-            <List />
-          </button>
-          <button
-            aria-pressed={columnView}
-            aria-label="Column view"
-            title="Column view"
-            onClick={() => setColumnView(true)}
-          >
-            <Columns3 />
-          </button>
-          <button
-            className="fp-toggle"
-            aria-label={showPreview ? 'Hide preview' : 'Show preview'}
-            title={showPreview ? 'Hide preview' : 'Show preview'}
-            onClick={() => setShowPreview(!showPreview)}
-          >
-            <PanelRight />
-          </button>
+            <IconTooltip label="List view">
+              <ToggleGroupItem value="list" aria-label="List view">
+                <List />
+              </ToggleGroupItem>
+            </IconTooltip>
+            <IconTooltip label="Column view">
+              <ToggleGroupItem value="columns" aria-label="Column view">
+                <Columns3 />
+              </ToggleGroupItem>
+            </IconTooltip>
+          </ToggleGroup>
+          <Action
+            icon="preview"
+            label={showPreview ? 'Hide preview' : 'Show preview'}
+            active={showPreview}
+            click={() => setShowPreview(!showPreview)}
+          />
           <div className="fp-search">
             <Search />
-            <input
+            <Input
               ref={searchBox}
               aria-label="Search this folder"
               placeholder="Search this folder"
@@ -625,11 +622,7 @@ export function FilePicker({
               disabled={disabled}
               onChange={(event) => changeSearch(event.target.value)}
             />
-            {search && (
-              <button aria-label="Clear search" onClick={() => changeSearch('')}>
-                <X />
-              </button>
-            )}
+            {search && <Action icon="close" label="Clear search" click={() => changeSearch('')} />}
           </div>
         </div>
         <div className="fp-content">
@@ -674,15 +667,18 @@ export function FilePicker({
               {!columnView && (
                 <div className="fp-head">
                   {(Object.keys(fields) as SortField[]).map((field) => (
-                    <button
+                    <Button
                       key={field}
                       onClick={() =>
-                        setSort({ field, descending: sort.field === field && !sort.descending })
+                        setSort({
+                          field,
+                          descending: sort.field === field && !sort.descending,
+                        })
                       }
                     >
                       {fields[field]}{' '}
                       {sort.field === field && (sort.descending ? <ChevronDown /> : <ChevronUp />)}
-                    </button>
+                    </Button>
                   ))}
                 </div>
               )}
@@ -725,13 +721,13 @@ export function FilePicker({
                 <div role="status">No locations available.</div>
               )}
               {dir?.nextCursor && (
-                <button
+                <Button
                   className="fp-row fp-more"
                   disabled={disabled}
                   onClick={() => navigate(dir.location, { cursor: dir.nextCursor! })}
                 >
                   More entries
-                </button>
+                </Button>
               )}
             </ScrollArea>
           </div>
@@ -747,8 +743,8 @@ export function FilePicker({
         {error && (!showPreview || !errorInPreview) && (
           <div className="fp-error" role="alert">
             {error}
-            {retry && <button onClick={retry}>Retry</button>}
-            {retry && <button onClick={loadLocations}>Reload locations</button>}
+            {retry && <Button onClick={retry}>Retry</Button>}
+            {retry && <Button onClick={loadLocations}>Reload locations</Button>}
           </div>
         )}
         <nav ref={pathBar} className="fp-path" aria-label="Folder path">
@@ -756,7 +752,7 @@ export function FilePicker({
           {path.map((item, i) => (
             <div key={item.displayPath}>
               {i > 0 && <ChevronRight size={12} />}
-              <button
+              <Button
                 className="truncate"
                 disabled={disabled}
                 title={item.displayPath}
@@ -765,7 +761,7 @@ export function FilePicker({
                 onClick={() => (i === path.length - 1 ? select() : navigate(item))}
               >
                 {item.name}
-              </button>
+              </Button>
             </div>
           ))}
           {entry && (
@@ -777,9 +773,9 @@ export function FilePicker({
             </div>
           )}
           {!showPreview && inspectFolder && !preview && (
-            <button onClick={inspectFolder} disabled={Boolean(busy)}>
+            <Button onClick={inspectFolder} disabled={Boolean(busy)}>
               {entry ? 'Inspect folder' : 'Inspect this folder'}
-            </button>
+            </Button>
           )}
         </nav>
       </div>
@@ -796,12 +792,12 @@ export function FilePicker({
           />{' '}
           Show hidden items
         </label>
-        <button className="fp-outline" onClick={onCancel}>
+        <Button variant="outline" size="default" onClick={onCancel}>
           Cancel
-        </button>
-        <button className="fp-confirm" disabled={!canConfirm} onClick={confirm}>
+        </Button>
+        <Button variant="default" size="default" disabled={!canConfirm} onClick={confirm}>
           {confirming ? 'Opening…' : label}
-        </button>
+        </Button>
       </div>
     </div>
   )

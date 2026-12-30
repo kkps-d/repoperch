@@ -5,7 +5,11 @@ import { cn } from '@/lib/utils'
 
 export function ToggleGroup(props: ComponentProps<typeof Group.Root>) {
   return (
-    <Group.Root data-slot="toggle-group" className="inline-flex items-center gap-0.5" {...props} />
+    <Group.Root
+      data-slot="toggle-group"
+      {...props}
+      className={cn('inline-flex items-center gap-0.5', props.className)}
+    />
   )
 }
 export function ToggleGroupItem({ className, ...props }: ComponentProps<typeof Group.Item>) {

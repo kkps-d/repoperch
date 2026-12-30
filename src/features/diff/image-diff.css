@@ -24,6 +24,12 @@
   padding-top: 8px;
 }
 
+.image-diff-modes [data-slot='toggle-group'] {
+  max-width: 100%;
+}
+.image-diff-modes [data-slot='toggle-group'] button {
+  padding-inline: clamp(4px, 2cqi, 12px);
+}
 .image-diff-range {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) 4ch;
