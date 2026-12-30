@@ -65,7 +65,7 @@ export function hostRoutes({ web, store, agents, requireSession, device }: Route
     store.revokeHost(host)
     agents.revoke(host)
     store.touch(session.id)
-    console.info('Revoked Forkette host', host)
+    console.info('Revoked RepoPerch host', host)
     return envelope({})
   })
   web.get(hostPath + '/repositories', async (request) => {

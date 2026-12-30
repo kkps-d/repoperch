@@ -35,7 +35,7 @@ async function main() {
   )
   if (values.help || !commands) {
     console.log(
-      'Forkette agent\n  pair --gateway https://IP:4317 [--name HOST]\n  relocate --gateway https://IP:4317\n  run\n  service install\nUse --state DIR to select a private state directory.',
+      'RepoPerch agent\n  pair --gateway https://IP:4317 [--name HOST]\n  relocate --gateway https://IP:4317\n  run\n  service install\nUse --state DIR to select a private state directory.',
     )
     return
   }

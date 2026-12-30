@@ -75,9 +75,9 @@ async function run() {
         const hash = await hashPassword(password)
         if (username) {
           if (!store.createOwner(username, hash)) throw new Error('The owner already exists.')
-          console.log('Created Forkette owner', username)
+          console.log('Created RepoPerch owner', username)
         } else {
-          if (!store.resetPassword(hash)) throw new Error('The Forkette owner does not exist.')
+          if (!store.resetPassword(hash)) throw new Error('The RepoPerch owner does not exist.')
           console.log('Updated the password and revoked existing sessions and pairing codes.')
         }
       } finally {
@@ -112,7 +112,7 @@ async function run() {
       })
       try {
         const listening = await gateway.listen()
-        console.log('Forkette gateway', listening.url)
+        console.log('RepoPerch gateway', listening.url)
         console.log('Agent listener', listening.agentUrl)
         console.log('CA SHA-256 fingerprint', gateway.fingerprint)
         console.log('Public CA file', gateway.caPath)
@@ -132,6 +132,6 @@ async function run() {
 try {
   await run()
 } catch (error) {
-  console.error(error instanceof Error ? error.message : 'Forkette gateway command failed.')
+  console.error(error instanceof Error ? error.message : 'RepoPerch gateway command failed.')
   process.exitCode = 1
 }

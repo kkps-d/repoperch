@@ -1,7 +1,7 @@
-import { GitFork } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Action, Icon } from '@/components/controls'
 import { Button } from '@/components/ui/button'
+import { Brand } from '@/components/Brand'
 import { Dialog, DialogClose, DialogContent, DialogTitle } from '@/components/ui/dialog'
 import { ReadState, EmptyInventory } from '@/components/ReadState'
 import { HostsDialog } from '@/features/session/Hosts'
@@ -37,7 +37,7 @@ export function App({ provider, account, ...navigation }: AppProps) {
   const empty = result.data?.length === 0
   useEffect(() => {
     if (!empty || !canManage) return
-    document.title = 'Forkette'
+    document.title = 'RepoPerch'
     const keys = (event: KeyboardEvent) => {
       if (!event.defaultPrevented && !manager && launchShortcut(event)) {
         event.preventDefault()
@@ -52,10 +52,7 @@ export function App({ provider, account, ...navigation }: AppProps) {
       {empty && openHosts && (
         <header>
           <div className="toolbar">
-            <div className="brand">
-              <GitFork aria-hidden size={20} strokeWidth={2.2} />
-              Forkette
-            </div>
+            <Brand />
             <div className="tools empty-tools">
               <Button ref={launchOpener} aria-label="Open" onClick={() => setLaunchOpen(true)}>
                 <Icon name="open" /> Open

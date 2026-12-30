@@ -78,7 +78,7 @@ test('file history traces renames and blame follows the original line in a pinne
       .poll(() => dialog.locator('.attribution').evaluate((element) => element.scrollTop))
       .toBe(previousTop)
     await attributed.getByRole('button').click({ button: 'right' })
-    await page.getByRole('menuitem', { name: 'Reveal in Forkette' }).click()
+    await page.getByRole('menuitem', { name: 'Reveal in RepoPerch' }).click()
     await expect(dialog).toHaveCount(0)
     await expect(graph.locator('[aria-selected=true]')).toContainText('Add originals')
     await expect(graph.locator('[aria-selected=true]')).toContainText(root.slice(0, 7))

@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
-import { GitFork } from 'lucide-react'
 import { useQueryClient } from '@tanstack/react-query'
 import { sessionSchema, type SessionStatus } from '@forkette/contracts'
 import { z } from 'zod'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
+import { Brand } from '@/components/Brand'
 import { Input } from '@/components/ui/input'
 import { ApiError, request, sessionLost } from '@/data/api'
 
@@ -64,7 +64,7 @@ export function Session({ children }: { children: (account?: Account) => ReactNo
       if (controller.signal.aborted) return
       if (issue instanceof ApiError && issue.status === 404 && current.current === undefined)
         accept({ mode: 'local' })
-      else if (current.current === undefined) setError('Could not connect to Forkette.')
+      else if (current.current === undefined) setError('Could not connect to RepoPerch.')
     } finally {
       if (running.current === controller) running.current = undefined
     }
@@ -140,7 +140,7 @@ export function Session({ children }: { children: (account?: Account) => ReactNo
             </Button>
           </div>
         ) : (
-          <p role="status">Connecting to Forkette…</p>
+          <p role="status">Connecting to RepoPerch…</p>
         )}
       </div>
     )
@@ -194,7 +194,7 @@ function SignIn({
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   useEffect(() => {
-    document.title = 'Sign in — Forkette'
+    document.title = 'Sign in — RepoPerch'
     return () => controller.current?.abort()
   }, [])
 
@@ -228,9 +228,7 @@ function SignIn({
   return (
     <main className="session-shell">
       <form className="session-card" onSubmit={submit}>
-        <div className="brand">
-          <GitFork size={20} aria-hidden /> Forkette
-        </div>
+        <Brand />
         <h1>Sign in</h1>
         <label>
           Username

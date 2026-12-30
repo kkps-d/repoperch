@@ -1,6 +1,6 @@
 @media (max-width: 999px) {
   .tools,
-  .brand {
+  .toolbar .brand {
     display: none;
   }
   .toolbar {

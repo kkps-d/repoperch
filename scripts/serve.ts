@@ -49,7 +49,7 @@ try {
       throw new Error('Run pnpm build before pnpm start.')
     const { default: serveStatic } = await import('@fastify/static')
     app.register(serveStatic, { root })
-    console.log('Forkette listening on', await app.listen({ host, port }))
+    console.log('RepoPerch listening on', await app.listen({ host, port }))
   }
 } catch (error) {
   await app.close()

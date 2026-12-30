@@ -1,4 +1,4 @@
-# Working on Forkette
+# Working on RepoPerch
 
 Read [ROADMAP.md](ROADMAP.md) first for current progress, the next milestone and project decisions. Check `git status --short` and recent commits before assuming the working tree matches the handoff. Use [SPEC/README.md](SPEC/README.md) to find the relevant behavior and acceptance criteria.
 

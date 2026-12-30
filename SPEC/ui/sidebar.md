@@ -28,7 +28,7 @@ Keep branch selection distinct from the checked-out branch. Double-clicking a re
 
 The tree filter matches names and paths case-insensitively and preserves matching ancestors. Clear restores prior expansion. Use an icon tab list for References (branch) and Search Commits (magnifier) below the top navigation. Give both tabs accessible names and support arrow navigation. Search Commits replaces the tree and focuses its own input. Keep the top navigation and full graph visible.
 
-In Fork for Windows, typing edits a draft. **Enter** submits and reveals the first result. The input's magnifier opens Recent Queries and Clear Recents. The trailing × clears the query. The menu below the field selects Commit Message (default), Author, Path or Diff Content, then Repository (default) or Current Branch. Escape dismisses an open menu first. Forkette also accepts an abbreviated or full commit ID in Commit Message.
+In Fork for Windows, typing edits a draft. **Enter** submits and reveals the first result. The input's magnifier opens Recent Queries and Clear Recents. The trailing × clears the query. The menu below the field selects Commit Message (default), Author, Path or Diff Content, then Repository (default) or Current Branch. Escape dismisses an open menu first. RepoPerch also accepts an abbreviated or full commit ID in Commit Message.
 
 Show a count beside the menu and compact rows with author initial, truncated subject and date. Highlight matching text in amber and mark matching graph rows at the right edge. Selecting another result reveals that commit and its inspector without hiding the list or filtering out intervening commits. Load beyond the first page as needed. Show relevant paths when available.
 

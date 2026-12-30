@@ -22,7 +22,7 @@ Select a root commit against the empty tree. The parent link navigates, while th
 
 **Observed in Fork for Windows.** Extending a selection with Shift+Down from File Tree highlights both rows and activates Changes. The two stacked revision summaries use contrasting red and green IDs. The vertical arrow swaps revisions while keeping the selected file visible. Three selected rows disable all inspector tabs and show the count with “Select two commits to see difference between them”. Returning to one row keeps Changes active.
 
-**Forkette behavior.** Ctrl/Cmd-click toggles individual rows. Shift extends a contiguous selection. Only compare commits from the same checkout and history generation. Branch shortcuts resolve to full commit IDs. Compare with HEAD uses committed trees and excludes local modifications. These branch shortcuts and the explicit mode control are Forkette additions.
+**RepoPerch behavior.** Ctrl/Cmd-click toggles individual rows. Shift extends a contiguous selection. Only compare commits from the same checkout and history generation. Branch shortcuts resolve to full commit IDs. Compare with HEAD uses committed trees and excludes local modifications. These branch shortcuts and the explicit mode control are RepoPerch additions.
 
 Show Changes with stacked **From** and **To** headers containing author, short ID, date and subject. Disable Commit and File Tree with a single-selection explanation. Default to ancestor → descendant where known. For unrelated tips place the earlier commit timestamp first, breaking ties by full ID. Compute the endpoint tree comparison. Swap reverses the two IDs, file status, path direction and line signs as one update. Preserve the path when possible.
 
@@ -32,9 +32,9 @@ Direct mode compares From to To. Merge-base mode keeps both endpoint headers and
 
 ## History and line attribution
 
-**Observed in Fork for Windows.** History opens in a separate window with the file path, branch, a dated strip of changes, a chronological list with the newest revision first and a diff to the right. Rows include author, date, short ID, subject, status and path. Large changes offered Load Diff. The Blame window opened during inspection but the capture failed. The following attribution interactions are Forkette design decisions.
+**Observed in Fork for Windows.** History opens in a separate window with the file path, branch, a dated strip of changes, a chronological list with the newest revision first and a diff to the right. Rows include author, date, short ID, subject, status and path. Large changes offered Load Diff. The Blame window opened during inspection but the capture failed. The following attribution interactions are RepoPerch design decisions.
 
-In the browser, open a dialog over the original workspace. History shows one revision against its parent. File shows the snapshot. Blame links each line to its origin. Move with Up/Down or use a timeline marker. Follow an attribution and use Alt+Left to restore the previous attribution and scroll offset. Reveal in Forkette returns to the graph with the correct commit selected. Escape dismisses the top layer. Stack revisions over the reader at narrow widths.
+In the browser, open a dialog over the original workspace. History shows one revision against its parent. File shows the snapshot. Blame links each line to its origin. Move with Up/Down or use a timeline marker. Follow an attribution and use Alt+Left to restore the previous attribution and scroll offset. Reveal in RepoPerch returns to the graph with the correct commit selected. Escape dismisses the top layer. Stack revisions over the reader at narrow widths.
 
 The demo fixture follows the parent with matching content at merges, otherwise the first parent. It follows the current path for up to 200 changes. Live history uses native Git to track detected renames and attribute lines at the pinned revision. Use the historical path belonging to the selected revision when opening a diff, source or blame. A local tracked file starts from committed HEAD. An untracked file has no committed history.
 

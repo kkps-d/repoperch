@@ -234,7 +234,7 @@ function Timeline({
       <div className="time-labels">
         <span>{entries.at(-1)?.authoredAt.slice(0, 10)}</span>
         <Button onClick={() => reveal(position.oid)}>
-          Reveal in Forkette · {position.oid.slice(0, 7)} ↗
+          Reveal in RepoPerch · {position.oid.slice(0, 7)} ↗
         </Button>
         <span>{entries[0]?.authoredAt.slice(0, 10)}</span>
       </div>
@@ -254,7 +254,7 @@ function Timeline({
                 onContextMenu={(event) => {
                   pick(index)
                   menu(event, [
-                    ['Reveal in Forkette', () => reveal(entry.oid)],
+                    ['Reveal in RepoPerch', () => reveal(entry.oid)],
                     ['Open', () => setMode('File')],
                     null,
                     ['Copy Commit SHA', () => copy(entry.oid)],
@@ -531,7 +531,7 @@ function SourceReader({
                 onClick={() => follow(origin)}
                 onContextMenu={(event) =>
                   menu(event, [
-                    ['Reveal in Forkette', () => reveal(origin.oid)],
+                    ['Reveal in RepoPerch', () => reveal(origin.oid)],
                     ['Copy Commit SHA', () => copy(origin.oid)],
                     ['Copy Line', () => copy(origin.text)],
                   ])

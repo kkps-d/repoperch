@@ -325,7 +325,7 @@ export function CommitSearch({ search, selected }: SearchProps) {
               onClick={jump}
               onContextMenu={(event) =>
                 menu(event, [
-                  ['Reveal in Forkette', jump],
+                  ['Reveal in RepoPerch', jump],
                   null,
                   ['Copy Commit SHA', () => copy(item.oid)],
                   ['Copy Subject', () => copy(item.subject)],

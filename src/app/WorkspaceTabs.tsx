@@ -86,10 +86,10 @@ export function WorkspaceTabs({
       ?.querySelector('.active')
       ?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
     document.title = overview
-      ? 'Repositories — Forkette'
+      ? 'Repositories — RepoPerch'
       : visible
-        ? target.name + ' · ' + hostName(target.host) + ' — Forkette'
-        : 'Forkette'
+        ? target.name + ' · ' + hostName(target.host) + ' — RepoPerch'
+        : 'RepoPerch'
   }, [checkoutKey, tabIds, hosts, visible, overview])
   return (
     <div className="tab-strip">

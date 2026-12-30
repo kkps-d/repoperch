@@ -1,12 +1,14 @@
-# Forkette roadmap
+# RepoPerch roadmap
 
 **4E, 4F and 4H implemented. 4G deferred. 3F platform and LAN verification remains open.**
 
-Forkette lets one person review work by coding agents across headless computers from a browser on their LAN. The first release is read-only. A typical review starts with an agent's checkout, follows edits as they arrive, then traces a changed line back through Git history.
+RepoPerch lets one person review work by coding agents across headless computers from a browser on their LAN. The first release is read-only. A typical review starts with an agent's checkout, follows edits as they arrive, then traces a changed line back through Git history.
 
 [Visual roadmap](roadmap.html) · [Run locally](README.md) · [Requirements](SPEC/README.md) · [Release checks](SPEC/acceptance.md)
 
 ## Where to resume
+
+**RepoPerch branding.** The workspace, sign-in screen and browser tabs use the chickadee head crop. The installed app uses the full Git merge illustration. Real Git review and demo mode share the new labels. TypeScript, the production build and five targeted Chrome tests passed. Checked the desktop workspace, sign-in and offline roadmap, including the latter two at 390 pixels. Next, continue 3F on a second physical device.
 
 **Frontend organization.** The [app shell and feature folders](SPEC/frontend.md#source-organization) share page types, controls and diff rendering. Real Git reads and the demo provider retain their existing scope. TypeScript, the production build, 80 Vitest tests and 50 Chrome tests passed. The build retains its chunk-size warning. Compared history, Quick Launch and Local Changes with main at 390 and 1440 pixels. Next, continue 3F on a second physical device.
 
@@ -16,7 +18,7 @@ Forkette lets one person review work by coding agents across headless computers 
 
 **Backend verification.** Refactor A matched a08cc40 on a partially staged checkout with unchanged index bytes, refs and working content. For B, TypeScript, the production build, all 50 Chrome tests, Windows x64 agent startup and checksum verification passed. All 86 Vitest tests passed serially after eight timeouts and one navigator 422 during a concurrent Docker build and test run. A local Docker gateway and two packaged Linux agents passed pairing, discovery, real Git reads, cross-host inspection, saved clone groups after reload and revocation checks. The existing bundle warning remains.
 
-**Merge review.** Commit and Changes now default to All for merges. Forkette combines real Git parent comparisons by path and lets reviewers switch the baseline for a shared file. The demo also supports the selector, including three-parent merges. See [commit inspector](SPEC/ui/commit-inspector.md). TypeScript and the production build passed with the existing bundle-size warning. All 49 Chrome tests passed across runs. Two picker tests needed a rerun with temporary repositories inside the workspace. Checked the offline roadmap and merge inspector at 390 and 1440 pixels. The next milestone remains 3F.
+**Merge review.** Commit and Changes now default to All for merges. RepoPerch combines real Git parent comparisons by path and lets reviewers switch the baseline for a shared file. The demo also supports the selector, including three-parent merges. See [commit inspector](SPEC/ui/commit-inspector.md). TypeScript and the production build passed with the existing bundle-size warning. All 49 Chrome tests passed across runs. Two picker tests needed a rerun with temporary repositories inside the workspace. Checked the offline roadmap and merge inspector at 390 and 1440 pixels. The next milestone remains 3F.
 
 **4E, 4F and 4H implemented.** [Review workflows](SPEC/ui/fork-review.md) now use real Git. Right-click one commit to compare with tracked local changes, inspect supported raster diffs or open Repository Statistics from the checkout header. The gateway and native agent need updating together. The demo retains its simulated local comparison. Reflog remains deferred.
 

@@ -115,7 +115,7 @@ function Revisions({ target, file, blame, reveal, entries }: HistoryProps & { en
           <div className="time-labels">
             <span>{target.revision(entries.at(-1)!.index).date.slice(0, 10)}</span>
             <Button onClick={() => reveal(selected.index)}>
-              Reveal in Forkette · {commit.id.slice(0, 7)} ↗
+              Reveal in RepoPerch · {commit.id.slice(0, 7)} ↗
             </Button>
             <span>{target.revision(entries[0].index).date.slice(0, 10)}</span>
           </div>
@@ -133,7 +133,7 @@ function Revisions({ target, file, blame, reveal, entries }: HistoryProps & { en
                     onContextMenu={(e) => {
                       pick(i)
                       menu(e, [
-                        ['Reveal in Forkette', () => reveal(index)],
+                        ['Reveal in RepoPerch', () => reveal(index)],
                         ['Open', () => setMode('File')],
                         ['Save as…', () => saveFile(file)],
                         null,
@@ -197,7 +197,7 @@ function Revisions({ target, file, blame, reveal, entries }: HistoryProps & { en
                               onClick={() => follow(owner)}
                               onContextMenu={(e) =>
                                 menu(e, [
-                                  ['Reveal in Forkette', () => reveal(owner)],
+                                  ['Reveal in RepoPerch', () => reveal(owner)],
                                   ['Copy Commit SHA', () => copy(origin.id)],
                                   ['Copy Line', () => copy(text)],
                                 ])

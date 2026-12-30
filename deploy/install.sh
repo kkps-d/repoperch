@@ -13,7 +13,7 @@ case "$(uname -s)" in
     set -C
     cat > "$dir/forkette-agent.service" <<EOF
 [Unit]
-Description=Forkette Git review agent
+Description=RepoPerch Git review agent
 After=network-online.target
 
 [Service]

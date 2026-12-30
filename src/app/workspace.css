@@ -25,13 +25,9 @@ header {
   font-weight: 650;
   letter-spacing: -0.04em;
 }
-.brand svg {
-  color: var(--primary-foreground);
-  background: var(--primary);
+.brand img {
   border-radius: 9px;
-  width: 31px;
-  height: 31px;
-  padding: 5px;
+  flex-shrink: 0;
 }
 .brand::after,
 .toolbar > .tools:last-of-type::after {

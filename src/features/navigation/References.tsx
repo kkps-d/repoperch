@@ -244,7 +244,7 @@ export function References({
               onContextMenu={(event) =>
                 menu(event, [
                   [
-                    'Reveal in Forkette',
+                    'Reveal in RepoPerch',
                     () => {
                       update({ scope: null })
                       select([index])

@@ -22,7 +22,7 @@ Desktop shortcuts varied by focus. Ctrl+C appeared beside Copy Branch Name, Copy
 
 The inspection did not establish submenu contents, clipboard formatting, or exact menus for HEAD, merge commits, multi-selection, remote refs, tags, stashes, directories, conflicts, staged files or tracked unstaged files. Avoid extrapolating the branch example to all refs.
 
-## Forkette read-only commands
+## RepoPerch read-only commands
 
 On a live checkout advertising `compare`, right-click a branch to compare HEAD to that tip, compare the selected graph commit to the tip, or review the branch from its merge base with HEAD. Hide choices with identical endpoints. On a single graph commit, Compare with HEAD instead shows what changed from that commit to HEAD. Right-click inside a pair to swap or copy the IDs without changing the selection. For three or more rows copy IDs in graph order. On non-bare checkouts with `compare-working`, Compare to Local Changes shows the selected revision against tracked working content.
 
@@ -39,10 +39,10 @@ Groups below define the browser prototype. Only show actions that can run on the
 | Commit summary or Changes file | Open, Blame/Timeline, History, Show in File Tree / Save as, Copy Path, Copy Full Path. Open expands the inline diff or displays the selected change. Reveal uses the same revision and path. Omit reveal for deletions and two-revision comparisons. |
 | File Tree file | Open, Blame/Timeline, History / Save as, Copy Path, Copy Full Path. Open displays the selected snapshot in the viewer. |
 | Local Changes file | Open, Blame/Timeline, History / Save as, Copy Path, Copy Full Path. Keep the exact list and path together so selecting a staged file cannot open the unstaged diff. |
-| History revision | Reveal in Forkette, Open, Save as / Copy Commit SHA, Copy Commit Info |
-| Blame origin | Reveal in Forkette, Copy Commit SHA, Copy Line |
+| History revision | Reveal in RepoPerch, Open, Save as / Copy Commit SHA, Copy Commit Info |
+| Blame origin | Reveal in RepoPerch, Copy Commit SHA, Copy Line |
 | Directory | Expand or Collapse / Copy Path, Copy Full Path |
-| Search match | Reveal in Forkette / Copy Commit SHA, Copy Subject |
+| Search match | Reveal in RepoPerch / Copy Commit SHA, Copy Subject |
 
 Copy Commit Info uses full object ID, author, date, blank line, subject and optional body. Copy Path is repository-relative. Copy Full Path uses the selected host's worktree root and separators. For a historical file it identifies a location without promising the file still exists. The mock hosts use POSIX paths. If clipboard access is unavailable, provide selectable text for manual copying.
 

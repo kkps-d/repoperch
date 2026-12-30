@@ -64,7 +64,7 @@ export function gatewayCertificates(directory: string, address: ReturnType<typeo
     }
   }
   if (!existsSync(issuer)) {
-    if (existsSync(caPath)) throw new Error('The Forkette CA signing key is missing.')
+    if (existsSync(caPath)) throw new Error('The RepoPerch CA signing key is missing.')
     withTemporary((temp) => {
       const key = join(temp, 'key.pem')
       const cert = join(temp, 'cert.pem')
@@ -83,7 +83,7 @@ export function gatewayCertificates(directory: string, address: ReturnType<typeo
         '-set_serial',
         serial(),
         '-subj',
-        '/CN=Forkette private CA',
+        '/CN=RepoPerch private CA',
         '-addext',
         'basicConstraints=critical,CA:TRUE,pathlen:0',
         '-addext',
@@ -101,7 +101,7 @@ export function gatewayCertificates(directory: string, address: ReturnType<typeo
   const caCertificate = new X509Certificate(ca)
   if (existsSync(caPath)) {
     if (new X509Certificate(readFileSync(caPath)).fingerprint256 !== caCertificate.fingerprint256)
-      throw new Error('The Forkette CA certificate does not match its signing key.')
+      throw new Error('The RepoPerch CA certificate does not match its signing key.')
   } else {
     withTemporary((temp) => {
       const file = join(temp, 'ca.crt')
@@ -141,7 +141,7 @@ subjectAltName=IP:${address.ip}
         'ec_paramgen_curve:prime256v1',
         '-nodes',
         '-subj',
-        '/CN=Forkette gateway',
+        '/CN=RepoPerch gateway',
         '-keyout',
         key,
         '-out',

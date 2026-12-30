@@ -1,6 +1,6 @@
-import { GitFork } from 'lucide-react'
 import { Action, Icon } from '@/components/controls'
 import { Button } from '@/components/ui/button'
+import { Brand } from '@/components/Brand'
 import { CloneMenu } from '@/features/clones/CloneMenu'
 import { WorkspaceTabs } from './WorkspaceTabs'
 import type { WorkspaceState } from './use-workspace'
@@ -26,10 +26,7 @@ export function WorkspaceHeader(workspace: WorkspaceState) {
   return (
     <header>
       <div className={'toolbar' + (standalone ? ' local-toolbar' : '')}>
-        <div className="brand">
-          <GitFork aria-hidden size={20} strokeWidth={2.2} />
-          Forkette
-        </div>
+        <Brand />
         <div className="tools">
           <Action icon="open" label="Open" click={() => show('Open')}>
             Open <kbd>Ctrl K</kbd>

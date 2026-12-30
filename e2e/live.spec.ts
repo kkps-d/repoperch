@@ -191,7 +191,7 @@ test('reveals the origin of a line from a merged snapshot in the full graph', as
   const dialog = page.getByRole('dialog', { name: 'File history' })
   await expect(dialog.locator('.attribution')).toContainText('from topic branch')
   await dialog.getByRole('button', { name: /Line 1 attributed/ }).click({ button: 'right' })
-  await page.getByRole('menuitem', { name: 'Reveal in Forkette' }).click()
+  await page.getByRole('menuitem', { name: 'Reveal in RepoPerch' }).click()
   await expect(dialog).toHaveCount(0)
   await expect(graph.locator('[aria-selected=true]')).toContainText('Topic change')
 })

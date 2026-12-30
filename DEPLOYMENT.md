@@ -1,4 +1,4 @@
-# Trying Forkette across machines
+# Trying RepoPerch across machines
 
 Phase 3 is in testing. Start with disposable, trusted checkouts. The [release checklist](SPEC/lan.md#3f--release-checks) still needs physical LAN and platform tests. The original `pnpm start` and `pnpm dev` commands serve an unauthenticated local workspace. Keep those ports private.
 
@@ -24,7 +24,7 @@ Open the exact HTTPS address printed by `ca-info` and sign in. The default is `h
 
 Run the agent in a terminal under your usual account. Install native Git on PATH and check `git --no-lazy-fetch --version`. Use only repositories you trust, including their Git configuration. You can review the same writable checkout that your coding tools use.
 
-**The owner can browse names and metadata throughout the agent account’s accessible filesystem.** Registered repositories expose Git content and local changes. Forkette offers read-only review through its UI and API. The agent and Git inherit your account's filesystem permissions.
+**The owner can browse names and metadata throughout the agent account’s accessible filesystem.** Registered repositories expose Git content and local changes. RepoPerch offers read-only review through its UI and API. The agent and Git inherit your account's filesystem permissions.
 
 Build on the target platform using the [project prerequisites](README.md#run-locally) and `pnpm package:agent`. Use the executable under `release/` by its full path or place it on PATH as `forkette-agent` (`.exe` on Windows). These development builds have no verified publisher signature. Windows packaging reported an invalidated signature. For foreground source testing, use `pnpm agent` in place of `forkette-agent`.
 

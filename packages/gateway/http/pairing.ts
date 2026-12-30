@@ -57,7 +57,7 @@ export function pairingRoutes(
       })
       if (replyAbandoned(request)) throw offline()
       if (!store.enroll(code, { id: hostId, name: input.name, serial: signed.serial })) throw denied
-      console.info('Enrolled Forkette host', hostId)
+      console.info('Enrolled RepoPerch host', hostId)
       return { hostId, certificate: signed.certificate, agentUrl }
     } finally {
       signInFlight--

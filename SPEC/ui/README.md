@@ -1,8 +1,8 @@
-# Forkette frontend specification
+# RepoPerch frontend specification
 
 [Specification index](../README.md)
 
-Build a desktop-first browser prototype with a fixture-backed data source. The first screen should let someone inspect a repository immediately. Use Fork's familiar arrangement of tabs, reference navigation, history and change inspection. Give Forkette its own typography, colors, icons and host-aware toolbar.
+Build a desktop-first browser prototype with a fixture-backed data source. The first screen should let someone inspect a repository immediately. Use Fork's familiar arrangement of tabs, reference navigation, history and change inspection. Give RepoPerch its own typography, colors, icons and host-aware toolbar.
 
 ## Implementation sequence
 
@@ -18,7 +18,7 @@ The prototype exercises selected P1 views with fixtures, including comparisons, 
 
 ## Evidence and interpretation
 
-**Observed** identifies behavior seen in Fork for Windows during the desktop inspections. The [reference inventory](../reference/overview.md) also covers documented capabilities. All dimensions, colors, responsive rules, menu contents and browser key assignments below are Forkette design decisions unless explicitly identified as observations.
+**Observed** identifies behavior seen in Fork for Windows during the desktop inspections. The [reference inventory](../reference/overview.md) also covers documented capabilities. All dimensions, colors, responsive rules, menu contents and browser key assignments below are RepoPerch design decisions unless explicitly identified as observations.
 
 | Windows audit | Result |
 | --- | --- |
