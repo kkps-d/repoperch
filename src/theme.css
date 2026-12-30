@@ -61,7 +61,6 @@
   --color-diff-hunk-foreground: var(--diff-hunk-foreground);
   --color-search-match: var(--search-match);
   --color-overlay: var(--overlay);
-  --color-history-overlay: var(--history-overlay);
   --color-timeline-marker: var(--timeline-marker);
   --color-syntax-keyword: var(--syntax-keyword);
   --color-syntax-comment: var(--syntax-comment);
@@ -141,7 +140,6 @@
   --diff-hunk-foreground: #b7b4d6;
   --search-match: #745c28;
   --overlay: #0009;
-  --history-overlay: #000a;
   --timeline-marker: #6a8197;
   --syntax-keyword: #c4b5fd;
   --syntax-comment: #95959f;

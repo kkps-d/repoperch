@@ -953,11 +953,15 @@ aside select {
   display: contents;
 }
 .popup,
-.preview {
+.preview,
+.history-window {
   background: var(--popover);
   border: 1px solid var(--input);
   border-radius: var(--radius-panel);
   box-shadow: 0 10px 35px #0007;
+}
+.popup,
+.preview {
   overflow: auto;
   max-height: 90dvh;
   width: min(420px, 95vw);
@@ -1615,7 +1619,26 @@ aside select {
   font-size: 12px;
   padding: 4px 10px;
   color: var(--muted-foreground);
-  background: var(--card);
+  background: var(--control);
+}
+.timeline-head,
+:is(.history-window, .file-preview) .diff-head {
+  background: var(--control);
+}
+:is(.history-window, .file-preview) .diff-info {
+  background: var(--popover);
+}
+:is(.history-window, .file-preview) :is([data-slot='toggle-group'], .view-switch, .diff-info select) {
+  background: var(--background);
+}
+:is(.history-window, .file-preview) .diff-info select {
+  color: var(--foreground);
+}
+:is(.history-window, .file-preview) :is([data-slot='toggle-group'], .view-switch) button[aria-pressed='true'] {
+  background: var(--selection);
+}
+:is(.history-window, .file-preview) .view-switch button[aria-pressed='true'] svg {
+  color: var(--foreground);
 }
 .file-preview {
   border: 0;
@@ -1679,14 +1702,7 @@ aside select {
   width: min(1150px, 96vw);
   height: min(820px, 92dvh);
   padding: 0;
-  background: var(--card);
   color: var(--foreground);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-panel);
-  box-shadow: 0 12px 50px #0008;
-}
-.history-overlay {
-  background: var(--history-overlay);
 }
 .timeline {
   height: 100%;
@@ -1704,6 +1720,8 @@ aside select {
 .timeline-head {
   padding: 10px 12px;
   flex-wrap: wrap;
+  border-radius: calc(var(--radius-panel) - 1px) calc(var(--radius-panel) - 1px) 0 0;
+  box-shadow: inset 0 -1px var(--border);
 }
 .timeline-head .actions {
   margin-left: auto;
@@ -1713,7 +1731,7 @@ aside select {
   height: 18px;
   margin: 0 16px;
   background: var(--background);
-  border: 1px solid var(--border);
+  border: 1px solid var(--input);
 }
 .time-strip button {
   position: absolute;
@@ -1726,8 +1744,8 @@ aside select {
 }
 .time-strip button[aria-pressed='true'],
 .time-strip :where(button:hover:not(:disabled)) {
-  background: var(--primary);
-  box-shadow: 0 0 0 2px var(--primary);
+  background: var(--highlight);
+  box-shadow: 0 0 0 2px var(--highlight);
   z-index: 1;
 }
 .time-labels {
@@ -1748,7 +1766,11 @@ aside select {
 }
 .revisions-feed {
   flex: 0 0 295px;
-  border-right: 1px solid var(--border);
+  background: var(--card);
+  border-right: 1px solid var(--input);
+}
+.revisions-feed .chosen {
+  background: var(--selection);
 }
 .revisions-feed button {
   display: grid;

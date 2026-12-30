@@ -133,7 +133,6 @@ function HistoryWindow({
       <DialogContent
         aria-describedby={undefined}
         className="history-window"
-        overlayClassName="overlay history-overlay"
         onInteractOutside={(event) => event.preventDefault()}
         onEscapeKeyDown={(event) => {
           if (
