@@ -1,6 +1,6 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { toast } from 'sonner'
+import type { Notify } from '@/components/ReadState'
 import type { InvalidationArea } from '@repoperch/contracts'
 import { useCheckoutEvents } from '@/data/events'
 import { identity, type AnyCheckout, type LiveCheckout } from '@/data/model'
@@ -13,6 +13,7 @@ type RefreshOptions = {
   disconnected: boolean
   showWorking: boolean
   label: string
+  notify: Notify
   hostName: (id: string) => string
   closePanel: () => void
   simulation?: { advance: () => void; recordUpdate: () => void }
@@ -25,12 +26,15 @@ export function useCheckoutRefresh({
   disconnected,
   showWorking,
   label,
+  notify,
   hostName,
   closePanel,
   simulation,
 }: RefreshOptions) {
   const client = useQueryClient()
   const checkoutKey = identity(target)
+  const pending = useRef(new Set<string>())
+  const [refreshing, setRefreshing] = useState<string[]>([])
 
   const [manualHistoryRefresh, setManualHistoryRefresh] = useState<{
     key: string
@@ -96,10 +100,13 @@ export function useCheckoutRefresh({
   }
   async function refresh() {
     closePanel()
-    if (disconnected) toast.warning(hostName(target.host) + ' is offline')
+    if (disconnected) notify(hostName(target.host) + ' is offline')
     else {
-      simulation?.advance()
+      if (pending.current.has(checkoutKey)) return
+      pending.current.add(checkoutKey)
+      setRefreshing([...pending.current])
       try {
+        simulation?.advance()
         if (target.live) {
           const inventory = ['inventory', namespace]
           await client.invalidateQueries({ queryKey: inventory }, { throwOnError: true })
@@ -112,14 +119,17 @@ export function useCheckoutRefresh({
         }
 
         simulation?.recordUpdate()
-        toast.success('Refreshed · ' + label)
+        notify('Refreshed · ' + label)
       } catch {
         // A visible read failure already has a persistent retry action.
         const working = target.live ? snapshotQuery(target) : workingQuery(target)
         if (!showWorking || client.getQueryState(working.queryKey)?.status !== 'error')
-          toast.error('Refresh failed · ' + label)
+          notify('Refresh failed · ' + label, 'error')
+      } finally {
+        pending.current.delete(checkoutKey)
+        setRefreshing([...pending.current])
       }
     }
   }
-  return { events, refresh, manualHistoryRefresh }
+  return { events, refresh, refreshing: refreshing.includes(checkoutKey), manualHistoryRefresh }
 }

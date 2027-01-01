@@ -378,13 +378,6 @@ input::placeholder {
 .tree-row[aria-current] svg:last-child {
   margin-left: auto;
 }
-footer {
-  border-top: 1px solid var(--border);
-  padding: 12px 19px;
-  gap: 10px;
-  font-size: 12px;
-  color: var(--muted-foreground);
-}
 .dot.offline {
   background: var(--diff-removed);
 }

@@ -32,7 +32,6 @@ import {
   type Side,
 } from './clone-view'
 import {
-  CloneStatus,
   Hash,
   HostIcon,
   Picker,
@@ -177,7 +176,6 @@ export function Repositories(props: CloneProps) {
           Link clones
         </Button>
       </div>
-      <CloneStatus props={props} />
       {views.length ? (
         <>
           <div className="clone-line clone-controls">

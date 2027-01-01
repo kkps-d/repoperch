@@ -15,7 +15,7 @@ test('quick status opens branch comparison, swaps and reveals an exclusive commi
   const detail = page.locator('.clone-compare')
   await expect(detail).toContainText('Branches have diverged')
   await expect(page.getByRole('button', { name: 'Refresh', exact: true })).toHaveCount(1)
-  await expect(page.locator('aside footer')).toHaveText('Connected')
+  await expect(page.getByRole('contentinfo', { name: 'Workspace status' }).locator('.connection')).toHaveText('Connected')
   await detail.getByRole('button', { name: 'Swap sides' }).click()
   await detail.getByLabel('Left branch').selectOption('topic')
   await expect(detail.getByLabel('Right branch')).toHaveValue('main')

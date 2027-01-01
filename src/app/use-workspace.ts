@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import type { Checkout as RegisteredCheckout, Host } from '@repoperch/contracts'
+import { useStatusMessage } from '@/components/ReadState'
 import { useGravatarPreference } from '@/components/AuthorAvatar'
 import { demoGraph } from '@/data/clones'
 import { checkoutFeatures } from '@/data/live'
@@ -222,7 +223,7 @@ export function useWorkspace({
   }, [tabIds, recent, active, pages, width, height, split, hidden, targets])
   const narrow = size.width < 1000
   // The toolbar, tab strip and workspace status bar are outside the split panes.
-  const body = size.height - 56 - 44 - 40
+  const body = size.height - 56 - 44 - 30
   const graphHeight = Math.max(180, Math.min(body - 200, Math.round(body * height)))
   const navWidth = Math.min(size.width - 720, width)
   const demoWorking = useQuery(workingQuery(target))
@@ -255,7 +256,9 @@ export function useWorkspace({
   const label = hostName(target.host) + ' / ' + target.name
   const disconnected = hostOffline(target.host) || (target.host === demo?.host && offline)
 
-  const { events, refresh, manualHistoryRefresh } = useCheckoutRefresh({
+  const { notify, message } = useStatusMessage(checkoutKey)
+  const { events, refresh, refreshing, manualHistoryRefresh } = useCheckoutRefresh({
+    notify,
     target,
     visible,
     namespace,
@@ -593,6 +596,9 @@ export function useWorkspace({
     showWorking,
     events,
     refresh,
+    refreshing,
+    notify,
+    message,
     manualHistoryRefresh,
     searchable,
     canFind,

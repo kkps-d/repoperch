@@ -1,4 +1,4 @@
-import { PendingState, ReadState } from '@/components/ReadState'
+import { PaneStatus, PendingState, ReadState, type Notify } from '@/components/ReadState'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import {
@@ -15,7 +15,6 @@ import {
   Tag,
 } from 'lucide-react'
 import { checkoutSchema, type Checkout, type NavigatorData, type Status } from '@repoperch/contracts'
-import { toast } from 'sonner'
 import { Filter } from '@/components/controls'
 import { copy, useMenu } from '@/components/Menu'
 import { request } from '@/data/api'
@@ -30,6 +29,8 @@ type Props = {
   status?: Status
   csrf?: string
   offline: boolean
+  notify: Notify
+  inDrawer: boolean
   add: (item: Checkout) => Promise<void>
   reveal: (oid: string, generation?: string, stash?: boolean) => void
   compare?: (base: string, tip: string, mode: 'direct' | 'merge-base', generation?: string) => void
@@ -45,6 +46,8 @@ export function Navigator({
   status,
   csrf,
   offline,
+  notify,
+  inDrawer,
   add,
   reveal,
   compare,
@@ -74,11 +77,11 @@ export function Navigator({
   function select(key: string, oid: string | null) {
     setSelected(key)
     if (oid) reveal(oid, query.data?.generation, key.startsWith('stash@{'))
-    else toast.info('No commit available for this selection.')
+    else notify('No commit available for this selection.')
   }
   async function open(item: Related) {
     if (!item.handle || offline) {
-      toast.warning('This checkout is unavailable. Refresh the repository and try again.')
+      notify('This checkout is unavailable. Refresh the repository and try again.')
       return
     }
     controller.current?.abort()
@@ -94,7 +97,7 @@ export function Navigator({
       if (!signal.aborted) await add(result.data)
     } catch (error) {
       if (signal.aborted) return
-      toast.error(error instanceof Error ? error.message : 'Could not open checkout')
+      notify(error instanceof Error ? error.message : 'Could not open checkout', 'error')
       void query.refetch()
     }
   }
@@ -293,7 +296,7 @@ export function Navigator({
     <div className="live-navigator">
       <Filter placeholder="Filter refs" value={filter} update={update} />
       <div className="scroll tree">
-        {!data && (query.isError || query.isLoading) && (
+        {(!data || inDrawer) && (query.isError || query.isLoading) && (
           <ReadState result={query} label="references" />
         )}
         {data && (
@@ -340,12 +343,12 @@ export function Navigator({
           </>
         )}
       </div>
-      <div className="reference-status">
-        {data && query.isError && <ReadState result={query} label="references" />}
+      <PaneStatus>
+        {data && !inDrawer && query.isError && <ReadState result={query} label="references" />}
         {query.isFetching && data && !query.isError && (
           <PendingState inline>Updating references…</PendingState>
         )}
-      </div>
+      </PaneStatus>
     </div>
   )
 }

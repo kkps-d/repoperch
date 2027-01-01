@@ -81,7 +81,6 @@ main > .read-error,
 
 /* Keep the reading area and its splitters independent of the feedback text. */
 .workspace-status,
-.reference-status,
 .statistics-status,
 .clone-status,
 .host-status,
@@ -99,15 +98,73 @@ main > .read-error,
   color: var(--muted-foreground);
 }
 
-.workspace-status,
-.reference-status {
+.workspace-status {
   border-top: 1px solid var(--border);
   background: var(--card);
   padding-inline: 12px;
+  height: 30px;
+  gap: 8px;
+  overflow: hidden;
 }
-
+.workspace-status .connection {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex: none;
+  white-space: nowrap;
+  min-width: 92px;
+  font-weight: 500;
+}
+.connection:is([data-state='stale'], [data-state='unavailable']) .dot {
+  background: var(--diff-removed);
+}
+.connection:is([data-state='connecting'], [data-state='polling']) .dot {
+  background: var(--status-modified);
+}
+.status-scroll {
+  display: flex;
+  flex: none;
+}
+.status-viewport {
+  flex: 1;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.status-items {
+  width: max-content;
+}
+.status-items > * {
+  flex: none;
+}
+.status-items > .pending-inline,
+.status-items > .pending-state,
+.status-items > .operation-status {
+  font-size: 12px;
+}
+.status-items > .pending-state {
+  padding: 0;
+}
+.status-items > .operation-status {
+  color: var(--foreground);
+}
+.status-items > [data-tone='error'] {
+  color: var(--destructive);
+}
+.status-items .clone-status {
+  height: auto;
+  padding: 0;
+}
+.status-items .read-error > svg {
+  width: 14px;
+  height: 14px;
+}
+.status-items .read-error button {
+  min-height: 22px;
+}
 .status-items,
-.status-items > .banner {
+.status-items > .banner,
+.connection-details {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -120,15 +177,11 @@ main > .read-error,
 }
 
 .status-items > .banner {
-  padding: 2px 8px;
+  padding: 0 8px;
   border-radius: var(--radius);
 }
 
-.status-items > .pending-inline {
-  padding-inline: 4px;
-}
-
-:is(.status-items, .reference-status, .statistics-status, .clone-status, .tree-error, .timeline-status, .session-status) .read-error {
+:is(.status-items, .statistics-status, .clone-status, .tree-error, .timeline-status, .session-status) .read-error {
   display: flex;
   flex: none;
   width: auto;
@@ -138,24 +191,26 @@ main > .read-error,
   white-space: nowrap;
 }
 
-:is(.status-items, .reference-status, .statistics-status, .clone-status, .tree-error, .timeline-status) .read-message {
+:is(.status-items, .statistics-status, .clone-status, .tree-error, .timeline-status) .read-message {
   display: flex;
   align-items: center;
   gap: 6px;
 }
 
-:is(.status-items, .reference-status, .statistics-status, .clone-status, .tree-error, .timeline-status) .read-message [data-slot='alert-description'] {
+:is(.status-items, .statistics-status, .clone-status, .tree-error, .timeline-status) .read-message [data-slot='alert-description'] {
   margin: 0;
 }
 
-.reference-status {
-  padding-inline: 6px;
+.status-items .read-error {
+  padding-block: 0;
+  font-size: 12px;
 }
 .status-items > .read-error,
+.status-items > .clone-status,
 .status-items > .new-history-banner {
   order: -1;
 }
-:is(.status-items, .reference-status, .statistics-status, .clone-status, .tree-error) .read-actions {
+:is(.status-items, .statistics-status, .clone-status, .tree-error) .read-actions {
   order: -1;
 }
 .session-status {
@@ -173,4 +228,35 @@ main > .read-error,
   white-space: nowrap;
   padding-right: 8px;
   font-weight: 500;
+}
+
+.status-items:has(.read-error) > .operation-status[data-tone='error'] {
+  display: none;
+}
+.status-items > .refresh-status {
+  order: 1;
+}
+.status-items:has(> .pending-inline, .read-error) > .refresh-status,
+.status-items > .refresh-status:empty {
+  display: none;
+}
+@media (max-width: 680px) {
+  .workspace-status {
+    padding-inline: 8px;
+    gap: 5px;
+  }
+  .workspace-status .connection {
+    min-width: 78px;
+    gap: 6px;
+  }
+  .connection-details {
+    order: 2;
+  }
+  .status-items .read-error > svg {
+    display: none;
+  }
+  .status-items .read-error {
+    padding-inline: 3px;
+    gap: 6px;
+  }
 }

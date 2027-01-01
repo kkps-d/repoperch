@@ -38,6 +38,20 @@ export function useRetainedRead<T>(scope: string, data: T | undefined) {
   return data ?? (previous.current?.scope === scope ? previous.current.data : undefined)
 }
 
+export type Notify = (text: string, tone?: 'info' | 'error') => void
+
+// Short-lived results belong to the checkout that started the operation.
+export function useStatusMessage(scope: string) {
+  const [message, setMessage] = useState<{ scope: string; text: string; tone: string }>()
+  useEffect(() => {
+    if (!message) return
+    const timer = window.setTimeout(() => setMessage(undefined), 3000)
+    return () => window.clearTimeout(timer)
+  }, [message])
+  const notify: Notify = (text, tone = 'info') => setMessage({ scope, text, tone })
+  return { notify, message: message?.scope === scope ? message : undefined }
+}
+
 // Descendant queries share a fixed status area outside the resizable panes.
 export const StatusArea = createContext<HTMLElement | null>(null)
 

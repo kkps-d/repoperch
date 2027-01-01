@@ -1,4 +1,3 @@
-import { useDelayedPending } from '@/components/ReadState'
 import { GitCompareArrows } from 'lucide-react'
 import { Icon } from '@/components/controls'
 import { Badge } from '@/components/ui/badge'
@@ -32,13 +31,8 @@ export function WorkspaceSidebar(workspace: WorkspaceState) {
     compareRef,
     comparisonRevisions,
     update,
-    events,
-    working,
-    live,
-    setSimulate,
-    observed,
+    notify,
   } = workspace
-  const updating = useDelayedPending(working.isFetching && !!working.data)
   return (
     <aside className={narrow ? 'drawer' : ''} style={{ width: narrow ? 264 : navWidth }}>
       <div className="routes">
@@ -96,6 +90,8 @@ export function WorkspaceSidebar(workspace: WorkspaceState) {
               status={status}
               csrf={account?.csrfToken}
               offline={disconnected}
+              notify={notify}
+              inDrawer={narrow}
               add={add}
               reveal={revealCommit}
               compare={target.compareEnabled ? compareRef : undefined}
@@ -117,35 +113,6 @@ export function WorkspaceSidebar(workspace: WorkspaceState) {
           references={workspace.references}
         />
       )}
-      <footer>
-        <span
-          className={
-            disconnected || events.state === 'stale' || events.state === 'unavailable'
-              ? 'dot offline'
-              : 'dot'
-          }
-        />
-        {disconnected
-          ? 'Offline'
-          : !target.live
-            ? 'Connected'
-            : {
-                stale: 'Offline',
-                unavailable: 'Unavailable',
-                polling: 'Polling',
-                connecting: 'Connecting',
-                live: updating ? 'Updating…' : 'Connected',
-              }[events.state]}
-        {live && (
-          <Button
-            aria-live="polite"
-            title="Pause simulated updates"
-            onClick={() => setSimulate(false)}
-          >
-            Live demo · {observed || 'Waiting'}
-          </Button>
-        )}
-      </footer>
     </aside>
   )
 }

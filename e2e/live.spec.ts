@@ -448,7 +448,11 @@ for (const width of [1440, 390]) {
     await expect(page.locator('.commit-row').first()).toBeVisible()
     await expect(page.locator('.commit-detail .file-row').first()).toBeVisible()
     await page.evaluate(() => document.fonts.ready)
-    const positions = () => page.locator('.toolbar, .graph-scroll, .commit-row:first-child, main > .divider, .inspector .tabs').evaluateAll(
+    const bar = page.getByRole('contentinfo', { name: 'Workspace status' })
+    await expect(bar).toHaveCount(1)
+    await expect(bar.locator('.connection')).toBeVisible()
+    expect(await bar.boundingBox()).toEqual({ x: 0, y: 870, width, height: 30 })
+    const positions = () => page.locator('.toolbar, .graph-scroll, .commit-row:first-child, main > .divider, .inspector .tabs, aside, .body, .workspace-status').evaluateAll(
       (elements) => elements.map((element) => {
         const { x, y, width, height } = element.getBoundingClientRect()
         return [x, y, width, height]
@@ -461,12 +465,27 @@ for (const width of [1440, 390]) {
       await blocked
       await route.abort()
     }, { times: 1 })
-    if (width < 1000) await page.getByRole('button', { name: 'More', exact: true }).click()
+    if (width >= 1000) {
+      await expect(page.getByRole('button', { name: 'Branches', exact: true })).toBeVisible()
+      await page.route('**/navigator', async (route) => {
+        await blocked
+        await route.continue()
+      }, { times: 1 })
+    } else {
+      await page.getByRole('button', { name: 'More', exact: true }).click()
+    }
     await page.getByRole('button', { name: 'Refresh', exact: true }).click()
-    await expect(page.getByText('Checking for new history…')).toBeVisible()
+    await expect(bar).toContainText('Checking for new history…')
+    if (width >= 1000) await expect(bar).toContainText('Updating references…')
     expect(await positions()).toEqual(before)
     fail()
-    await expect(page.getByRole('alert')).toContainText('Could not load new history')
+    await expect(bar.getByRole('alert')).toContainText('Could not load new history')
+    if (width < 1000) {
+      await bar.getByRole('button', { name: 'More status messages' }).click()
+      const back = bar.getByRole('button', { name: 'Previous status messages' })
+      await expect(back).toBeEnabled()
+      await back.click()
+    }
     expect(await positions()).toEqual(before)
     await page.getByRole('button', { name: 'Retry' }).click()
     await expect(page.getByRole('alert')).toHaveCount(0)
