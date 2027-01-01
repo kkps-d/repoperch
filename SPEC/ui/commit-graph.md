@@ -6,6 +6,8 @@ Render the graph and row metadata in one vertically scrolling virtual list. A ro
 
 ## Geometry
 
+In live history, size the graph from the visible rows. When the lanes exceed 35% of the list, use the Graph lanes slider to pan the connectors independently. Revealing a commit brings its node into view. Show up to two ref labels. For larger groups, show the current branch or first ref and a count of the others. The Commit inspector lists all refs.
+
 Apply the [history traversal rules](../history.md) across the whole frozen result. Use a 32 px row, 14 px lane pitch, 10 px left inset and 2 px connectors. Node center is at x = 10 + 14 × lane, y = row top + 16. Use a filled 3 px radius dot for ordinary commits, a 5 px hollow ring for merges and an outer current marker for HEAD. Use a short capped line for a shallow boundary.
 
 Draw continuous lanes vertically. For a branch transition draw a smooth curve between lane centers, with vertical tangents at the endpoints. Place joins behind the node. Clip to the graph column. Reserve a common width for visible lanes, capped at 35% of the list, with independent horizontal graph scrolling beyond it. Preserve the selected node in view. Do not let page boundaries reset colors or move an existing node.

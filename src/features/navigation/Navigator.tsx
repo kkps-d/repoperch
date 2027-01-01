@@ -53,7 +53,7 @@ export function Navigator({
   update,
 }: Props) {
   const menu = useMenu()
-  const [closed, setClosed] = useState(new Set<string>())
+  const [closed, setClosed] = useState(new Set(['Tags']))
   const [selected, setSelected] = useState('')
   const controller = useRef<AbortController>(undefined)
   useEffect(() => () => controller.current?.abort(), [])

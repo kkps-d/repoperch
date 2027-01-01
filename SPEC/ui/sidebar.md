@@ -6,6 +6,8 @@ Keep Local Changes with a distinct-path count and All Commits above the navigato
 
 ## References
 
+Start with Tags collapsed. Filtering opens matching groups and clearing the filter restores their previous expansion.
+
 Use a single scrollable tree. Show Worktrees first when linked checkouts exist, then Branches, Remotes, Tags, Stashes and Submodules. Group slash-separated branch names and group remote branches by remote. Sort folders first, then names using a stable numeric-aware order. Keep an accessible heading for empty groups. Indent by about 14 px per level. A chevron expands only the group.
 
 | Target | Activation | Additional context |

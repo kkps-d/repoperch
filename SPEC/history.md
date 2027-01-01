@@ -6,7 +6,7 @@
 
 Start from locally available branch, remote-tracking and tag tips plus HEAD and the tips of linked worktrees, including detached checkouts. Peel tags to commits, ignore noncommit targets and label detached HEAD explicitly. Deduplicate identical tips while retaining all labels. Show the current branch and its local tracking counts. Keep stash history out of the default graph.
 
-Resolve roots once per traversal and retain the graph generation. Use Git topological order with parents, for example `git rev-list --topo-order --parents <resolved-tips>`. Feed large root sets via standard input. Preserve Git's parent order. Load author, timestamp, subject and decorations in batches. Do not sort a page independently by date. A parent with a newer timestamp still belongs below its children.
+Resolve roots once per traversal and retain the graph generation. Use `git rev-list --date-order --parents <resolved-tips>` to interleave recent activity by committer time while keeping children above parents. Feed large root sets via standard input. Preserve Git's parent order. Load author, timestamp, subject and decorations in batches. Do not sort a page independently by date. A parent with a newer timestamp still belongs below its children.
 
 ### Lane assignment
 

@@ -100,7 +100,43 @@ export async function gitReader(path?: string, exactSafeDirectory = false) {
     args: string[],
     limit = 8 * 1024 * 1024,
     signal?: AbortSignal,
-    options?: { input?: string; allowedExitCodes?: readonly number[] },
+    options?: {
+      input?: string
+      allowedExitCodes?: readonly number[]
+      workingTree?: boolean
+    },
+  ) {
+    // Read just the effective line-ending policy. Loading host config into status
+    // or diff would also enable host-defined filters and other external programs.
+    if (options?.workingTree) {
+      const setting = await execute(
+        cwd,
+        ['config', '--no-includes', '--get', 'core.autocrlf'],
+        128,
+        signal,
+        { allowedExitCodes: [1] },
+        {
+          ...env,
+          GIT_CONFIG_NOSYSTEM: '0',
+          GIT_CONFIG_GLOBAL: undefined,
+          HOME: process.env.HOME ?? process.env.USERPROFILE,
+          XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME,
+        },
+      )
+      const value = setting.toString().trim().toLowerCase()
+      if (['true', 'false', 'input', 'yes', 'no', 'on', 'off', '1', '0'].includes(value))
+        args = ['-c', 'core.autocrlf=' + value, ...args]
+    }
+    return execute(cwd, args, limit, signal, options, env)
+  }
+
+  async function execute(
+    cwd: string,
+    args: string[],
+    limit: number,
+    signal: AbortSignal | undefined,
+    options: { input?: string; allowedExitCodes?: readonly number[] } | undefined,
+    childEnv: NodeJS.ProcessEnv,
   ) {
     // A literal trailing /* would make safe.directory trust every repository below it.
     if (exactSafeDirectory && (cwd.endsWith('/*') || cwd.endsWith('\\*'))) throw unsupported()
@@ -114,7 +150,7 @@ export async function gitReader(path?: string, exactSafeDirectory = false) {
         const trust = exactSafeDirectory && cwd !== bin ? ['-c', 'safe.directory=' + cwd] : []
         const child = spawn(git, [...flags, ...trust, ...args], {
           cwd,
-          env,
+          env: childEnv,
           shell: false,
           windowsHide: true,
           stdio: [options?.input === undefined ? 'ignore' : 'pipe', 'pipe', 'pipe'],

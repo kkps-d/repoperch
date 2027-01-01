@@ -535,7 +535,7 @@ test('freezes ref labels and graph lanes across page sizes and a moving branch',
     state: 'available',
   })
   expect(full.data.items.map((row) => row.oid)).toEqual(
-    repo.git('rev-list', '--topo-order', merge, topic, main, root).split('\n'),
+    repo.git('rev-list', '--date-order', merge, topic, main, root).split('\n'),
   )
   expect(full.data.items[0]).toMatchObject({
     oid: merge,

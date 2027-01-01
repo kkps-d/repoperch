@@ -51,6 +51,7 @@ export async function compareWorking(
       ],
       undefined,
       signal,
+      { workingTree: true },
     ),
     git(
       repo.root,

@@ -17,6 +17,8 @@ Set `GIT_OPTIONAL_LOCKS=0` for background reads. Use literal pathspecs for file 
 
 ## Read-only review
 
+For status and working-tree comparisons, query `core.autocrlf` with `git config --no-includes --get` so checkout settings take precedence over user and system defaults. Pass only the validated value into the isolated Git read. Keep host filters disabled.
+
 1. Expose a finite set of typed queries through the [read API](read-api.md). Reject unknown options, arbitrary ref expressions, executable paths, shell commands and raw filesystem paths. Spawn a pinned Git executable directly with an argument array, controlled working directory, bounded output and closed stdin.
 2. Run Git with the agent account's permissions. Accept trusted writable checkouts, including linked worktrees. Keep application state, logs and temporary files outside repositories. The agent passes the exact checkout path to Git as `safe.directory` for that command. Never set a wildcard or change global Git configuration.
 3. Scrub inherited Git overrides and disable interactive prompts, pagers, optional locks, automatic maintenance, filesystem monitor hooks, lazy fetch and network transports. Use supported flags such as `--no-optional-locks`, `--no-lazy-fetch`, `--no-pager`, `-c core.fsmonitor=false` and `-c maintenance.auto=false`. Require a Git version that supports the read flags.

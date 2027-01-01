@@ -47,6 +47,7 @@ test('navigator reveals a worktree tip, opens a separate tab and reviews a stash
     await wt.click()
     await expect(selected).toContainText('Worktree tip')
     await expect(page.locator('.repo-tab:not(.overview-tab)')).toHaveCount(1)
+    await nav.getByRole('button', { name: 'Tags', exact: true }).click()
     await nav.getByRole('button', { name: 'release', exact: true }).click()
     await expect(selected).toContainText('Initial version')
     await nav.getByText(/saved work/).click()

@@ -8,6 +8,10 @@ RepoPerch lets one person review work by coding agents across headless computers
 
 ## Where to resume
 
+**Large histories.** Compared the 86,839-commit Git checkout with Fork on Windows. All Commits now uses Git date order with children before parents. The first 15 rows matched Fork. A slider pans wide graphs while subjects stay visible. Tags start collapsed and the inspector lists every ref. Status and working-tree comparisons honor Git's line-ending policy. RepoPerch now reports the clean checkout correctly after previously showing 292 changes. The demo uses its fixture graph.
+
+**Verification.** TypeScript, 25 Git service tests and 21 Chrome tests passed across runs. The Windows sandbox blocked the submodule fixture, which passed outside it. Verified the live graph at 390 and 1440 pixels, including Reveal HEAD on row 111. Next, continue 3F on a second physical device.
+
 **GitHub builds.** Pull requests and `main` run the build and tests. The [release branch](docs/deployment.md#github-builds-and-releases) adds the real Git Compose check and five agent packages. Version tags must match the release tip. Local YAML and shell checks passed for branch filters, tag matching and prerelease flags. Next, verify a GitHub run on `release` and use its artifacts for the second-device LAN test. The first planned prerelease is `v0.1.0-alpha.1`.
 
 **Commit review.** Single-parent commits show the parent ID once in Commit. Find is available through Quick Launch and Ctrl/Cmd+F, with a mobile shortcut in More. Verified live Git history at 390 and 1440 pixels. TypeScript and 31 Chrome tests passed across live and demo workflows. Next, continue 3F on a second physical device.

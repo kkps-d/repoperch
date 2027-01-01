@@ -40,7 +40,7 @@ export async function loadOrder(git: Git, repo: Repository, refs: RefState, sign
   return roots.length
     ? await git(
         repo.root,
-        ['rev-list', '--topo-order', '--parents', '--missing=allow-any', '--stdin', '--'],
+        ['rev-list', '--date-order', '--parents', '--missing=allow-any', '--stdin', '--'],
         48 * MiB,
         signal,
         { input: roots.join('\n') + '\n' },

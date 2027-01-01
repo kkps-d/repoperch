@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, test } from 'vitest'
+import { afterEach, describe, expect, test, vi } from 'vitest'
 import { existsSync, mkdirSync, readFileSync, unlinkSync } from 'node:fs'
 import { join } from 'node:path'
 import { createServer } from '@repoperch/server'
@@ -76,6 +76,32 @@ async function serve(...repositories: string[]) {
 }
 
 describe('Git read service', () => {
+  test('honors host line endings for working files and gives the checkout precedence', async () => {
+    const repo = fixture()
+    repo.write('file.txt', 'one\ntwo\n')
+    repo.git('add', 'file.txt')
+    repo.git('commit', '-m', 'LF in the index')
+    unlinkSync(join(repo.path, 'file.txt'))
+    repo.git('-c', 'core.autocrlf=true', 'checkout', '--', 'file.txt')
+    repo.write('.gitattributes', '*.txt filter=ignored\n')
+    repo.git('add', '.gitattributes')
+    repo.git('commit', '-m', 'Filter attribute')
+    repo.write(
+      '../.gitconfig',
+      '[core]\n autocrlf = true\n[filter "ignored"]\n clean = false\n required = true\n',
+    )
+    vi.stubEnv('HOME', repo.root)
+    vi.stubEnv('XDG_CONFIG_HOME', repo.root)
+    try {
+      const api = await serve(repo.path)
+      expect((await api.status()).counts.distinct).toBe(0)
+      repo.git('config', 'core.autocrlf', 'false')
+      expect((await api.status()).counts.unstaged).toBe(1)
+    } finally {
+      vi.unstubAllEnvs()
+    }
+  })
+
   test('distinguishes clean, busy, and bare checkouts', async () => {
     const repo = fixture()
     const api = await serve(repo.path)

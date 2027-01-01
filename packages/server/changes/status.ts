@@ -162,6 +162,7 @@ async function scanOnce(git: Git, repo: Repository, signal?: AbortSignal): Promi
     ],
     undefined,
     signal,
+    { workingTree: true },
   )
   if (!isUtf8(output)) throw unsupported()
   const records = output.toString().split('\0')
