@@ -1,3 +1,5 @@
+import { Search } from 'lucide-react'
+import { EmptyState, ReadError } from '@/components/ReadState'
 import { useState } from 'react'
 import {
   ArrowDownAZ,
@@ -166,7 +168,7 @@ export function Repositories(props: CloneProps) {
           Link clones
         </Button>
       </div>
-      {props.error && <p role="alert">{props.error}</p>}
+      {props.error && <ReadError>{props.error}</ReadError>}
       {views.length ? (
         <>
           <div className="clone-line clone-controls">
@@ -293,7 +295,7 @@ export function Repositories(props: CloneProps) {
               <OverviewDetail props={props} view={current} />
             </>
           ) : (
-            <p>No matching repositories.</p>
+            <EmptyState icon={Search}>No matching repositories.</EmptyState>
           )}
         </>
       ) : (

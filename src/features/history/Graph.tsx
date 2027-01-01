@@ -1,3 +1,5 @@
+import { GitCommitHorizontal } from 'lucide-react'
+import { EmptyState } from '@/components/ReadState'
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -227,7 +229,7 @@ export function Graph({
           if (offset >= 0 && offset < count) choose(indexAt(offset), event.shiftKey, false)
         }}
       >
-        {!count && <p className="empty">No commits yet</p>}
+        {!count && <EmptyState icon={GitCommitHorizontal}>No commits yet</EmptyState>}
         <div style={{ height: count * rowHeight, paddingTop: start * rowHeight }}>
           {Array.from({ length: end - start }, (_, i) => {
             const offset = start + i

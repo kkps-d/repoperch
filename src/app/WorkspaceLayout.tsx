@@ -1,7 +1,7 @@
 import { Divider } from '@/components/controls'
 import { Button } from '@/components/ui/button'
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet'
-import { ReadState } from '@/components/ReadState'
+import { PendingState, ReadState } from '@/components/ReadState'
 import { FileTools } from '@/features/file-history/FileTools'
 import { Graph } from '@/features/history/Graph'
 import { History } from '@/features/history/History'
@@ -141,9 +141,12 @@ export function WorkspaceLayout(workspace: WorkspaceState) {
               </div>
             )}
             {showWorking && working.isError && <ReadState result={working} label="local changes" />}
+            {showWorking && working.data && working.isFetching && !working.isError && (
+              <PendingState inline>Updating local changes…</PendingState>
+            )}
             {showWorking && !working.data && !target.bare ? (
               working.isError ? null : (
-                <ReadState result={working} label="local changes" />
+                <ReadState result={working} label="local changes" rows={false} />
               )
             ) : state.view === 'Local Changes' ? (
               <Review

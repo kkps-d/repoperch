@@ -1,3 +1,5 @@
+import { File, FileWarning, Files } from 'lucide-react'
+import { EmptyState, ReadError } from '@/components/ReadState'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { Button } from '@/components/ui/button'
 import { Toggle } from '@/components/ui/toggle'
@@ -62,10 +64,12 @@ export function Diff(props: DiffProps) {
   const { file } = props
   if (!loaded && (file.before?.length ?? 0) + (file.after?.length ?? 0) > 80000)
     return (
-      <div className="empty">
+      <EmptyState
+        icon={FileWarning}
+        actions={<Button onClick={() => setLoaded(true)}>Load Diff</Button>}
+      >
         Changes are too large to display
-        <Button onClick={() => setLoaded(true)}>Load Diff</Button>
-      </div>
+      </EmptyState>
     )
   return <Patch {...props} />
 }
@@ -148,7 +152,7 @@ export function Patch({
   useLayoutEffect(() => {
     if (find) pane.current?.parentElement?.querySelector('input')?.focus()
   }, [find])
-  if (!patch) return <div className="empty">Diff exceeded the comparison limit.</div>
+  if (!patch) return <ReadError>Diff exceeded the comparison limit.</ReadError>
   const { left, right, rows, hunks, added, removed } = patch
   const columns = wide && (preview ? previewSplit : !inline && split)
   function jump(to: number) {
@@ -437,17 +441,19 @@ export function Patch({
           )
         }}
       >
-        {!hunks.length && (
-          <div className="empty">
-            {ignore && file.before !== file.after ? (
-              <Button onClick={() => setIgnore(false)}>Whitespace only · Show exact diff</Button>
-            ) : rows.length ? (
-              'No changes'
-            ) : (
-              'Empty file'
-            )}
-          </div>
-        )}
+        {!hunks.length &&
+          (ignore && file.before !== file.after ? (
+            <EmptyState
+              icon={Files}
+              actions={<Button onClick={() => setIgnore(false)}>Show exact diff</Button>}
+            >
+              Whitespace only
+            </EmptyState>
+          ) : (
+            <EmptyState icon={rows.length ? Files : File}>
+              {rows.length ? 'No changes' : 'Empty file'}
+            </EmptyState>
+          ))}
         {hunks.map((h, i) => (
           <Fragment key={h.start}>
             {whole && block(hunks[i - 1]?.end ?? 0, h.start)}

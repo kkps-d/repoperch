@@ -1,13 +1,13 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { ChevronLeft, ChevronRight } from 'lucide-react'
+import { ChartColumn, ChevronLeft, ChevronRight } from 'lucide-react'
 import { statisticsQuerySchema, type Statistics, type StatisticsQuery } from '@repoperch/contracts'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { targetKey } from '@/data/queries'
 import type { LiveCheckout } from '@/data/model'
-import { ReadState } from '@/components/ReadState'
+import { EmptyState, PendingState, ReadState } from '@/components/ReadState'
 
 const colors = [1, 2, 3, 4, 5, 6].map((n) => `var(--chart-${n})`)
 const formatCount = new Intl.NumberFormat()
@@ -251,7 +251,6 @@ function Charts({ data, filterKey }: { data: Statistics; filterKey: string }) {
 export function RepositoryStatistics({ target }: { target: LiveCheckout }) {
   const [filter, setFilter] = useState(allDates)
   const [draft, setDraft] = useState<StatisticsQuery>()
-  const [busy, setBusy] = useState(false)
   const result = useQuery({
     queryKey: [...targetKey(target), 'statistics', filter],
     queryFn: ({ signal }) => target.statistics(filter, signal),
@@ -263,14 +262,6 @@ export function RepositoryStatistics({ target }: { target: LiveCheckout }) {
     start: dates.start || undefined,
     end: dates.end || undefined,
   })
-  useEffect(() => {
-    if (!result.isFetching) return
-    const timer = setTimeout(() => setBusy(true), 150)
-    return () => {
-      clearTimeout(timer)
-      setBusy(false)
-    }
-  }, [result.isFetching])
 
   return (
     <>
@@ -335,24 +326,22 @@ export function RepositoryStatistics({ target }: { target: LiveCheckout }) {
               Only commits available in this shallow checkout are counted.
             </p>
           )}
-          {(result.isError || (!result.data && busy)) && (
+          {(result.isError || !result.data) && (
             <ReadState result={result} label="repository statistics" />
           )}
           {result.data && (
             <>
-              {busy && (
-                <p className="statistics-scope" role="status">
-                  Updating statistics…
-                </p>
+              {result.isFetching && !result.isError && (
+                <PendingState inline>Updating statistics…</PendingState>
               )}
               {result.data.total ? (
                 <Charts data={result.data} filterKey={JSON.stringify(filter)} />
               ) : (
-                <p className="statistics-empty" role="status">
+                <EmptyState icon={ChartColumn}>
                   {result.data.bounds
                     ? 'No commits in this date range.'
                     : 'No commits in this repository.'}
-                </p>
+                </EmptyState>
               )}
             </>
           )}

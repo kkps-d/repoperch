@@ -1,3 +1,4 @@
+import { PendingState, ReadError } from '@/components/ReadState'
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { sessionSchema, type SessionStatus } from '@repoperch/contracts'
@@ -128,19 +129,23 @@ export function Session({ children }: { children: (account?: Account) => ReactNo
     return (
       <div className="session-shell">
         {error ? (
-          <div className="session-card" role="alert">
-            <p>{error}</p>
-            <Button
-              onClick={() => {
-                setError('')
-                void check()
-              }}
-            >
-              Retry
-            </Button>
-          </div>
+          <ReadError
+            actions={
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  setError('')
+                  void check()
+                }}
+              >
+                Retry
+              </Button>
+            }
+          >
+            {error}
+          </ReadError>
         ) : (
-          <p role="status">Connecting to RepoPerch…</p>
+          <PendingState>Connecting to RepoPerch…</PendingState>
         )}
       </div>
     )
@@ -238,11 +243,7 @@ function SignIn({
           Password
           <Input type="password" name="password" autoComplete="current-password" required />
         </label>
-        {error && (
-          <p className="lan-error" role="alert">
-            {error}
-          </p>
-        )}
+        {error && <ReadError>{error}</ReadError>}
         <Button type="submit" variant="default" disabled={busy}>
           {busy ? 'Signing in…' : 'Sign in'}
         </Button>

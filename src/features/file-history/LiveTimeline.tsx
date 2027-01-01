@@ -1,3 +1,4 @@
+import { File, FileX, History } from 'lucide-react'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
@@ -6,7 +7,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 're
 import { RemoteDiff } from '@/features/diff/RemoteDiff'
 import { lines, sourceLine } from '@/features/diff/lines'
 import { copy, useMenu } from '@/components/Menu'
-import { ReadState } from '@/components/ReadState'
+import { EmptyState, ReadState } from '@/components/ReadState'
 import { FileStatus } from '@/components/FileStatus'
 import { TimelineHeader, type TimelineMode } from './TimelineChrome'
 import type { FileRevision } from './types'
@@ -73,7 +74,7 @@ export function LiveTimeline(
         branch={branch}
       />
       {generation ? (
-        <div className="empty">This version has no file history.</div>
+        <EmptyState icon={History}>This version has no file history.</EmptyState>
       ) : (
         <ReadState result={traversal} label="pinned revision" />
       )}
@@ -297,7 +298,7 @@ function Timeline({
             <p className="timeline-note">Earlier file history is unavailable.</p>
           )}
           {history.data && !history.isError && !needsMatch && !entries.length && (
-            <div className="empty">No committed history for this path.</div>
+            <EmptyState icon={History}>No committed history for this path.</EmptyState>
           )}
           {history.hasNextPage && !history.isError && !needsMatch && (
             <Button
@@ -324,17 +325,21 @@ function Timeline({
               setPreview={setPreview}
             />
           ) : (
-            <div className="empty">
+            <EmptyState icon={File}>
               {entry ? 'Diff unavailable for this revision.' : 'Select a revision to see its diff.'}
-            </div>
+            </EmptyState>
           )
         ) : deletion ? (
-          <div className="empty">
+          <EmptyState
+            icon={FileX}
+            actions={
+              deletedParent && (
+                <Button onClick={() => setSelection(deletedParent)}>View parent version</Button>
+              )
+            }
+          >
             Deleted in this revision
-            {deletedParent && (
-              <Button onClick={() => setSelection(deletedParent)}>View parent version</Button>
-            )}
-          </div>
+          </EmptyState>
         ) : (
           <SourceReader
             key={JSON.stringify([mode, position.oid, position.pathId])}
@@ -499,7 +504,7 @@ function SourceReader({
         aria-label={mode === 'Blame' ? 'Attributed source' : 'Revision source'}
       >
         {result.data && !lastLine && snapshot?.text !== null ? (
-          <div className="empty">Empty file</div>
+          <EmptyState icon={File}>Empty file</EmptyState>
         ) : attributions ? (
           attributions.map((origin) => (
             <div

@@ -4,9 +4,9 @@ import { NativeSelect } from '@/components/ui/native-select'
 import { compareQuery } from '@/data/queries'
 import { swapComparison, type Page } from '@/lib/page'
 import { Button } from '@/components/ui/button'
-import { ArrowUpDown } from 'lucide-react'
+import { ArrowUpDown, GitMerge } from 'lucide-react'
 import { ApiError, fileChange } from '@/data/live'
-import { ReadState } from '@/components/ReadState'
+import { EmptyState, PendingState, ReadState } from '@/components/ReadState'
 import type { Commit } from '@repoperch/contracts'
 import type { LiveCheckout } from '@/data/model'
 import type { ReviewProps } from '@/features/changes/types'
@@ -146,20 +146,16 @@ export function LiveComparison({
           }
         />
       )}
-      {page?.status === 'none' && (
-        <div className="empty" role="status">
-          No common history found.
-        </div>
-      )}
+      {page?.status === 'none' && <EmptyState icon={GitMerge}>No common history found.</EmptyState>}
       {page?.status === 'shallow' && (
-        <div className="empty" role="status">
+        <EmptyState icon={GitMerge}>
           The shallow checkout has insufficient history to find a merge base.
-        </div>
+        </EmptyState>
       )}
       {page?.status === 'multiple' && (
-        <div className="empty" role="status">
+        <EmptyState icon={GitMerge}>
           Multiple merge bases found. Choose a merge base to review changes.
-        </div>
+        </EmptyState>
       )}
       {page?.status === 'ready' && (
         <FileList
@@ -174,9 +170,7 @@ export function LiveComparison({
         >
           {(file) =>
             seeking && !isError ? (
-              <div className="empty" role="status">
-                Locating selected file…
-              </div>
+              <PendingState>Locating selected file…</PendingState>
             ) : (
               file.remote && (
                 <RemoteDiff

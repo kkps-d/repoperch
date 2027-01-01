@@ -4,13 +4,14 @@ import { toast } from 'sonner'
 import type { InvalidationArea } from '@repoperch/contracts'
 import { useCheckoutEvents } from '@/data/events'
 import { identity, type AnyCheckout, type LiveCheckout } from '@/data/model'
-import { historyHeadQuery, historyQuery, snapshotQuery, targetKey } from '@/data/queries'
+import { historyHeadQuery, historyQuery, snapshotQuery, targetKey, workingQuery } from '@/data/queries'
 
 type RefreshOptions = {
   target: AnyCheckout
   visible: boolean
   namespace: string
   disconnected: boolean
+  showWorking: boolean
   label: string
   hostName: (id: string) => string
   closePanel: () => void
@@ -22,6 +23,7 @@ export function useCheckoutRefresh({
   visible,
   namespace,
   disconnected,
+  showWorking,
   label,
   hostName,
   closePanel,
@@ -112,7 +114,10 @@ export function useCheckoutRefresh({
         simulation?.recordUpdate()
         toast.success('Refreshed · ' + label)
       } catch {
-        toast.error('Refresh failed · ' + label)
+        // A visible read failure already has a persistent retry action.
+        const working = target.live ? snapshotQuery(target) : workingQuery(target)
+        if (!showWorking || client.getQueryState(working.queryKey)?.status !== 'error')
+          toast.error('Refresh failed · ' + label)
       }
     }
   }

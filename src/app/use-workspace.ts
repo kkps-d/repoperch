@@ -230,7 +230,7 @@ export function useWorkspace({
     enabled: visible && target.live && !target.bare && !hostOffline(target.host),
   })
   const working = target.live ? snapshot : demoWorking
-  const showWorking = state.view === 'Local Changes' || (!target.live && state.compareLocal)
+  const showWorking = state.view === 'Local Changes' || (!target.live && !!state.compareLocal)
   const files = (target.live ? snapshot.data?.files : demoWorking.data) ?? {}
   const status = snapshot.data?.status
   const head = status?.head
@@ -259,6 +259,7 @@ export function useWorkspace({
     visible,
     namespace,
     disconnected,
+    showWorking,
     label,
     hostName,
     closePanel: () => setPanel(''),

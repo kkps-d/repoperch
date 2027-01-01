@@ -1,3 +1,5 @@
+import { File, FileSearch, ListFilter } from 'lucide-react'
+import { EmptyState } from '@/components/ReadState'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import {
@@ -109,6 +111,11 @@ export function FileList({
       ? entries.flatMap((entry) => ('file' in entry ? [{ file: entry.file, name }] : []))
       : [],
   )
+  const filtered = (!!filter || hide) && !more && groups.every((group) => !group.visible.length)
+  function clearFilters() {
+    setFilter('')
+    setHide(false)
+  }
   const current = rows.find((row) => row.file === chosen) ?? rows[0]
   const snapshot = 'File Tree' in sections
   const menu = useMenu()
@@ -189,7 +196,18 @@ export function FileList({
               />
             )}
           </div>
-          {groups.map(({ name, visible, entries, expanded }, index) => {
+          {filtered && !review ? (
+            <EmptyState
+              icon={FileSearch}
+              actions={
+                <Button variant="secondary" onClick={clearFilters}>
+                  Clear filters
+                </Button>
+              }
+            >
+              No matching files
+            </EmptyState>
+          ) : groups.map(({ name, visible, entries, expanded }, index) => {
             return (
               <div
                 key={name}
@@ -283,7 +301,9 @@ export function FileList({
                       }}
                     </EntryList>
                     {!visible.length && (
-                      <p className="empty">{filter || hide ? 'No matching files' : 'No changes'}</p>
+                      <EmptyState icon={filter || hide ? FileSearch : File}>
+                        {filter || hide ? 'No matching files' : 'No changes'}
+                      </EmptyState>
                     )}
                     {more}
                   </div>
@@ -323,21 +343,14 @@ export function FileList({
           )}
           {current ? (
             children(current.file, current.name)
-          ) : (
+          ) : review && filtered ? (
             <div className="empty">
-              {filter || hide ? (
-                <Button
-                  onClick={() => {
-                    setFilter('')
-                    setHide(false)
-                  }}
-                >
-                  Clear filters
-                </Button>
-              ) : (
-                'No file selected'
-              )}
+              <Button onClick={clearFilters}>Clear filters</Button>
             </div>
+          ) : (
+            <EmptyState icon={filtered ? ListFilter : File}>
+              {filtered ? 'Adjust the file filter to see changes.' : 'No file selected'}
+            </EmptyState>
           )}
         </div>
       )}

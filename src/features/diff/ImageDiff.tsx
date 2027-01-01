@@ -1,3 +1,4 @@
+import { ReadError } from '@/components/ReadState'
 import { useMemo, useState, type PointerEvent } from 'react'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { Slider } from '@/components/ui/slider'
@@ -54,9 +55,7 @@ export function ImageDiff({
   if (failed !== null && (failed === leftUrl || failed === rightUrl)) {
     return (
       <div className="image-diff scroll">
-        <div className="empty" role="status">
-          Image preview unavailable
-        </div>
+        <ReadError>Image preview unavailable</ReadError>
         <div className="image-diff-pair">
           <div>
             {before}

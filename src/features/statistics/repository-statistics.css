@@ -76,13 +76,6 @@
   font-size: 12px;
 }
 
-.statistics-empty {
-  padding: 36px 12px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  color: var(--muted-foreground);
-  text-align: center;
-}
 
 .statistics-cards,
 .statistics-contributor-cards {

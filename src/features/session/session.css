@@ -1,5 +1,4 @@
-.session-shell,
-.lan-workspace-empty {
+.session-shell {
   display: grid;
   flex: 1;
   place-items: center;
@@ -209,10 +208,6 @@
 }
 .lan-list-button strong {
   font-weight: 550;
-}
-.lan-error,
-.lan-panel .lan-error {
-  color: var(--destructive);
 }
 .drawer {
   height: 100%;

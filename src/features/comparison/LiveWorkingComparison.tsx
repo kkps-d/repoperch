@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useInfiniteQuery } from '@tanstack/react-query'
-import { compareWorkingQuery } from '@/data/queries'
+import { compareWorkingQuery, targetKey } from '@/data/queries'
 import { Action, Icon } from '@/components/controls'
 import { Button } from '@/components/ui/button'
 import { ArrowUpDown } from 'lucide-react'
 import { ApiError, fileChange } from '@/data/live'
-import { ReadState } from '@/components/ReadState'
+import { PendingState, ReadState, useRetainedRead } from '@/components/ReadState'
 import type { Commit } from '@repoperch/contracts'
 import type { LiveCheckout } from '@/data/model'
 import type { ReviewProps } from '@/features/changes/types'
@@ -44,12 +44,12 @@ export function LiveWorkingComparison({
       manualRefresh,
       attempt,
     ),
-    placeholderData: (prior) => prior,
   })
-  const page = result.data?.pages[0]
+  const data = useRetainedRead(JSON.stringify([targetKey(target), generation, oid]), result.data)
+  const page = data?.pages[0]
   const files = useMemo(
-    () => result.data?.pages.flatMap((page) => page.items.map(fileChange)) ?? [],
-    [result.data],
+    () => data?.pages.flatMap((page) => page.items.map(fileChange)) ?? [],
+    [data],
   )
   const pathId = props.state.compareLocalPath
   const selected =
@@ -57,7 +57,8 @@ export function LiveWorkingComparison({
     files.find((file) => file.remote?.previousPathId && file.remote.previousPathId === pathId)
   const chosen = selected ?? files[0]
   const seeking = !!pathId && !selected && result.hasNextPage
-  const { fetchNextPage, isFetching, isError, isPlaceholderData } = result
+  const { fetchNextPage, isFetching, isError } = result
+  const isPlaceholderData = !!data && !result.data
   useEffect(() => {
     if (seeking && !isFetching && !isError && !isPlaceholderData) void fetchNextPage()
   }, [seeking, isFetching, isError, isPlaceholderData, fetchNextPage])
@@ -102,10 +103,11 @@ export function LiveWorkingComparison({
           }}
         />
       </div>
-      {isPlaceholderData && <div role="status">Updating comparison…</div>}
+      {isPlaceholderData && isFetching && <PendingState inline>Updating comparison…</PendingState>}
       {(!page || isError) && (
         <ReadState
           result={result}
+          cached={!!data}
           label={result.isFetchNextPageError ? 'more comparison files' : 'working comparison'}
           retry={retry}
         />
@@ -122,9 +124,7 @@ export function LiveWorkingComparison({
         >
           {(file) =>
             seeking && !isError ? (
-              <div className="empty" role="status">
-                Locating selected file…
-              </div>
+              <PendingState>Locating selected file…</PendingState>
             ) : (
               file.remote && (
                 <RemoteDiff

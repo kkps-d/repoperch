@@ -4,6 +4,14 @@
 .graph {
   container-type: inline-size;
 }
+.graph-scroll:has(> [data-slot='empty']) {
+  display: flex;
+  flex-direction: column;
+}
+.graph-scroll > [data-slot='empty'] {
+  flex: 1;
+  justify-content: center;
+}
 .live-history .columns {
   grid-template-columns: var(--lane-width) minmax(180px, 1fr) 120px 112px 142px;
   min-width: calc(var(--lane-width) + 554px);

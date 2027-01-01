@@ -31,9 +31,6 @@
 .clone-ui p {
   padding: 16px 20px;
 }
-.clone-ui p[role='alert'] {
-  color: var(--destructive);
-}
 .clone-ui code {
   color: var(--secondary-foreground);
 }

@@ -1,49 +1,158 @@
-import { Button } from './ui/button'
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import type { UseQueryResult } from '@tanstack/react-query'
-import { ApiError } from '@/data/live'
+import { CircleAlert, FolderGit2, type LucideIcon } from 'lucide-react'
+import { ApiError } from '@/data/api'
+import { Alert, AlertDescription, AlertTitle } from './ui/alert'
+import { Button } from './ui/button'
+import { Empty, EmptyContent } from './ui/empty'
+import { Skeleton } from './ui/skeleton'
+import { Spinner } from './ui/spinner'
+
+export function useDelayedPending(pending: boolean) {
+  const [visible, setVisible] = useState(false)
+  useEffect(() => {
+    if (!pending) {
+      setVisible(false)
+      return
+    }
+    const timer = window.setTimeout(() => setVisible(true), 150)
+    return () => window.clearTimeout(timer)
+  }, [pending])
+  return pending && visible
+}
+
+// Keep the last successful value across snapshot keys, including a failed refresh.
+export function useRetainedRead<T>(scope: string, data: T | undefined) {
+  const previous = useRef<{ scope: string; data: T }>(undefined)
+  useLayoutEffect(() => {
+    if (data !== undefined) previous.current = { scope, data }
+  }, [scope, data])
+  return data ?? (previous.current?.scope === scope ? previous.current.data : undefined)
+}
+
+export function PendingState({
+  children,
+  rows = false,
+  inline = false,
+}: {
+  children: ReactNode
+  rows?: boolean
+  inline?: boolean
+}) {
+  const visible = useDelayedPending(true)
+  if (!visible) return null
+  return (
+    <span role="status" className={inline ? 'pending-inline' : 'pending-state'}>
+      <span className="pending-inline">
+        <Spinner />
+        {children}
+      </span>
+      {rows && (
+        <span className="pending-rows" aria-hidden>
+          <Skeleton />
+          <Skeleton />
+          <Skeleton />
+        </span>
+      )}
+    </span>
+  )
+}
+
+export function ReadError({
+  children,
+  detail,
+  actions,
+  cached,
+}: {
+  children: ReactNode
+  detail?: ReactNode
+  actions?: ReactNode
+  cached?: boolean
+}) {
+  return (
+    <Alert className="read-error" data-cached={cached || undefined}>
+      <CircleAlert size={17} aria-hidden />
+      <div className="read-message">
+        <AlertTitle>{children}</AlertTitle>
+        {detail && <AlertDescription>{detail}</AlertDescription>}
+      </div>
+      {actions && <div className="read-actions">{actions}</div>}
+    </Alert>
+  )
+}
 
 export function ReadState({
   result,
   label,
   retry,
+  rows = true,
+  cached = result.data !== undefined,
 }: {
   result: UseQueryResult
   label: string
   retry?: () => void
+  rows?: boolean
+  cached?: boolean
 }) {
-  if (result.isError)
+  if (result.isError) {
+    const reason = result.error instanceof ApiError ? result.error.message : undefined
     return (
-      <div className="flex items-center justify-center gap-3 p-4 text-destructive" role="alert">
-        {result.data !== undefined && 'Showing cached data. '}Could not load {label}.
-        {result.error instanceof ApiError && <span>{result.error.message}</span>}
-        <Button
-          variant="secondary"
-          onClick={retry ?? (() => void result.refetch())}
-          disabled={result.isFetching}
-        >
-          Retry
-        </Button>
-      </div>
+      <ReadError
+        cached={cached}
+        detail={[cached && 'Showing cached data.', reason].filter(Boolean).join(' ')}
+        actions={
+          <Button
+            variant="secondary"
+            onClick={retry ?? (() => void result.refetch())}
+            disabled={result.isFetching}
+          >
+            Retry
+          </Button>
+        }
+      >
+        Could not load {label}.
+      </ReadError>
     )
+  }
+  return <PendingState rows={rows && result.data === undefined}>Loading {label}…</PendingState>
+}
+
+export function EmptyState({
+  icon: Icon,
+  children,
+  actions,
+}: {
+  icon: LucideIcon
+  children: ReactNode
+  actions?: ReactNode
+}) {
   return (
-    <div className="flex items-center justify-center p-4 text-muted-foreground" role="status">
-      Loading {label}…
-    </div>
+    <Empty>
+      <Icon size={22} strokeWidth={1.6} aria-hidden />
+      <span role="status">{children}</span>
+      {actions && <EmptyContent>{actions}</EmptyContent>}
+    </Empty>
   )
 }
 
 export function EmptyInventory({ refresh, browse }: { refresh: () => void; browse?: () => void }) {
   return (
-    <div className="flex flex-1 flex-wrap content-center items-center justify-center gap-3 p-4 text-muted-foreground">
-      <span role="status">No repositories available</span>
-      <Button variant="secondary" onClick={refresh}>
-        Refresh
-      </Button>
-      {browse && (
-        <Button variant="default" onClick={browse}>
-          Browse folders
-        </Button>
-      )}
-    </div>
+    <EmptyState
+      icon={FolderGit2}
+      actions={
+        <>
+          <Button variant="secondary" onClick={refresh}>
+            Refresh
+          </Button>
+          {browse && (
+            <Button variant="default" onClick={browse}>
+              Browse folders
+            </Button>
+          )}
+        </>
+      }
+    >
+      No repositories available
+    </EmptyState>
   )
 }

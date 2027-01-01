@@ -64,7 +64,9 @@ export function App({ provider, account, ...navigation }: AppProps) {
           </div>
         </header>
       )}
-      {(!result.data || result.isError) && <ReadState result={result} label="repositories" />}
+      {(!result.data || result.isError) && (
+        <ReadState result={result} label="repositories" rows={false} />
+      )}
       {result.data &&
         (empty ? (
           !result.isError && (

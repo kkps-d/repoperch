@@ -1,3 +1,4 @@
+import { useDelayedPending } from '@/components/ReadState'
 import { GitCompareArrows } from 'lucide-react'
 import { Icon } from '@/components/controls'
 import { Badge } from '@/components/ui/badge'
@@ -37,6 +38,7 @@ export function WorkspaceSidebar(workspace: WorkspaceState) {
     setSimulate,
     observed,
   } = workspace
+  const updating = useDelayedPending(working.isFetching && !!working.data)
   return (
     <aside className={narrow ? 'drawer' : ''} style={{ width: narrow ? 264 : navWidth }}>
       <div className="routes">
@@ -132,7 +134,7 @@ export function WorkspaceSidebar(workspace: WorkspaceState) {
                 unavailable: 'Unavailable',
                 polling: 'Polling',
                 connecting: 'Connecting',
-                live: working.isFetching && working.data ? 'Updating…' : 'Connected',
+                live: updating ? 'Updating…' : 'Connected',
               }[events.state]}
         {live && (
           <Button

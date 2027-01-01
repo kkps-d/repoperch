@@ -13,7 +13,7 @@ import {
   targetKey,
 } from '@/data/queries'
 import { copy } from '@/components/Menu'
-import { ReadState } from '@/components/ReadState'
+import { PendingState, ReadState } from '@/components/ReadState'
 import type { SearchHighlights } from '@/features/search/Search'
 import type { ReviewProps } from '@/features/changes/types'
 import { LiveInspector } from '@/features/inspector/LiveInspector'
@@ -279,6 +279,9 @@ export function History({
             Show new history
           </Button>
         </div>
+      )}
+      {tip.isFetching && !tip.isError && (
+        <PendingState inline>Checking for new history…</PendingState>
       )}
       {tip.isError && <ReadState result={tip} label="new history" />}
       {browse.isFetchNextPageError && (

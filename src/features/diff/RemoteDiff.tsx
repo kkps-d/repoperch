@@ -1,12 +1,13 @@
+import { FileWarning } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { NativeSelect } from '@/components/ui/native-select'
 import { useState } from 'react'
 import { FileIcon } from '@/components/FileIcon'
 import { Action } from '@/components/controls'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { diffQuery, snapshotQuery } from '@/data/queries'
+import { diffQuery, snapshotQuery, targetKey } from '@/data/queries'
 import { ApiError } from '@/data/live'
-import { ReadState } from '@/components/ReadState'
+import { EmptyState, ReadState, useDelayedPending, useRetainedRead } from '@/components/ReadState'
 import { ImageDiff } from './ImageDiff'
 import type { Change as ApiChange } from '@repoperch/contracts'
 import type { LiveCheckout } from '@/data/model'
@@ -46,9 +47,11 @@ export function RemoteDiff({
   const working = ['Unstaged', 'Staged', 'Conflicts', 'Local Changes'].includes(side)
   const result = useQuery({
     ...diffQuery(target, { comparisonId, snapshot, context, ignore, expanded }),
-    placeholderData: working ? (prior) => prior : undefined,
   })
-  const data = result.data
+  const scope = JSON.stringify([targetKey(target), revision, side, file.pathId, pair])
+  const retained = useRetainedRead(scope, result.data)
+  const data = working ? retained : result.data
+  const updating = useDelayedPending(!!data && result.isFetching && !result.isError)
   const caption = data
     ? (data.left?.label ?? 'Empty') + ' → ' + (data.right?.label ?? 'Empty')
     : side
@@ -57,12 +60,12 @@ export function RemoteDiff({
     file.oldMode !== file.newMode && (file.oldMode ?? '—') + ' → ' + (file.newMode ?? '—')
   const compactHeader =
     (props.inline && !props.preview && data?.kind === 'text') ||
-    (data?.kind === 'image' && pairs.length < 2 && !result.isPlaceholderData)
+    (data?.kind === 'image' && pairs.length < 2 && !updating)
   const details =
     compactHeader && !modes && !data?.truncated ? null : (
       <div className="diff-info">
         <span>{side}</span>
-        {result.isPlaceholderData && <span role="status">Updating…</span>}
+        {updating && <span role="status">Updating…</span>}
         {modes && <code>{modes}</code>}
         {pairs.length > 1 && (
           <NativeSelect
@@ -102,7 +105,7 @@ export function RemoteDiff({
             })
         : undefined
   const error = (result.isError || !data) && (
-    <ReadState result={result} label="diff" retry={retry} />
+    <ReadState result={result} label="diff" retry={retry} cached={!!data} rows={false} />
   )
   if (data?.kind === 'text') {
     return (
@@ -157,16 +160,20 @@ export function RemoteDiff({
       )}
       {data && data.kind !== 'image' && (
         <>
-          <div className="empty">
+          <EmptyState
+            icon={FileWarning}
+            actions={
+              data.kind === 'large' &&
+              !expanded &&
+              !data.truncated && <Button onClick={() => setExpanded(true)}>Load Diff</Button>
+            }
+          >
             {data.kind === 'mode'
               ? 'Mode change'
               : data.kind === 'large'
                 ? 'File too large'
                 : data.kind}
-            {data.kind === 'large' && !expanded && !data.truncated && (
-              <Button onClick={() => setExpanded(true)}>Load Diff</Button>
-            )}
-          </div>
+          </EmptyState>
           {data.kind !== 'mode' && (
             <div className="scroll">
               {[data.left, data.right].map(

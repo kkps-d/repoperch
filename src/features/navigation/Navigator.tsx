@@ -1,4 +1,4 @@
-import { Button } from '@/components/ui/button'
+import { PendingState, ReadState } from '@/components/ReadState'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import {
@@ -293,12 +293,10 @@ export function Navigator({
     <div className="live-navigator">
       <Filter placeholder="Filter refs" value={filter} update={update} />
       <div className="scroll tree">
-        {query.isError && (
-          <Button className="tree-row" onClick={() => void query.refetch()}>
-            Retry loading references
-          </Button>
+        {(query.isError || query.isLoading) && <ReadState result={query} label="references" />}
+        {query.isFetching && data && !query.isError && (
+          <PendingState>Updating references…</PendingState>
         )}
-        {query.isLoading && <span role="status">Loading references…</span>}
         {trees.length > 1 &&
           worktrees.length > 0 &&
           group(

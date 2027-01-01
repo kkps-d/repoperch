@@ -1,3 +1,5 @@
+import { GitCommitHorizontal } from 'lucide-react'
+import { EmptyState, PendingState } from '@/components/ReadState'
 import type { GraphRow } from '@repoperch/contracts'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Action } from '@/components/controls'
@@ -254,7 +256,7 @@ export function HistoryGraph({
           <span>Commit</span>
           <span className="date">Date</span>
         </div>
-        {!rows.length && <p className="empty">No commits yet</p>}
+        {!rows.length && <EmptyState icon={GitCommitHorizontal}>No commits yet</EmptyState>}
         <div style={{ height: rows.length * rowHeight, paddingTop: start * rowHeight }}>
           {rows.slice(start, end).map((row, index) => {
             return (
@@ -285,11 +287,7 @@ export function HistoryGraph({
             )
           })}
         </div>
-        {loading && (
-          <p className="empty" role="status">
-            Loading more commits…
-          </p>
-        )}
+        {loading && <PendingState>Loading more commits…</PendingState>}
       </div>
     </section>
   )

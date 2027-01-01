@@ -73,6 +73,30 @@ test('retries an expired comparison using fresh metadata and the selected side',
   }
 })
 
+test('a failed snapshot refresh keeps the previous diff until retry succeeds', async ({ page }) => {
+  await page.route('**/events', (route) => route.abort())
+  await page.goto('/')
+  await page.getByRole('button', { name: /^Local Changes/ }).first().click()
+  const diff = page.locator('main .diff .code')
+  await expect(diff).toContainText('working version')
+  const top = await diff.evaluate((el) => el.getBoundingClientRect().top)
+  const path = join(process.env.REPOPERCH_TEST_REPO!, 'file with spaces.txt')
+  try {
+    await page.route('**/diff?*', (route) => route.abort(), { times: 1 })
+    writeFileSync(path, 'new snapshot content\n')
+    await page.getByRole('button', { name: 'Refresh', exact: true }).click()
+    await expect(page.getByRole('alert')).toContainText('Showing cached data')
+    await expect(diff).toContainText('working version')
+    expect(await diff.evaluate((el) => el.getBoundingClientRect().top)).toBe(top)
+    await page.getByRole('button', { name: 'Retry' }).click()
+    await expect(diff).toContainText('new snapshot content')
+    await expect(page.getByRole('alert')).toHaveCount(0)
+    expect(await diff.evaluate((el) => el.getBoundingClientRect().top)).toBe(top)
+  } finally {
+    writeFileSync(path, 'working version\n')
+  }
+})
+
 test('a same-length edit updates the active diff without moving the selection', async ({
   page,
 }) => {

@@ -1,3 +1,4 @@
+import { EmptyState, PendingState, ReadError } from '@/components/ReadState'
 import { Action, IconTooltip } from '@/components/controls'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -13,6 +14,7 @@ import {
   Download,
   File,
   FileJson,
+  FolderOpen,
   Files,
   FileText,
   FolderGit,
@@ -231,8 +233,8 @@ function Preview({
           </div>
         ))}
       </dl>
-      {busy === 'inspect' && <span role="status">Inspecting…</span>}
-      {error && <div role="alert">{error}</div>}
+      {busy === 'inspect' && <PendingState>Inspecting…</PendingState>}
+      {error && <ReadError>{error}</ReadError>}
       {entry?.kind === 'directory' && !entry.handle && <div>This folder is inaccessible.</div>}
       {inspect && !preview && (
         <Button variant="outline" size="default" disabled={Boolean(busy)} onClick={inspect}>
@@ -711,14 +713,14 @@ export function FilePicker({
                     )}
                   </button>
                 ))}
-              {browsing && <div role="status">Reading folders…</div>}
+              {browsing && <PendingState rows={!dir}>Reading folders…</PendingState>}
               {!browsing && dir && !items.length && (
-                <div role="status">
+                <EmptyState icon={search ? Search : FolderOpen}>
                   {search ? 'No matches in loaded entries.' : 'This folder is empty.'}
-                </div>
+                </EmptyState>
               )}
               {!browsing && !dir && !locations.length && !error && (
-                <div role="status">No locations available.</div>
+                <EmptyState icon={HardDrive}>No locations available.</EmptyState>
               )}
               {dir?.nextCursor && (
                 <Button
@@ -741,11 +743,22 @@ export function FilePicker({
           )}
         </div>
         {error && (!showPreview || !errorInPreview) && (
-          <div className="fp-error" role="alert">
+          <ReadError
+            actions={
+              retry && (
+                <>
+                  <Button variant="secondary" onClick={retry}>
+                    Retry
+                  </Button>
+                  {retry !== loadLocations && (
+                    <Button onClick={loadLocations}>Reload locations</Button>
+                  )}
+                </>
+              )
+            }
+          >
             {error}
-            {retry && <Button onClick={retry}>Retry</Button>}
-            {retry && <Button onClick={loadLocations}>Reload locations</Button>}
-          </div>
+          </ReadError>
         )}
         <nav ref={pathBar} className="fp-path" aria-label="Folder path">
           <HardDrive size={16} />

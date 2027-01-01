@@ -1,3 +1,4 @@
+import { ReadError } from '@/components/ReadState'
 import { useState } from 'react'
 import { Popover } from 'radix-ui'
 import {
@@ -64,7 +65,7 @@ export function CloneMenu(props: CloneProps) {
               <RefreshCw size={14} />
             </Button>
           </div>
-          {props.error && <p role="alert">{props.error}</p>}
+          {props.error && <ReadError>{props.error}</ReadError>}
           {view ? (
             <>
               <div className="clone-line clone-controls">

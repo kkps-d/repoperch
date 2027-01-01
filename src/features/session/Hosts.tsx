@@ -1,3 +1,4 @@
+import { FolderGit2, Monitor } from 'lucide-react'
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { z } from 'zod'
 import {
@@ -16,7 +17,7 @@ import { ScrollArea } from '@/components/ui/scroll-area'
 import { Icon } from '@/components/controls'
 import { ApiError, request } from '@/data/api'
 import { identity, type AnyCheckout } from '@/data/model'
-import { ReadState } from '@/components/ReadState'
+import { EmptyState, PendingState, ReadError, ReadState } from '@/components/ReadState'
 import { RepositoryPicker } from '@/features/picker/RepositoryPicker'
 import { hostPath } from '@/features/picker/source'
 import type { Account } from './Session'
@@ -187,11 +188,7 @@ function LocalPanel({
               cancel={() => setForget(undefined)}
             />
           )}
-          {error && (
-            <p className="lan-error" role="alert">
-              {error}
-            </p>
-          )}
+          {error && <ReadError>{error}</ReadError>}
           <CheckoutRows registered={local} busy={busy} open={open} onForget={setForget} />
         </div>
       </ScrollArea>
@@ -276,7 +273,9 @@ function HostsPanel({
             <div className="lan-panel">
               {hosts.isError || !hosts.data ? <ReadState result={hosts} label="hosts" /> : null}
               {hosts.data?.length === 0 && (
-                <p>No paired hosts. Add a host to browse its folders.</p>
+                <EmptyState icon={Monitor}>
+                  No paired hosts. Add a host to browse its folders.
+                </EmptyState>
               )}
               {hosts.data?.length ? (
                 <Rows>
@@ -306,11 +305,7 @@ function HostsPanel({
                   })}
                 </Rows>
               ) : null}
-              {error && (
-                <p className="lan-error" role="alert">
-                  {error}
-                </p>
-              )}
+              {error && <ReadError>{error}</ReadError>}
             </div>
           </ScrollArea>
           <div className="dialog-actions lan-account">
@@ -325,12 +320,8 @@ function HostsPanel({
         <>
           <ScrollArea>
             <div className="lan-panel">
-              {busy && <p role="status">Creating pairing code…</p>}
-              {error && (
-                <p className="lan-error" role="alert">
-                  {error}
-                </p>
-              )}
+              {busy && <PendingState>Creating pairing code…</PendingState>}
+              {error && <ReadError>{error}</ReadError>}
               {pairing && !expiry && (
                 <>
                   <p>
@@ -465,7 +456,9 @@ export function CheckoutRows({
   return (
     <>
       {onForget && <h3>Registered checkouts</h3>}
-      {registered.length === 0 && <p>No checkouts registered.</p>}
+      {registered.length === 0 && (
+        <EmptyState icon={FolderGit2}>No checkouts registered.</EmptyState>
+      )}
       {registered.length > 0 && (
         <Rows>
           {registered.map((item) => (
@@ -596,11 +589,7 @@ function HostDetail({
               cancel={() => setConfirm(undefined)}
             />
           )}
-          {error && (
-            <p className="lan-error" role="alert">
-              {error}
-            </p>
-          )}
+          {error && <ReadError>{error}</ReadError>}
           <CheckoutRows
             {...{ registered, busy, open }}
             onForget={(item) => {

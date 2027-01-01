@@ -1,10 +1,11 @@
+import { FileX, History } from 'lucide-react'
 import { useState, useRef } from 'react'
 import { Button } from '@/components/ui/button'
 import { DialogClose } from '@/components/ui/dialog'
 import { saveFile } from '@/lib/save-file'
 import { useQuery } from '@tanstack/react-query'
 import { timelineQuery } from '@/data/queries'
-import { ReadState } from '@/components/ReadState'
+import { EmptyState, ReadState } from '@/components/ReadState'
 import type { Change, Checkout, Entry } from '@/data/model'
 import { useMenu, copy } from '@/components/Menu'
 import { Diff } from '@/features/diff/Diff'
@@ -176,10 +177,14 @@ function Revisions({ target, file, blame, reveal, entries }: HistoryProps & { en
             ) : (
               <div className="code scroll attribution" ref={source}>
                 {selected.file.after === undefined ? (
-                  <div className="empty">
-                    Deleted in this revision{' '}
-                    <Button onClick={() => pick(position + 1)}>View parent version</Button>
-                  </div>
+                  <EmptyState
+                    icon={FileX}
+                    actions={
+                      <Button onClick={() => pick(position + 1)}>View parent version</Button>
+                    }
+                  >
+                    Deleted in this revision
+                  </EmptyState>
                 ) : (
                   lines(selected.file.after).map((text, i) => {
                     const owner = selected.owners[i]
@@ -220,7 +225,7 @@ function Revisions({ target, file, blame, reveal, entries }: HistoryProps & { en
           </div>
         </>
       ) : (
-        <div className="empty">No committed history for this path.</div>
+        <EmptyState icon={History}>No committed history for this path.</EmptyState>
       )}
     </div>
   )

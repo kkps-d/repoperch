@@ -1,3 +1,5 @@
+import { FolderGit2 } from 'lucide-react'
+import { EmptyState } from '@/components/ReadState'
 import { CloneGroupsDialog } from '@/features/clones/CloneGroupsDialog'
 import { Repositories } from '@/features/clones/Repositories'
 import { WorkspaceHeader } from './WorkspaceHeader'
@@ -18,11 +20,11 @@ export function Workspace(props: WorkspaceProps) {
       )}
       {overview && <Repositories {...clones.props} />}
       {!visible && !overview && (
-        <div className="lan-workspace-empty" role="status">
+        <EmptyState icon={FolderGit2}>
           {unavailable
             ? 'This checkout is no longer registered.'
             : 'Choose a checkout to start reviewing.'}
-        </div>
+        </EmptyState>
       )}
 
       {visible && !overview && <WorkspaceLayout {...workspace} />}

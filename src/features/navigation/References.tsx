@@ -1,3 +1,4 @@
+import { Search } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Filter, Icon } from '@/components/controls'
@@ -5,7 +6,7 @@ import { Button } from '@/components/ui/button'
 import { NativeSelect } from '@/components/ui/native-select'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { useMenu, copy } from '@/components/Menu'
-import { ReadState } from '@/components/ReadState'
+import { EmptyState, ReadState } from '@/components/ReadState'
 import type { AnyCheckout, Checkout, Ref } from '@/data/model'
 import { searchQuery } from '@/data/queries'
 import { searchModes, type Page } from '@/lib/page'
@@ -272,7 +273,7 @@ export function References({
             <ReadState result={searchResult} label="search results" />
           )}
           {search && !matches.length && (searchResult.isSuccess || target.head < 0) && (
-            <p className="empty">No matches</p>
+            <EmptyState icon={Search}>No matches</EmptyState>
           )}
         </div>
       </TabsContent>

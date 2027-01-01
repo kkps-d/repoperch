@@ -1,0 +1,110 @@
+.read-error {
+  margin: 8px 12px;
+  flex: none;
+  align-items: center;
+  border-color: color-mix(in srgb, var(--destructive) 24%, var(--border));
+  background: color-mix(in srgb, var(--destructive-foreground) 42%, var(--card));
+  color: var(--destructive);
+  font-size: 13px;
+}
+.read-error > svg {
+  color: inherit;
+}
+.read-message {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.read-message [data-slot='alert-description'] {
+  margin-top: 2px;
+}
+.read-actions {
+  margin-left: auto;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: end;
+  gap: 4px;
+}
+.read-actions button {
+  color: var(--foreground);
+}
+.pending-state,
+.pending-inline {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted-foreground);
+  font-size: 13px;
+}
+.pending-state {
+  flex-direction: column;
+  padding: 16px;
+}
+main > .pending-inline,
+.inspector-tab-content > .pending-inline {
+  flex: none;
+  padding: 6px 14px;
+  background: var(--control);
+  border-bottom: 1px solid var(--border);
+}
+/* Keep the first visible line fixed when a refresh starts, fails or recovers. */
+main > .pending-inline:has(~ .files),
+main > .read-error[data-cached],
+.diff > .read-error[data-cached] {
+  order: 1;
+}
+main > .pending-inline:has(~ .files) {
+  border-top: 1px solid var(--border);
+  border-bottom: 0;
+}
+.pending-rows {
+  display: grid;
+  width: min(100%, 440px);
+  gap: 12px;
+  padding-block: 8px;
+}
+.pending-rows > span {
+  height: 16px;
+}
+.pending-rows > span:nth-child(2) {
+  width: 78%;
+}
+.pending-rows > span:last-child {
+  width: 90%;
+}
+[data-slot='empty'] {
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+[data-slot='empty'] > svg {
+  color: var(--muted-foreground);
+}
+#root > [data-slot='empty'],
+#root > .pending-state,
+main > [data-slot='empty'],
+main > .pending-state,
+.diff > .pending-state,
+.file-detail > [data-slot='empty'] {
+  flex: 1;
+  justify-content: center;
+}
+#root > .read-error:not(:has(~ .body, ~ header, ~ .clone-ui)),
+.session-shell > .read-error {
+  width: min(440px, 100%);
+  margin: auto;
+  max-width: calc(100% - 24px);
+  gap: 12px;
+}
+.session-card .read-error,
+.lan-panel .read-error,
+.clone-ui .read-error {
+  margin-inline: 0;
+}
+.lan-panel .read-error,
+.clone-ui .read-error {
+  margin-block: 8px;
+}
+.tree .read-error,
+.nav-tab-content .read-error,
+.commit-search .read-error {
+  margin-inline: 4px;
+}

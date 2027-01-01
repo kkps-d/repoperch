@@ -1,3 +1,4 @@
+import { useDelayedPending } from '@/components/ReadState'
 import { Badge } from '@/components/ui/badge'
 import type { ReactNode } from 'react'
 import {
@@ -139,10 +140,11 @@ export function Reference({
 }
 
 export function Refresh({ props, times }: { props: CloneProps; times: number[] }) {
+  const checking = useDelayedPending(props.loading)
   return (
     <div className="clone-line">
       <span role="status">
-        {props.loading ? 'Checking…' : times.length ? 'Checked ' + age(Math.min(...times)) : ''}
+        {checking ? 'Checking…' : times.length ? 'Checked ' + age(Math.min(...times)) : ''}
       </span>
       <Button
         className="clone-button clone-refresh"

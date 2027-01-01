@@ -1,3 +1,4 @@
+import { PendingState, ReadError } from '@/components/ReadState'
 import { useRef, useState } from 'react'
 import {
   cloneRepoKey,
@@ -105,7 +106,9 @@ export function CloneGroupsDialog({
       >
         <div className="lan-heading">
           <DialogTitle className="lan-title">Clone groups</DialogTitle>
-          {(busy || loading) && <span role="status">{busy ? 'Saving…' : 'Checking…'}</span>}
+          {(busy || loading) && (
+            <PendingState inline>{busy ? 'Saving…' : 'Checking…'}</PendingState>
+          )}
           <DialogClose asChild>
             <Button size="icon" aria-label="Close">
               <Icon name="close" />
@@ -114,11 +117,7 @@ export function CloneGroupsDialog({
         </div>
         <ScrollArea>
           <fieldset className="lan-panel" disabled={busy || loading}>
-            {(error || readError) && (
-              <p className="lan-error" role="alert">
-                {error || readError}
-              </p>
-            )}
+            {(error || readError) && <ReadError>{error || readError}</ReadError>}
             {groups.groups.length > 0 && <h3>Linked repositories</h3>}
             {groups.groups.map((group) => (
               <LinkedGroup

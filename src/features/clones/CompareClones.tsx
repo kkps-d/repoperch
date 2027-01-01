@@ -1,3 +1,4 @@
+import { ReadError } from '@/components/ReadState'
 import { useState } from 'react'
 import {
   ArrowLeftRight,
@@ -392,7 +393,7 @@ export function CompareClones(props: CloneProps) {
         <h2>Compare clones</h2> / <strong className="truncate">{props.current.name}</strong>
         <Refresh props={props} times={times} />
       </div>
-      {props.error && <p role="alert">{props.error}</p>}
+      {props.error && <ReadError>{props.error}</ReadError>}
       {sides ? (
         <ComparisonBody props={props} sides={sides} />
       ) : (

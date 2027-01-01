@@ -1,3 +1,4 @@
+import { File, FolderOpen } from 'lucide-react'
 import {
   infiniteQueryOptions,
   queryOptions,
@@ -11,7 +12,7 @@ import { Button } from '@/components/ui/button'
 import { Action, Divider, Icon } from '@/components/controls'
 import { FileIcon } from '@/components/FileIcon'
 import { copy, useMenu } from '@/components/Menu'
-import { ReadState } from '@/components/ReadState'
+import { EmptyState, PendingState, ReadError, ReadState } from '@/components/ReadState'
 import { InspectFile } from '@/features/file-history/FileTools'
 import { ApiError } from '@/data/live'
 import { targetKey } from '@/data/queries'
@@ -150,7 +151,7 @@ function Directory({
           }
         />
       )}
-      {!entries.length && result.isSuccess && <div className="empty">No files</div>}
+      {!entries.length && result.isSuccess && <EmptyState icon={FolderOpen}>No files</EmptyState>}
       {hasNextPage && !isError && (
         <Button
           className="revision-tree-more"
@@ -282,13 +283,11 @@ function BlobViewer({
         </div>
       </div>
       {location === 'missing' ? (
-        <div className="empty" role="status">
-          Path is absent at this revision
-        </div>
+        <EmptyState icon={File}>Path is absent at this revision</EmptyState>
+      ) : location === 'loading' ? (
+        <PendingState>Locating selected file…</PendingState>
       ) : location === 'blocked' ? (
-        <div className="empty" role="status">
-          Could not locate this path
-        </div>
+        <ReadError>Could not locate this path</ReadError>
       ) : (
         (!blob || result.isError) && (
           <ReadState
@@ -310,7 +309,7 @@ function BlobViewer({
               )}
             </div>
           )}
-          {blob.text === '' && <div className="empty">Empty file</div>}
+          {blob.text === '' && <EmptyState icon={File}>Empty file</EmptyState>}
           {text !== undefined && blob.text !== '' && (
             <div
               key={snapshot.oid + ':' + selection.pathId}
@@ -490,7 +489,7 @@ export function RevisionTree({
           {selection ? (
             <BlobViewer snapshot={snapshot} selection={selection} location={location} />
           ) : (
-            <div className="empty">No file selected</div>
+            <EmptyState icon={File}>No file selected</EmptyState>
           )}
         </div>
       )}

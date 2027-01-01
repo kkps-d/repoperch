@@ -1,3 +1,4 @@
+import { EmptyState, PendingState, ReadError } from '@/components/ReadState'
 import { skipToken, useInfiniteQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { SearchQuery } from '@repoperch/contracts'
@@ -358,20 +359,24 @@ export function CommitSearch({ search, selected }: SearchProps) {
           </p>
         )}
         {!offline && submitted && error && (
-          <div className="empty" role="alert">
-            {error instanceof ApiError ? error.message : 'Could not load search results.'}
-            <Button onClick={retry} disabled={busy}>
-              Retry
-            </Button>
-          </div>
+          <ReadError
+            detail={error instanceof ApiError ? error.message : undefined}
+            actions={
+              <Button variant="secondary" onClick={retry} disabled={busy}>
+                Retry
+              </Button>
+            }
+          >
+            Could not load search results.
+          </ReadError>
         )}
         {!offline && submitted && !error && busy && (
-          <div className="empty" role="status">
+          <PendingState rows={!items.length}>
             {last
               ? 'Searched ' + last.scanned.toLocaleString() + ' of ' + last.total.toLocaleString()
               : 'Searching…'}
             <Button onClick={() => change({})}>Cancel</Button>
-          </div>
+          </PendingState>
         )}
         {!offline &&
           submitted &&
@@ -380,12 +385,7 @@ export function CommitSearch({ search, selected }: SearchProps) {
           (result.hasNextPage ? (
             <Button onClick={() => void result.fetchNextPage()}>Show more</Button>
           ) : (
-            !items.length &&
-            !incomplete && (
-              <p className="empty" role="status">
-                No matches
-              </p>
-            )
+            !items.length && !incomplete && <EmptyState icon={Search}>No matches</EmptyState>
           ))}
       </div>
     </section>

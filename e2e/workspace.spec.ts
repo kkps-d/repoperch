@@ -95,6 +95,19 @@ test('refresh failure keeps previous content and allows retry', async ({ page })
   await expect(page.getByRole('alert')).toHaveCount(0)
 })
 
+test('a file filter with no matches keeps both Local Changes sections', async ({ page }) => {
+  await page.goto('/?demo=1')
+  await page.getByRole('button', { name: /^Local Changes/ }).first().click()
+  await page.getByPlaceholder('Filter files').fill('missing.txt')
+  const sections = page.locator('.file-group')
+  await expect(sections).toHaveCount(2)
+  await expect(sections.first()).toContainText('Unstaged')
+  await expect(sections.last()).toContainText('Staged')
+  await expect(sections.getByText('No matching files')).toHaveCount(2)
+  await page.getByRole('button', { name: 'Clear filters' }).click()
+  await expect(page.locator('main .file-row.chosen')).toContainText('options.ts')
+})
+
 test('deep links, graph navigation and per-target state survive reload', async ({ page }) => {
   await page.goto('/?host=forge&repo=archive&worktree=default&demo=1')
   const graph = page.getByRole('listbox', { name: 'Commit history' })

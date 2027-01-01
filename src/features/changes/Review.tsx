@@ -1,3 +1,5 @@
+import { CircleCheck } from 'lucide-react'
+import { EmptyState } from '@/components/ReadState'
 import { Button } from '@/components/ui/button'
 import type { Change } from '@/data/model'
 import { Diff } from '@/features/diff/Diff'
@@ -29,10 +31,12 @@ export function Review(
   const chosen = files[side]?.find(selected) ?? files[side]?.[0]
   if (!chosen)
     return (
-      <div className="empty">
+      <EmptyState
+        icon={CircleCheck}
+        actions={!props.target.live && <Button onClick={history}>All Commits</Button>}
+      >
         Working tree clean
-        {!props.target.live && <Button onClick={history}>All Commits</Button>}
-      </div>
+      </EmptyState>
     )
   return (
     <FileList
