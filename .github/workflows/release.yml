@@ -1,33 +1,47 @@
 name: Verify and package RepoPerch
 on:
-  pull_request:
   push:
-    branches: [main]
-    tags: ['v*.*.*']
+    branches: [release]
+    tags: ["v*.*.*"]
 permissions:
   contents: read
 jobs:
   verify:
+    uses: ./.github/workflows/ci.yml
+  gateway:
+    needs: verify
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Check the version tag against the release branch
+        if: github.ref_type == 'tag'
+        run: |
+          release=$(git ls-remote --exit-code origin refs/heads/release | cut -f1)
+          if [[ "$GITHUB_SHA" != "$release" ]]; then
+            echo "::error::Tag the current release branch commit."
+            exit 1
+          fi
       - uses: actions/setup-node@v4
         with:
           node-version: 24
       - run: npm install -g pnpm@12.31.0
       - run: pnpm install --frozen-lockfile
-      - run: pnpm build
-      - run: pnpm test
       - run: pnpm exec playwright install --with-deps chromium
-      - run: pnpm test:e2e
       - run: docker compose config -q && docker compose -f compose.yaml -f deploy/verify.yaml build gateway first
       - run: node scripts/verify-compose.mjs
   agents:
-    needs: verify
+    needs: gateway
     strategy:
       fail-fast: false
       matrix:
-        runner: [windows-latest, ubuntu-latest, ubuntu-24.04-arm, macos-15, macos-15-intel]
+        runner:
+          [
+            windows-latest,
+            ubuntu-latest,
+            ubuntu-24.04-arm,
+            macos-15,
+            macos-15-intel,
+          ]
     runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v4
@@ -70,6 +84,11 @@ jobs:
           platforms: linux/amd64,linux/arm64
           push: true
           tags: ${{ env.IMAGE }}:${{ github.ref_name }}
-      - run: gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes release/*
+      - run: |
+          flags=()
+          if [[ "$GITHUB_REF_NAME" == *-* ]]; then
+            flags+=(--prerelease --latest=false)
+          fi
+          gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes "${flags[@]}" release/*
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

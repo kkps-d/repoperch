@@ -65,4 +65,21 @@ docker compose -f compose.yaml -f deploy/verify.yaml build gateway first
 node scripts/verify-compose.mjs
 ```
 
-The test creates a temporary Compose project with two packaged Linux agents and writable Git fixtures, then removes its containers and volume. It uses browser trust scoped to the test process. The [release workflow](../.github/workflows/release.yml) defines platform builds and checksum artifacts, with publication of the gateway image and agent releases gated on version tags. Local checks do not publish anything.
+The test creates a temporary Compose project with two packaged Linux agents and writable Git fixtures, then removes its containers and volume. It uses browser trust scoped to the test process.
+
+## GitHub builds and releases
+
+The [test workflow](../.github/workflows/ci.yml) runs the production build, Vitest and Playwright on pull requests and pushes to `main`. The [release workflow](../.github/workflows/release.yml) repeats those checks on `release`, runs the two-agent Compose test and builds five native agents with SHA-256 checksums.
+
+1. Choose a tested commit on `main` and push it to `release` with `git push origin <commit>:refs/heads/release`. This creates the branch on the first push. Use a regular fast-forward push for subsequent builds.
+2. Check the [Actions run](https://github.com/kkps-d/repoperch/actions) and download the agent artifacts for testing. A branch push stops after packaging.
+3. To publish the first alpha, tag the exact commit at the tip of `release` and push the tag separately. Use the commit ID from the successful Actions run.
+
+```sh
+git tag -a v0.1.0-alpha.1 <commit> -m "RepoPerch 0.1.0 alpha 1"
+git push origin refs/tags/v0.1.0-alpha.1
+```
+
+The tag run rebuilds and retests before publishing the gateway image to GHCR and the agents to GitHub Releases. The tag sets the distribution version. GitHub marks the alpha as a prerelease and keeps it out of Latest.
+
+For the next alpha, advance `release` to the next tested commit and use `v0.1.0-alpha.2`. Keep incrementing the alpha number for each preview. Use `v0.1.0` for the stable release after the [release checks](../SPEC/lan.md#3f--release-checks) pass.

@@ -8,6 +8,8 @@ RepoPerch lets one person review work by coding agents across headless computers
 
 ## Where to resume
 
+**GitHub builds.** Pull requests and `main` run the build and tests. The [release branch](docs/deployment.md#github-builds-and-releases) adds the real Git Compose check and five agent packages. Version tags must match the release tip. Local YAML and shell checks passed for branch filters, tag matching and prerelease flags. Next, verify a GitHub run on `release` and use its artifacts for the second-device LAN test. The first planned prerelease is `v0.1.0-alpha.1`.
+
 **Commit review.** Single-parent commits show the parent ID once in Commit. Find is available through Quick Launch and Ctrl/Cmd+F, with a mobile shortcut in More. Verified live Git history at 390 and 1440 pixels. TypeScript and 31 Chrome tests passed across live and demo workflows. Next, continue 3F on a second physical device.
 
 **RepoPerch branding.** The workspace, sign-in screen and browser tabs use the chickadee head crop. The installed app uses the full Git merge illustration. Real Git review and demo mode share the new labels. TypeScript, the production build and five targeted Chrome tests passed. Checked the desktop workspace, sign-in and offline roadmap, including the latter two at 390 pixels. Next, continue 3F on a second physical device.
