@@ -146,7 +146,7 @@ export function WorkspaceLayout(workspace: WorkspaceState) {
             )}
             {showWorking && !working.data && !target.bare ? (
               working.isError ? null : (
-                <ReadState result={working} label="local changes" rows={false} />
+                <ReadState result={working} label="local changes" />
               )
             ) : state.view === 'Local Changes' ? (
               <Review

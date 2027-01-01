@@ -105,7 +105,7 @@ export function RemoteDiff({
             })
         : undefined
   const error = (result.isError || !data) && (
-    <ReadState result={result} label="diff" retry={retry} cached={!!data} rows={false} />
+    <ReadState result={result} label="diff" retry={retry} cached={!!data} />
   )
   if (data?.kind === 'text') {
     return (

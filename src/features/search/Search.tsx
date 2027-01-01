@@ -371,7 +371,7 @@ export function CommitSearch({ search, selected }: SearchProps) {
           </ReadError>
         )}
         {!offline && submitted && !error && busy && (
-          <PendingState rows={!items.length}>
+          <PendingState>
             {last
               ? 'Searched ' + last.scanned.toLocaleString() + ' of ' + last.total.toLocaleString()
               : 'Searching…'}

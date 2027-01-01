@@ -5,7 +5,6 @@ import { ApiError } from '@/data/api'
 import { Alert, AlertDescription, AlertTitle } from './ui/alert'
 import { Button } from './ui/button'
 import { Empty, EmptyContent } from './ui/empty'
-import { Skeleton } from './ui/skeleton'
 import { Spinner } from './ui/spinner'
 
 export function useDelayedPending(pending: boolean) {
@@ -32,11 +31,9 @@ export function useRetainedRead<T>(scope: string, data: T | undefined) {
 
 export function PendingState({
   children,
-  rows = false,
   inline = false,
 }: {
   children: ReactNode
-  rows?: boolean
   inline?: boolean
 }) {
   const visible = useDelayedPending(true)
@@ -47,13 +44,6 @@ export function PendingState({
         <Spinner />
         {children}
       </span>
-      {rows && (
-        <span className="pending-rows" aria-hidden>
-          <Skeleton />
-          <Skeleton />
-          <Skeleton />
-        </span>
-      )}
     </span>
   )
 }
@@ -85,13 +75,11 @@ export function ReadState({
   result,
   label,
   retry,
-  rows = true,
   cached = result.data !== undefined,
 }: {
   result: UseQueryResult
   label: string
   retry?: () => void
-  rows?: boolean
   cached?: boolean
 }) {
   if (result.isError) {
@@ -114,7 +102,7 @@ export function ReadState({
       </ReadError>
     )
   }
-  return <PendingState rows={rows && result.data === undefined}>Loading {label}…</PendingState>
+  return <PendingState>Loading {label}…</PendingState>
 }
 
 export function EmptyState({

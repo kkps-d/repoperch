@@ -56,21 +56,6 @@ main > .pending-inline:has(~ .files) {
   border-top: 1px solid var(--border);
   border-bottom: 0;
 }
-.pending-rows {
-  display: grid;
-  width: min(100%, 440px);
-  gap: 12px;
-  padding-block: 8px;
-}
-.pending-rows > span {
-  height: 16px;
-}
-.pending-rows > span:nth-child(2) {
-  width: 78%;
-}
-.pending-rows > span:last-child {
-  width: 90%;
-}
 [data-slot='empty'] {
   font-size: 13px;
   overflow-wrap: anywhere;

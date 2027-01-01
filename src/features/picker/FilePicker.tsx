@@ -713,7 +713,7 @@ export function FilePicker({
                     )}
                   </button>
                 ))}
-              {browsing && <PendingState rows={!dir}>Reading folders…</PendingState>}
+              {browsing && <PendingState>Reading folders…</PendingState>}
               {!browsing && dir && !items.length && (
                 <EmptyState icon={search ? Search : FolderOpen}>
                   {search ? 'No matches in loaded entries.' : 'This folder is empty.'}
