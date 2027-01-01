@@ -2,7 +2,7 @@
 
 [Roadmap](../ROADMAP.md) · [Workspace](workspace.md) · [Git worker rules](git-reads.md)
 
-The [deployment guide](../DEPLOYMENT.md) covers the current implementation. 3A–3E have been exercised on loopback and on one computer using its LAN IP. The 3F checks below remain release criteria. The deployment assumes one owner, a trusted gateway and several headless machines on the same LAN. No directory service, public internet, local DNS or port forwarding is required.
+The [deployment guide](../docs/deployment.md) covers the current implementation. 3A–3E have been exercised on loopback and on one computer using its LAN IP. The 3F checks below remain release criteria. The deployment assumes one owner, a trusted gateway and several headless machines on the same LAN. No directory service, public internet, local DNS or port forwarding is required.
 
 ## 3A · Process boundaries
 

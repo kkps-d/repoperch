@@ -4,7 +4,7 @@
 
 RepoPerch lets one person review work by coding agents across headless computers from a browser on their LAN. The first release is read-only. A typical review starts with an agent's checkout, follows edits as they arrive, then traces a changed line back through Git history.
 
-[Visual roadmap](roadmap.html) · [Run locally](README.md) · [Requirements](SPEC/README.md) · [Release checks](SPEC/acceptance.md)
+[Visual roadmap](roadmap.html) · [Run locally](docs/local.md) · [Requirements](SPEC/README.md) · [Release checks](SPEC/acceptance.md)
 
 ## Where to resume
 
@@ -48,11 +48,11 @@ The 4A production build, 62 Vitest tests and 37 Chrome tests passed. Coverage in
 | 2C · History and graph | Implemented | Real paged history, branch and tag decorations, parent navigation, commit details, merge files across all parents and historical diffs. |
 | 2D · Automatic refresh | Implemented | Active checkout SSE, coalesced filesystem events, linked-worktree invalidation, reconnect, polling fallback and separate prompts for new history. |
 
-**Handoff.** The 2A/2B foundation is committed as `a5e3c9b` and 2C/2D as `31e8f47`. The 2C/2D implementation passed type checking, production build, 47 Vitest tests and 21 Playwright tests in Chrome. Tests use disposable repositories, including linked worktrees, a three-parent merge, a bare SHA-256 repository and a graph spanning multiple pages. See [verification commands](README.md#verify).
+**Handoff.** The 2A/2B foundation is committed as `a5e3c9b` and 2C/2D as `31e8f47`. The 2C/2D implementation passed type checking, production build, 47 Vitest tests and 21 Playwright tests in Chrome. Tests use disposable repositories, including linked worktrees, a three-parent merge, a bare SHA-256 repository and a graph spanning multiple pages. See [verification commands](docs/development.md#verify).
 
 **Standalone repository discovery.** Open → Browse folders uses the shared agent discovery code directly on this computer. Inspect, register and forget trusted checkouts and linked worktrees without restarting. The loopback server remembers registrations across launches. Git review remains read-only. The [shared picker](SPEC/ui/workspace.md#file-and-folder-picker) previews repository metadata and linked worktrees in standalone and LAN mode. File and folder selection are tested separately for future callers. The production build, 60 Vitest tests and 32 Chrome tests passed, including a real linked worktree, cross-tab removal and simulated host switching. Verified preview and cancellation on the restarted Windows loopback server. The tab strip plus menu lists recent checkouts and offers folder browsing. Closing the last tab returns to Repositories, which lists registered checkouts when no clones are linked. Docker was stopped, so the Compose checks below predate this change.
 
-Standalone mode serves trusted checkouts on loopback. Keep its unauthenticated ports private. History is capped at 250,000 reachable commits. Deep selections load details by OID while the graph pages toward the row. See [current limitations](README.md#boundaries).
+Standalone mode serves trusted checkouts on loopback. Keep its unauthenticated ports private. History is capped at 250,000 reachable commits. Deep selections load details by OID while the graph pages toward the row. See [current limitations](docs/review.md#boundaries).
 
 ## 2C · Real history and graph checklist
 
@@ -75,7 +75,7 @@ See [history traversal](SPEC/history.md), [read contracts](SPEC/read-api.md) and
 
 ## Phase 3 · Authenticated review
 
-**3A–3E implemented and tested on loopback and a LAN IP on one computer.** The [Docker gateway and native agents](DEPLOYMENT.md) use a single owner, HTTPS by IP, outbound mutual TLS and SQLite. The original local server stays separate. Hosts supports pairing, folder browsing and registration. Local Changes, diffs, history and refresh use real Git. The original service and the gateway both support linked clone comparisons.
+**3A–3E implemented and tested on loopback and a LAN IP on one computer.** The [Docker gateway and native agents](docs/deployment.md) use a single owner, HTTPS by IP, outbound mutual TLS and SQLite. The original local server stays separate. Hosts supports pairing, folder browsing and registration. Local Changes, diffs, history and refresh use real Git. The original service and the gateway both support linked clone comparisons.
 
 **3F in progress.** The production build, 50 Vitest tests and 23 Chrome tests passed. A disposable Compose run paired two packaged Linux x64 agents, opened the workspace in Chrome and verified real status, diff, history, forget, revoke and logout. The Linux fixtures were writable. Their file, index, HEAD and refs stayed unchanged.
 

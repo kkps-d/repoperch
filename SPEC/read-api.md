@@ -20,7 +20,7 @@ Register explicit startup paths and allow changes through the folder browser. ID
 
 History pages carry a separate generation derived from checkout identity, HEAD, tracking state, refs and shallow boundaries. Pass that generation on commit and commit-change requests to inspect the frozen graph. A historical comparison handle binds the target, traversal, commit, parent and path. A new refs probe can run alongside an older traversal. On expiry, reload the first page and locate the selected full OID again. The current service keeps up to 12 traversals, each with five minutes of idle time and up to 250,000 commit IDs. Only page metadata and graph rows go to the browser.
 
-Subscribe to T/events with the same API header. The stream emits a `watch` frame containing `live` or `polling`, followed by `invalidation` frames. Resume with Last-Event-ID while the monitor is retained. The last subscriber leaving closes the monitor. A later connection receives a fresh epoch and resync. See [live refresh](live-refresh.md) and the [setup guide](../README.md) for limits.
+Subscribe to T/events with the same API header. The stream emits a `watch` frame containing `live` or `polling`, followed by `invalidation` frames. Resume with Last-Event-ID while the monitor is retained. The last subscriber leaving closes the monitor. A later connection receives a fresh epoch and resync. See [live refresh](live-refresh.md) and the [review guide](../docs/review.md#boundaries) for limits.
 
 ## P0 endpoints
 

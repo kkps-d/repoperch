@@ -1,6 +1,6 @@
 # Trying RepoPerch across machines
 
-Phase 3 is in testing. Start with disposable, trusted checkouts. The [release checklist](SPEC/lan.md#3f--release-checks) still needs physical LAN and platform tests. The original `pnpm start` and `pnpm dev` commands serve an unauthenticated local workspace. Keep those ports private.
+Phase 3 is in testing. Start with disposable, trusted checkouts. The [release checklist](../SPEC/lan.md#3f--release-checks) still needs physical LAN and platform tests. The original `pnpm start` and `pnpm dev` commands serve an unauthenticated local workspace. Keep those ports private.
 
 ## 1. Start one gateway
 
@@ -26,7 +26,7 @@ Run the agent in a terminal under your usual account. Install native Git on PATH
 
 **The owner can browse names and metadata throughout the agent account’s accessible filesystem.** Registered repositories expose Git content and local changes. RepoPerch offers read-only review through its UI and API. The agent and Git inherit your account's filesystem permissions.
 
-Build on the target platform using the [project prerequisites](README.md#run-locally) and `pnpm package:agent`. Use the executable under `release/` by its full path or place it on PATH as `repoperch-agent` (`.exe` on Windows). These development builds have no verified publisher signature. Windows packaging reported an invalidated signature. For foreground source testing, use `pnpm agent` in place of `repoperch-agent`.
+Build on the target platform using the [project prerequisites](local.md#run-locally) and `pnpm package:agent`. Use the executable under `release/` by its full path or place it on PATH as `repoperch-agent` (`.exe` on Windows). These development builds have no verified publisher signature. Windows packaging reported an invalidated signature. For foreground source testing, use `pnpm agent` in place of `repoperch-agent`.
 
 In **Hosts → Add host**, compare the issuer fingerprint with the gateway console and copy the displayed command. For example, on the agent machine run
 
@@ -39,7 +39,7 @@ Enter the fingerprint and single-use code when prompted. Pair once per machine. 
 
 ## 3. Review a checkout
 
-Open **Hosts**, select a connected machine, choose **Browse folders**, inspect a checkout and choose **Add and open**. Register linked worktrees separately. Quick Launch finds registered checkouts across machines. Check the machine name and path when names coincide. **Forget** removes a registration without deleting files. **Revoke host** disconnects that agent and invalidates its access. To compare machines, use [Repositories → Link clones](README.md#compare-clones). Upgrade the gateway and both agents for this feature. Earlier agents can continue serving their original reads. Gateway startup migrates the SQLite schema from version 1 to 2. Back up the data volume before upgrading. Git writes and fetching remain deferred.
+Open **Hosts**, select a connected machine, choose **Browse folders**, inspect a checkout and choose **Add and open**. Register linked worktrees separately. Quick Launch finds registered checkouts across machines. Check the machine name and path when names coincide. **Forget** removes a registration without deleting files. **Revoke host** disconnects that agent and invalidates its access. To compare machines, use [Repositories → Link clones](review.md#compare-clones). Upgrade the gateway and both agents for this feature. Earlier agents can continue serving their original reads. Gateway startup migrates the SQLite schema from version 1 to 2. Back up the data volume before upgrading. Git writes and fetching remain deferred.
 
 ## 4. Optional service trial
 
@@ -65,4 +65,4 @@ docker compose -f compose.yaml -f deploy/verify.yaml build gateway first
 node scripts/verify-compose.mjs
 ```
 
-The test creates a temporary Compose project with two packaged Linux agents and writable Git fixtures, then removes its containers and volume. It uses browser trust scoped to the test process. The [release workflow](.github/workflows/release.yml) defines platform builds and checksum artifacts, with publication of the gateway image and agent releases gated on version tags. Local checks do not publish anything.
+The test creates a temporary Compose project with two packaged Linux agents and writable Git fixtures, then removes its containers and volume. It uses browser trust scoped to the test process. The [release workflow](../.github/workflows/release.yml) defines platform builds and checksum artifacts, with publication of the gateway image and agent releases gated on version tags. Local checks do not publish anything.
