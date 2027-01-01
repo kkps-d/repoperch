@@ -89,6 +89,7 @@ kbd {
   border-bottom: 1px solid var(--border);
 }
 .tab-bar {
+  position: relative;
   min-width: 0;
   overflow: auto;
   scrollbar-width: none;
@@ -123,6 +124,36 @@ kbd {
 }
 .repo-tab button:first-child:hover {
   background: transparent;
+}
+.repo-tab-label[data-sortable] {
+  cursor: grab;
+  user-select: none;
+}
+.repo-tab[data-dragging] {
+  position: relative;
+  z-index: 1;
+  background: var(--secondary);
+  border-color: var(--input);
+}
+.repo-tab[data-dragging] .repo-tab-label {
+  cursor: grabbing;
+}
+.repo-tab [data-tab-grip] {
+  display: none;
+}
+@media (any-pointer: coarse) {
+  .repo-tab [data-tab-grip] {
+    display: grid;
+    place-items: center;
+    width: 22px;
+    height: 32px;
+    touch-action: none;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .repo-tab[data-shifting] {
+    transition: translate 150ms ease-out;
+  }
 }
 .repo-tab .dirty {
   width: 18px;

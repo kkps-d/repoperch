@@ -58,12 +58,6 @@
   .tabs button {
     padding: 0 7px;
   }
-  .repo-tab {
-    display: none;
-  }
-  .repo-tab.active {
-    display: flex;
-  }
 }
 @media (max-width: 480px) {
   .tab-strip > button:last-child {

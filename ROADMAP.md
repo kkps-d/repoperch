@@ -8,6 +8,10 @@ RepoPerch lets one person review work by coding agents across headless computers
 
 ## Where to resume
 
+**Repository tabs.** Mouse and touch drag reorder open checkouts with sliding tabs and edge scrolling. The context menu and Alt+Shift+Left/Right provide equivalent commands. Real Git checkouts and demo fixtures share browser-local tab order and preserve the selected checkout.
+
+**Tab verification.** Chrome passed 17 workspace checks covering mouse and touch drag, cancellation, reload, reduced motion and live Git move commands. All 15 workspace unit checks passed. Two Git tests that timed out in the full run passed in isolation. The Windows sandbox blocked the submodule fixture. The production bundle built with the existing size warning. TypeScript passed with a concurrent layout-audit file excluded. Checked the offline roadmap at 390 and 1440 pixels. Next, continue 3F on a second physical device.
+
 **Large histories.** Compared the 86,839-commit Git checkout with Fork on Windows. All Commits now uses Git date order with children before parents. The first 15 rows matched Fork. A slider pans wide graphs while subjects stay visible. Tags start collapsed and the inspector lists every ref. Status and working-tree comparisons honor Git's line-ending policy. RepoPerch now reports the clean checkout correctly after previously showing 292 changes. The demo uses its fixture graph.
 
 **Verification.** TypeScript, 25 Git service tests and 21 Chrome tests passed across runs. The Windows sandbox blocked the submodule fixture, which passed outside it. Verified the live graph at 390 and 1440 pixels, including Reveal HEAD on row 111. Next, continue 3F on a second physical device.

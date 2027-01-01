@@ -30,7 +30,7 @@ Groups below define the browser prototype. Only show actions that can run on the
 
 | Target | Menu order and result |
 | --- | --- |
-| Repository tab | Close, Close All, Close All But This / Copy Repository Path. Suppress bulk actions for one tab. Opening a menu on a background tab preserves the active tab. Closing the last tab shows Repositories. |
+| Repository tab | Close, Close All, Close All But This / Move left, Move right, Copy Repository Path. Show move commands only when there is a repository tab in that direction. Suppress bulk actions for one tab. Opening a menu on a background tab preserves the active tab. Closing the last tab shows Repositories. |
 | Worktree | Open / Reveal in All Commits / Copy Path. Resolve the linked worktree on its own host. Fork also offers Show in File Explorer and Delete. Omit these in the read-only browser. |
 | Sidebar ref or graph badge | Reveal tip, Scope history, Compare with HEAD, Pin or Unpin / Copy Branch Name or Copy Name. Use the complete displayed ref including any folder prefix. Defer navigation until the command runs. Pinning affects only the browser workspace. |
 | One commit | Open Commit, Show Changes, Compare to Local Changes, Show File Tree, Compare with HEAD / Copy Subject, Copy Commit SHA, Copy Commit Info. Restore the requested inspector tab even if collapsed. Omit Compare with HEAD for HEAD itself or an unborn HEAD. Compare from the selected revision to HEAD and clear any incompatible scope. |

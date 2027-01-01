@@ -1,6 +1,6 @@
-import { useRef, useEffect } from 'react'
+import { useEffect } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { FolderGit2, PanelsTopLeft } from 'lucide-react'
+import { FolderGit2, GripVertical, PanelsTopLeft } from 'lucide-react'
 import { Action, Icon } from '@/components/controls'
 import { Button } from '@/components/ui/button'
 import {
@@ -13,6 +13,7 @@ import {
 import { useMenu, copy } from '@/components/Menu'
 import type { AnyCheckout, LiveCheckout } from '@/data/model'
 import { snapshotQuery } from '@/data/queries'
+import { useTabReorder } from './use-tab-reorder'
 import type { WorkspaceState } from './use-workspace'
 
 // Background tabs need the dirty indicator, but no event stream or diff reads.
@@ -80,9 +81,9 @@ export function WorkspaceTabs({
     return item.name
   }
   const menu = useMenu()
-  const tabBar = useRef<HTMLDivElement>(null)
+  const reorder = useTabReorder(tabs, setTabs, JSON.stringify(tabIds))
   useEffect(() => {
-    tabBar.current
+    reorder.bar.current
       ?.querySelector('.active')
       ?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
     document.title = overview
@@ -90,7 +91,7 @@ export function WorkspaceTabs({
       : visible
         ? target.name + ' · ' + hostName(target.host) + ' — RepoPerch'
         : 'RepoPerch'
-  }, [checkoutKey, tabIds, hosts, visible, overview])
+  }, [checkoutKey, hosts, visible, overview])
   return (
     <div className="tab-strip">
       {visible && !overview && (
@@ -103,7 +104,7 @@ export function WorkspaceTabs({
           }}
         />
       )}
-      <div className="tab-bar" ref={tabBar}>
+      <div className="tab-bar" ref={reorder.bar}>
         <div className={'repo-tab overview-tab ' + (overview ? 'active' : '')}>
           <button
             aria-label="Repositories"
@@ -116,12 +117,14 @@ export function WorkspaceTabs({
             <PanelsTopLeft size={15} aria-hidden /> Repositories
           </button>
         </div>
-        {tabs.map((index) => (
+        {tabs.map((index, position) => (
           <div
             key={ids[index]}
+            data-repo-tab=""
             className={'repo-tab ' + (!overview && index === active ? 'active' : '')}
             title={targets[index].path}
-            onContextMenu={(event) =>
+            onContextMenu={(event) => {
+              const tab = event.currentTarget
               menu(
                 event,
                 [
@@ -135,16 +138,54 @@ export function WorkspaceTabs({
                     },
                   ],
                   null,
+                  position > 0 && [
+                    'Move left',
+                    () => reorder.move(position, position - 1, tab),
+                  ],
+                  position < tabs.length - 1 && [
+                    'Move right',
+                    () => reorder.move(position, position + 1, tab),
+                  ],
                   ['Copy Repository Path', () => copy(targets[index].path)],
                 ],
-                event.currentTarget.querySelector('button')!,
+                tab.querySelector('button')!,
               )
-            }
+            }}
             onAuxClick={(event) => {
               if (event.button === 1) close(index)
             }}
           >
-            <button onClick={() => open(index)}>
+            <button
+              className="repo-tab-label"
+              data-sortable={tabs.length > 1 ? '' : undefined}
+              aria-current={!overview && index === active ? 'page' : undefined}
+              aria-keyshortcuts={
+                tabs.length > 1 ? 'Alt+Shift+ArrowLeft Alt+Shift+ArrowRight' : undefined
+              }
+              onPointerDown={(event) => reorder.pointerDown(event, position)}
+              onPointerMove={reorder.pointerMove}
+              onPointerUp={(event) => reorder.pointerEnd(event, true)}
+              onPointerCancel={reorder.pointerEnd}
+              onLostPointerCapture={reorder.pointerEnd}
+              onClick={(event) => {
+                if (!reorder.suppressClick(event.detail)) open(index)
+              }}
+              onKeyDown={(event) => {
+                if (!event.altKey || !event.shiftKey || event.ctrlKey || event.metaKey) return
+                if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
+                event.preventDefault()
+                reorder.move(
+                  position,
+                  position + (event.key === 'ArrowLeft' ? -1 : 1),
+                  event.currentTarget.parentElement!,
+                )
+              }}
+            >
+              {tabs.length > 1 && (
+                <span data-tab-grip="" aria-hidden="true">
+                  <GripVertical size={15} />
+                </span>
+              )}
               <FolderGit2 size={15} aria-hidden />
               {hostName(targets[index].host)}
               <span>/</span>
