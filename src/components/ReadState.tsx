@@ -1,4 +1,13 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react'
+import { createPortal } from 'react-dom'
 import type { UseQueryResult } from '@tanstack/react-query'
 import { CircleAlert, FolderGit2, type LucideIcon } from 'lucide-react'
 import { ApiError } from '@/data/api'
@@ -27,6 +36,14 @@ export function useRetainedRead<T>(scope: string, data: T | undefined) {
     if (data !== undefined) previous.current = { scope, data }
   }, [scope, data])
   return data ?? (previous.current?.scope === scope ? previous.current.data : undefined)
+}
+
+// Descendant queries share a fixed status area outside the resizable panes.
+export const StatusArea = createContext<HTMLElement | null>(null)
+
+export function PaneStatus({ children }: { children: ReactNode }) {
+  const area = useContext(StatusArea)
+  return area ? createPortal(children, area) : null
 }
 
 export function PendingState({

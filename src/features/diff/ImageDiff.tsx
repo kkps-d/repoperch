@@ -87,6 +87,8 @@ export function ImageDiff({
     return (
       <img
         src={url}
+        width={image.width}
+        height={image.height}
         alt={label + ' image'}
         className={view === 'Side-by-Side' ? 'image-diff-checkerboard' : undefined}
         draggable={false}

@@ -13,7 +13,7 @@ import {
   targetKey,
 } from '@/data/queries'
 import { copy } from '@/components/Menu'
-import { PendingState, ReadState } from '@/components/ReadState'
+import { PaneStatus, PendingState, ReadState } from '@/components/ReadState'
 import type { SearchHighlights } from '@/features/search/Search'
 import type { ReviewProps } from '@/features/changes/types'
 import { LiveInspector } from '@/features/inspector/LiveInspector'
@@ -272,31 +272,33 @@ export function History({
     !!oid && selected < 0 && (missing || (!browse.hasNextPage && !browse.isFetchNextPageError))
   return (
     <>
-      {newer && (
-        <div className="banner history-banner" role="status">
-          Repository references changed
-          <Button onClick={() => void restart(newer)} disabled={restarting}>
-            Show new history
-          </Button>
-        </div>
-      )}
-      {tip.isFetching && !tip.isError && (
-        <PendingState inline>Checking for new history…</PendingState>
-      )}
-      {tip.isError && <ReadState result={tip} label="new history" />}
-      {browse.isFetchNextPageError && (
-        <ReadState
-          result={browse}
-          label="more commits"
-          retry={() => void (expired ? restart() : browse.fetchNextPage())}
-        />
-      )}
-      {gap && (
-        <div className="banner history-banner" role="status">
-          {oid.slice(0, 12)} is outside the available history
-          {rows[0] && <Button onClick={() => choose(rows[0].oid)}>Select first commit</Button>}
-        </div>
-      )}
+      <PaneStatus>
+        {newer && (
+          <div className="banner history-banner new-history-banner" role="status">
+            Repository references changed
+            <Button onClick={() => void restart(newer)} disabled={restarting}>
+              Show new history
+            </Button>
+          </div>
+        )}
+        {tip.isFetching && !tip.isError && (
+          <PendingState inline>Checking for new history…</PendingState>
+        )}
+        {tip.isError && <ReadState cached result={tip} label="new history" />}
+        {browse.isFetchNextPageError && (
+          <ReadState
+            result={browse}
+            label="more commits"
+            retry={() => void (expired ? restart() : browse.fetchNextPage())}
+          />
+        )}
+        {gap && (
+          <div className="banner history-banner" role="status">
+            {oid.slice(0, 12)} is outside the available history
+            {rows[0] && <Button onClick={() => choose(rows[0].oid)}>Select first commit</Button>}
+          </div>
+        )}
+      </PaneStatus>
       {!state.expanded && (
         <div
           className="graph-area"

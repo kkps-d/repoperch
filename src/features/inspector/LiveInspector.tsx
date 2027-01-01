@@ -11,7 +11,7 @@ import { highlight, type SearchHighlights } from '@/features/search/Search'
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs'
 import { commitChangesQuery } from '@/data/queries'
 import { ApiError } from '@/data/live'
-import { ReadState } from '@/components/ReadState'
+import { PaneStatus, ReadState, useRetainedRead } from '@/components/ReadState'
 import { Action } from '@/components/controls'
 import { copy } from '@/components/Menu'
 import type { Change, LiveCheckout } from '@/data/model'
@@ -123,7 +123,13 @@ export function LiveInspector({
       enabled: !!commit && !state.collapsed && tab !== 'File Tree' && !local && !pair && count <= 2,
     })),
   })
-  const { files, variants } = groupChanges(paths, indices)
+  const pending = paths.find((result) => !result.data)
+  const changes = useRetainedRead(
+    JSON.stringify([generation, oid, parent]),
+    pending ? undefined : groupChanges(paths, indices),
+  )
+  const files = changes?.files ?? []
+  const variants = (file: Change) => changes!.variants(file)
   const revision = (file: Change) => ({ oid, parent: parents[variants(file)[0].index], generation })
   const detailsScroll = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
@@ -132,7 +138,6 @@ export function LiveInspector({
   const chosen = files.find((file) => file.remote?.pathId === state.historyPath) ?? files[0]
   const retry = (error: Error | null) =>
     error instanceof ApiError && error.code === 'CURSOR_EXPIRED' ? restart : undefined
-  const pending = paths.find((result) => !result.data)
   const failed = paths.filter((result) => result.isError)
   const notice = (failed.length ? failed : pending ? [pending] : []).map((result) => {
     const index = indices[paths.indexOf(result)]
@@ -140,6 +145,7 @@ export function LiveInspector({
       <ReadState
         key={index}
         result={result}
+        cached={!!changes}
         label={parents.length > 1 ? 'files for parent ' + (index + 1) : 'changed files'}
         retry={retry(result.error)}
       />
@@ -358,16 +364,17 @@ export function LiveInspector({
                   )}
                 </div>
                 <h2>{highlight(commit.subject, messageQuery)}</h2>
-                {detail.data ? (
-                  body && <p>{highlight(body, messageQuery)}</p>
-                ) : (
-                  <ReadState result={detail} label="commit message" retry={retry(detail.error)} />
-                )}
+                {detail.data && body && <p>{highlight(body, messageQuery)}</p>}
+                <PaneStatus>
+                  {!detail.data && (
+                    <ReadState result={detail} label="commit message" retry={retry(detail.error)} />
+                  )}
+                </PaneStatus>
                 <CommitFiles
                   {...props}
                   target={target}
                   key={generation + ':' + oid + ':' + renewal + ':' + parent}
-                  files={pending ? undefined : files}
+                  files={changes?.files}
                   revision={revision}
                   reveal={target.filesEnabled ? revealPath : undefined}
                   comparison={comparison}
@@ -376,7 +383,7 @@ export function LiveInspector({
                     renderDiff(file, true, preview, setPreview)
                   }
                 />
-                {notice}
+                <PaneStatus>{notice}</PaneStatus>
               </div>
             ) : (
               <>
@@ -387,12 +394,14 @@ export function LiveInspector({
                       {commit.subject}
                     </strong>
                     {comparison ?? (
-                      <span>{parents[0] ? 'Parent 1 · ' + parents[0].slice(0, 12) : 'Empty tree'}</span>
+                      <span>
+                        {parents[0] ? 'Parent 1 · ' + parents[0].slice(0, 12) : 'Empty tree'}
+                      </span>
                     )}
                   </div>
                 </div>
-                {notice}
-                {!pending && (
+                <PaneStatus>{notice}</PaneStatus>
+                {changes && (
                   <FileList
                     root={target.path}
                     sections={{ Changes: files }}

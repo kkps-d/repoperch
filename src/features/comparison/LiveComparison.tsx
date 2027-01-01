@@ -1,12 +1,18 @@
 import { useEffect, useMemo } from 'react'
 import { useInfiniteQuery } from '@tanstack/react-query'
 import { NativeSelect } from '@/components/ui/native-select'
-import { compareQuery } from '@/data/queries'
+import { compareQuery, targetKey } from '@/data/queries'
 import { swapComparison, type Page } from '@/lib/page'
 import { Button } from '@/components/ui/button'
 import { ArrowUpDown, GitMerge } from 'lucide-react'
 import { ApiError, fileChange } from '@/data/live'
-import { EmptyState, PendingState, ReadState } from '@/components/ReadState'
+import {
+  EmptyState,
+  PaneStatus,
+  PendingState,
+  ReadState,
+  useRetainedRead,
+} from '@/components/ReadState'
 import type { Commit } from '@repoperch/contracts'
 import type { LiveCheckout } from '@/data/model'
 import type { ReviewProps } from '@/features/changes/types'
@@ -32,13 +38,23 @@ export function LiveComparison({
   rows: readonly Commit[]
 }) {
   const result = useInfiniteQuery(compareQuery(target, generation, renewal, pair))
-  const page = result.data?.pages[0]
+  const scope = JSON.stringify([
+    targetKey(target),
+    generation,
+    pair.base,
+    pair.tip,
+    pair.mode,
+    pair.mergeBase,
+    pair.auto,
+  ])
+  const data = useRetainedRead(scope, result.data)
+  const page = data?.pages[0]
   const mode = pair.mode ?? 'direct'
   const from = page?.from ?? pair.base
   const to = page?.to ?? pair.tip
   const files = useMemo(
-    () => result.data?.pages.flatMap((page) => page.items.map(fileChange)) ?? [],
-    [result.data],
+    () => data?.pages.flatMap((page) => page.items.map(fileChange)) ?? [],
+    [data],
   )
   const selected =
     files.find((file) => file.remote?.pathId === pair.pathId) ??
@@ -52,8 +68,12 @@ export function LiveComparison({
   const expired = result.error instanceof ApiError && result.error.code === 'CURSOR_EXPIRED'
   const pagination = result.hasNextPage && !result.isFetchNextPageError && (
     <div className="comparison-more">
-      <Button disabled={result.isFetching} onClick={() => void fetchNextPage()}>
-        {result.isFetchingNextPage ? 'Loading more files…' : 'Load more files'}
+      <Button
+        aria-busy={result.isFetchingNextPage}
+        disabled={result.isFetching}
+        onClick={() => void fetchNextPage()}
+      >
+        Load more files
       </Button>
     </div>
   )
@@ -137,15 +157,28 @@ export function LiveComparison({
           )
         )}
       </div>
-      {(!page || result.isError) && (
-        <ReadState
-          result={result}
-          label={result.isFetchNextPageError ? 'more comparison files' : 'comparison'}
-          retry={
-            expired ? restart : result.isFetchNextPageError ? () => void fetchNextPage() : undefined
-          }
-        />
+      {!page && (
+        <ReadState result={result} label="comparison" retry={expired ? restart : undefined} />
       )}
+      <PaneStatus>
+        {page && result.isFetching && !result.isFetchingNextPage && !result.isError && (
+          <PendingState inline>Updating comparison…</PendingState>
+        )}
+        {page && result.isError && (
+          <ReadState
+            result={result}
+            cached
+            label={result.isFetchNextPageError ? 'more comparison files' : 'comparison'}
+            retry={
+              expired
+                ? restart
+                : result.isFetchNextPageError
+                  ? () => void fetchNextPage()
+                  : undefined
+            }
+          />
+        )}
+      </PaneStatus>
       {page?.status === 'none' && <EmptyState icon={GitMerge}>No common history found.</EmptyState>}
       {page?.status === 'shallow' && (
         <EmptyState icon={GitMerge}>

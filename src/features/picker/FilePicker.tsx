@@ -713,7 +713,7 @@ export function FilePicker({
                     )}
                   </button>
                 ))}
-              {browsing && <PendingState>Reading folders…</PendingState>}
+              {browsing && !dir?.nextCursor && <PendingState>Reading folders…</PendingState>}
               {!browsing && dir && !items.length && (
                 <EmptyState icon={search ? Search : FolderOpen}>
                   {search ? 'No matches in loaded entries.' : 'This folder is empty.'}
@@ -725,6 +725,7 @@ export function FilePicker({
               {dir?.nextCursor && (
                 <Button
                   className="fp-row fp-more"
+                  aria-busy={browsing}
                   disabled={disabled}
                   onClick={() => navigate(dir.location, { cursor: dir.nextCursor! })}
                 >
@@ -733,6 +734,7 @@ export function FilePicker({
               )}
             </ScrollArea>
           </div>
+          {showPreview && !dir && <div className="fp-preview" aria-hidden />}
           {showPreview && dir && (
             <Preview
               {...{ dir, entry, preview, busy }}

@@ -115,9 +115,11 @@ export function CloneGroupsDialog({
             </Button>
           </DialogClose>
         </div>
+        <div className="clone-status">
+          {(error || readError) && <ReadError>{error || readError}</ReadError>}
+        </div>
         <ScrollArea>
           <fieldset className="lan-panel" disabled={busy || loading}>
-            {(error || readError) && <ReadError>{error || readError}</ReadError>}
             {groups.groups.length > 0 && <h3>Linked repositories</h3>}
             {groups.groups.map((group) => (
               <LinkedGroup

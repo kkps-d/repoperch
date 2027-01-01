@@ -271,7 +271,7 @@ function HostsPanel({
           </div>
           <ScrollArea>
             <div className="lan-panel">
-              {hosts.isError || !hosts.data ? <ReadState result={hosts} label="hosts" /> : null}
+              {!hosts.data && <ReadState result={hosts} label="hosts" />}
               {hosts.data?.length === 0 && (
                 <EmptyState icon={Monitor}>
                   No paired hosts. Add a host to browse its folders.
@@ -305,9 +305,12 @@ function HostsPanel({
                   })}
                 </Rows>
               ) : null}
-              {error && <ReadError>{error}</ReadError>}
             </div>
           </ScrollArea>
+          <div className="host-status">
+            {hosts.data && hosts.isError && <ReadState result={hosts} label="hosts" />}
+            {error && <ReadError>{error}</ReadError>}
+          </div>
           <div className="dialog-actions lan-account">
             <span>Signed in as {account.username}</span>
             <Button disabled={busy} onClick={() => void run(() => account.signOut())}>

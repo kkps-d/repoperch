@@ -32,10 +32,12 @@
   border: 1px solid var(--input);
 }
 .popup.lan-popup {
-  width: min(510px, 95vw);
-}
-.popup.lan-popup:has(.lan-row-actions) {
   width: min(540px, 95vw);
+  height: min(560px, 90dvh);
+}
+.popup.lan-popup > [data-slot="scroll-area"] {
+  flex: 1;
+  min-height: 0;
 }
 .host-toolbar {
   justify-content: flex-start;
@@ -233,11 +235,26 @@
   .diff-head {
     gap: 4px;
     flex-wrap: wrap;
-    height: auto;
+    height: 66px;
     padding: 4px 6px;
   }
-  .diff-head strong {
-    flex: 1;
-    min-width: 100px;
+
+  .diff-head .caption {
+    order: 1;
+    width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
+}
+.session-card {
+  max-height: 90dvh;
+  overflow: auto;
+}
+
+.host-status {
+  height: 76px;
+  padding-inline: 12px;
+}
+.host-status .read-error {
+  margin: 0;
 }

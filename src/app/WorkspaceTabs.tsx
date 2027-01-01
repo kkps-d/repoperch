@@ -191,21 +191,23 @@ export function WorkspaceTabs({
               <span>/</span>
               {tabName(targets[index])}
             </button>
-            {hostOffline(targets[index].host) ? (
-              <span className="dot offline" aria-label="Offline" title="Offline" />
-            ) : index !== active && targets[index].live && !targets[index].bare ? (
-              <BackgroundChanges target={targets[index]} open={() => openChanges(index)} />
-            ) : (
-              (index === active && working.data
-                ? dirty > 0
-                : !targets[index].live && targets[index].dirty) && (
-                <button
-                  className="dirty"
-                  aria-label="Open Local Changes"
-                  onClick={() => openChanges(index)}
-                />
-              )
-            )}
+            <span className="tab-indicator">
+              {hostOffline(targets[index].host) ? (
+                <span className="dot offline" aria-label="Offline" title="Offline" />
+              ) : index !== active && targets[index].live && !targets[index].bare ? (
+                <BackgroundChanges target={targets[index]} open={() => openChanges(index)} />
+              ) : (
+                (index === active && working.data
+                  ? dirty > 0
+                  : !targets[index].live && targets[index].dirty) && (
+                  <button
+                    className="dirty"
+                    aria-label="Open Local Changes"
+                    onClick={() => openChanges(index)}
+                  />
+                )
+              )}
+            </span>
             <Action
               icon="close"
               label={'Close ' + hostName(targets[index].host) + ' / ' + tabName(targets[index])}

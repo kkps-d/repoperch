@@ -439,3 +439,38 @@ test('plus lists only recent checkouts and closing the active tab works on the f
   await expect(page.locator('.repo-tab.active')).toContainText('history')
   await expect(tabs).toHaveCount(1)
 })
+
+for (const width of [1440, 390]) {
+  test('history refresh and retry keep the reading panes fixed at ' + width + 'px', async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 })
+    await page.route('**/events', (route) => route.abort())
+    await page.goto('/')
+    await expect(page.locator('.commit-row').first()).toBeVisible()
+    await expect(page.locator('.commit-detail .file-row').first()).toBeVisible()
+    await page.evaluate(() => document.fonts.ready)
+    const positions = () => page.locator('.toolbar, .graph-scroll, .commit-row:first-child, main > .divider, .inspector .tabs').evaluateAll(
+      (elements) => elements.map((element) => {
+        const { x, y, width, height } = element.getBoundingClientRect()
+        return [x, y, width, height]
+      }),
+    )
+    const before = await positions()
+    let fail!: () => void
+    const blocked = new Promise<void>((resolve) => { fail = resolve })
+    await page.route('**/history', async (route) => {
+      await blocked
+      await route.abort()
+    }, { times: 1 })
+    if (width < 1000) await page.getByRole('button', { name: 'More', exact: true }).click()
+    await page.getByRole('button', { name: 'Refresh', exact: true }).click()
+    await expect(page.getByText('Checking for new history…')).toBeVisible()
+    expect(await positions()).toEqual(before)
+    fail()
+    await expect(page.getByRole('alert')).toContainText('Could not load new history')
+    expect(await positions()).toEqual(before)
+    await page.getByRole('button', { name: 'Retry' }).click()
+    await expect(page.getByRole('alert')).toHaveCount(0)
+    await expect(page.getByText('Checking for new history…')).toHaveCount(0)
+    expect(await positions()).toEqual(before)
+  })
+}

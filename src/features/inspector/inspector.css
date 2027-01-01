@@ -41,3 +41,18 @@ h2 {
   margin: 0 0 12px;
   color: var(--muted-foreground);
 }
+
+.commit-detail > :is(.live-metadata, h2, p) {
+  overflow-anchor: none;
+}
+.live-metadata .commit-author > span {
+  min-width: 0;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.tree-loading {
+  display: flex;
+  align-items: center;
+  padding-inline: 12px;
+}

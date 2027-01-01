@@ -148,7 +148,7 @@
 }
 .clone-menu {
   width: min(452px, 96vw);
-  max-height: var(--radix-popover-content-available-height);
+  height: min(460px, var(--radix-popover-content-available-height));
 }
 .clone-menu .clone-heading,
 .clone-editor .clone-heading {
@@ -226,7 +226,7 @@
   margin: auto;
   display: flex;
   flex-direction: column;
-  height: fit-content;
+  height: min(560px, 90dvh);
   width: min(460px, 96vw);
   max-height: 90dvh;
   overflow: hidden;
@@ -657,4 +657,22 @@
   max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.clone-status {
+  padding-inline: 16px;
+}
+.clone-heading > .clone-line > span[role='status'] {
+  width: 124px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.toolbar .clone-trigger {
+  min-width: 126px;
+}
+@media (max-width: 999px) {
+  .toolbar .clone-trigger {
+    min-width: 34px;
+  }
 }

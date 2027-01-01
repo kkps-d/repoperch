@@ -49,36 +49,46 @@ export function App({ provider, account, ...navigation }: AppProps) {
   }, [empty, canManage, manager])
   return (
     <>
-      {empty && openHosts && (
+      {(!result.data || (empty && openHosts)) && (
         <header>
           <div className="toolbar">
             <Brand />
-            <div className="tools empty-tools">
-              <Button ref={launchOpener} aria-label="Open" onClick={() => setLaunchOpen(true)}>
-                <Icon name="open" /> Open
-              </Button>
-              <Action icon={standalone ? 'folder' : 'host'} label={managerLabel} click={openHosts}>
-                {standalone ? 'Local repositories' : 'Hosts'}
-              </Action>
-            </div>
+            {empty && openHosts && (
+              <div className="tools empty-tools">
+                <Button ref={launchOpener} aria-label="Open" onClick={() => setLaunchOpen(true)}>
+                  <Icon name="open" /> Open
+                </Button>
+                <Action
+                  icon={standalone ? 'folder' : 'host'}
+                  label={managerLabel}
+                  click={openHosts}
+                >
+                  {standalone ? 'Local repositories' : 'Hosts'}
+                </Action>
+              </div>
+            )}
           </div>
+          {!result.data && <div className="tab-strip" aria-hidden />}
         </header>
       )}
-      {(!result.data || result.isError) && <ReadState result={result} label="repositories" />}
+      {(!result.data || (empty && result.isError)) && (
+        <ReadState result={result} label="repositories" />
+      )}
       {result.data &&
         (empty ? (
           !result.isError && (
             <>
-              {navigation.route && canManage && (
-                <p className="banner" role="status">
-                  This checkout is no longer registered.
-                </p>
-              )}
               <EmptyInventory refresh={() => void result.refetch()} browse={browseFolders} />
+              <div className="workspace-status">
+                {navigation.route && canManage && (
+                  <p role="status">This checkout is no longer registered.</p>
+                )}
+              </div>
             </>
           )
         ) : (
           <Workspace
+            inventoryError={result.isError && <ReadState result={result} label="repositories" />}
             {...navigation}
             add={add}
             provider={provider}

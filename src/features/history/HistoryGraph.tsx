@@ -1,6 +1,6 @@
 import { Slider } from '@/components/ui/slider'
 import { GitCommitHorizontal } from 'lucide-react'
-import { EmptyState, PendingState } from '@/components/ReadState'
+import { EmptyState, PaneStatus, PendingState } from '@/components/ReadState'
 import type { GraphRow } from '@repoperch/contracts'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Action } from '@/components/controls'
@@ -26,6 +26,14 @@ const colors = [
 ]
 const laneColor = (color: number) => colors[color % colors.length]
 const x = (lane: number) => 10 + lane * 14
+
+function graphWidth(rows: readonly GraphRow[]) {
+  let lanes = 0
+  for (const row of rows) {
+    lanes = Math.max(lanes, row.lane, row.incoming - 1, row.outgoing - 1)
+  }
+  return Math.max(78, x(lanes) + 12)
+}
 
 function Lanes({ row, head, width }: { row: GraphRow; head: boolean; width: number }) {
   const center = x(row.lane)
@@ -111,13 +119,9 @@ export function HistoryGraph({
   const end = Math.min(rows.length, visibleStart + visibleCount + overscan)
   const selected = rows.findIndex((row) => row.oid === oid)
   const { selection, select } = useHistorySelection(rows, oid, members, canCompare, choose)
-  const width = useMemo(() => {
-    let lanes = 0
-    for (const row of rows.slice(visibleStart, visibleStart + visibleCount + 1)) {
-      lanes = Math.max(lanes, row.lane, row.incoming - 1, row.outgoing - 1)
-    }
-    return Math.max(78, x(lanes) + 12)
-  }, [rows, visibleStart, visibleCount])
+  // Later pages extend the panning range without moving the subject column.
+  const initialWidth = useMemo(() => graphWidth(first.items), [first.items])
+  const width = useMemo(() => graphWidth(rows), [rows])
   const maxLeft = Math.max(0, width - laneLimit)
   const offset = Math.min(left, maxLeft)
   useLayoutEffect(() => {
@@ -132,14 +136,15 @@ export function HistoryGraph({
     element.scrollTop = position.top
     setLeft(position.left)
     const measure = () => {
-      setLaneLimit(Math.floor(element.clientWidth * 0.35))
+      const available = Math.max(78, Math.floor(element.clientWidth * 0.35))
+      setLaneLimit(Math.min(initialWidth, available))
       setVisibleCount(Math.ceil(Math.max(0, element.clientHeight - headerHeight) / rowHeight))
     }
     measure()
     const observer = new ResizeObserver(measure)
     observer.observe(element)
     return () => observer.disconnect()
-  }, [position])
+  }, [position, initialWidth])
   useLayoutEffect(() => {
     const element = list.current
     if (!element || !laneLimit || !reveal || selected < 0 || oid !== reveal.oid) return
@@ -206,7 +211,7 @@ export function HistoryGraph({
       style={
         {
           '--commit-height': rowHeight + 'px',
-          '--lane-width': Math.min(width, laneLimit) + 'px',
+          '--lane-width': laneLimit + 'px',
           '--lane-offset': -offset + 'px',
         } as React.CSSProperties
       }
@@ -328,7 +333,7 @@ export function HistoryGraph({
             )
           })}
         </div>
-        {loading && <PendingState>Loading more commits…</PendingState>}
+        <PaneStatus>{loading && <PendingState inline>Loading more commits…</PendingState>}</PaneStatus>
       </div>
     </section>
   )

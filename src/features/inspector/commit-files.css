@@ -46,7 +46,9 @@
 }
 
 .commit-inline-diff {
-  min-height: 240px;
+  display: flex;
+  flex-direction: column;
+  height: 240px;
   margin: 4px 0 8px;
 }
 

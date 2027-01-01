@@ -1,5 +1,5 @@
 import { Search } from 'lucide-react'
-import { EmptyState, ReadError } from '@/components/ReadState'
+import { EmptyState } from '@/components/ReadState'
 import { useState } from 'react'
 import {
   ArrowDownAZ,
@@ -31,7 +31,16 @@ import {
   type GroupView,
   type Side,
 } from './clone-view'
-import { Hash, HostIcon, Picker, Pill, Reference, Refresh, Relation } from './CloneControls'
+import {
+  CloneStatus,
+  Hash,
+  HostIcon,
+  Picker,
+  Pill,
+  Reference,
+  Refresh,
+  Relation,
+} from './CloneControls'
 
 function CompareButton({ props, view }: { props: CloneProps; view: GroupView }) {
   return (
@@ -168,7 +177,7 @@ export function Repositories(props: CloneProps) {
           Link clones
         </Button>
       </div>
-      {props.error && <ReadError>{props.error}</ReadError>}
+      <CloneStatus props={props} />
       {views.length ? (
         <>
           <div className="clone-line clone-controls">

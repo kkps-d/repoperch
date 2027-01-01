@@ -414,3 +414,29 @@ footer {
 .divider:is(:hover, :focus-visible)::before {
   background: color-mix(in srgb, var(--primary) 38%, transparent);
 }
+
+.repo-tab .tab-indicator {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  opacity: 1;
+}
+
+.branch-chip {
+  width: clamp(90px, 10vw, 140px);
+}
+
+.branch-chip span {
+  flex: 1;
+  text-align: left;
+}
+
+.filter > button:last-child,
+.filter:has(> input:last-child)::after,
+.fp-search > button:last-child,
+.fp-search:has(> input:last-child)::after {
+  content: '';
+  padding: 0;
+  width: 28px;
+  flex: none;
+}

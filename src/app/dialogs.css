@@ -15,7 +15,7 @@ aside select {
   margin: 0 8px 8px;
 }
 .commit-detail .diff:not(.preview) {
-  height: 240px;
+  min-height: 0;
   border: 1px solid var(--border);
 }
 .empty {

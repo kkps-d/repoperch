@@ -229,10 +229,7 @@ export function useClones({
   visible.forEach((item, n) => {
     const result = reads[n]
     observations[identity(item)] =
-      (result.isError && online(item.host)) ||
-      (candidates.has(item) && branchFor(item) === undefined)
-        ? undefined
-        : result.data
+      candidates.has(item) && branchFor(item) === undefined ? undefined : result.data
     observedAt[identity(item)] = result.dataUpdatedAt
   })
   const linked = groupMembers(currentGroup?.id ?? '').find(
@@ -248,8 +245,7 @@ export function useClones({
   const pairReads = useQueries({
     queries: view === 'compare' && pair ? pair.map((item, n) => query(item, branches[n])) : [],
   })
-  const pairData = (n: number): CloneObservation | undefined =>
-    pairReads[n]?.isError && pair && online(pair[n].host) ? undefined : pairReads[n]?.data
+  const pairData = (n: number): CloneObservation | undefined => pairReads[n]?.data
   function choose(left: AnyCheckout, right: AnyCheckout, selected: [string, string]) {
     select({
       ids: [identity(left), identity(right)],
@@ -312,6 +308,7 @@ export function useClones({
     },
     onMenuOpen: setMenu,
     loading: config.isLoading || results.some((r) => r.isLoading),
+    refreshing: config.isRefetching || results.some((r) => r.isRefetching),
     error: config.error?.message ?? failed?.error?.message ?? '',
   }
   return {

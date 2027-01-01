@@ -5,7 +5,7 @@ import { Action, Icon } from '@/components/controls'
 import { Button } from '@/components/ui/button'
 import { ArrowUpDown } from 'lucide-react'
 import { ApiError, fileChange } from '@/data/live'
-import { PendingState, ReadState, useRetainedRead } from '@/components/ReadState'
+import { PaneStatus, PendingState, ReadState, useRetainedRead } from '@/components/ReadState'
 import type { Commit } from '@repoperch/contracts'
 import type { LiveCheckout } from '@/data/model'
 import type { ReviewProps } from '@/features/changes/types'
@@ -73,8 +73,12 @@ export function LiveWorkingComparison({
     expired && !result.isFetchNextPageError ? restart : expired || stale ? reload : undefined
   const pagination = result.hasNextPage && !result.isFetchNextPageError && (
     <div className="comparison-more">
-      <Button disabled={isFetching || seeking} onClick={() => void fetchNextPage()}>
-        {result.isFetchingNextPage ? 'Loading more files…' : 'Load more files'}
+      <Button
+        aria-busy={result.isFetchingNextPage}
+        disabled={isFetching || seeking}
+        onClick={() => void fetchNextPage()}
+      >
+        Load more files
       </Button>
     </div>
   )
@@ -103,15 +107,20 @@ export function LiveWorkingComparison({
           }}
         />
       </div>
-      {isPlaceholderData && isFetching && <PendingState inline>Updating comparison…</PendingState>}
-      {(!page || isError) && (
-        <ReadState
-          result={result}
-          cached={!!data}
-          label={result.isFetchNextPageError ? 'more comparison files' : 'working comparison'}
-          retry={retry}
-        />
-      )}
+      {!page && <ReadState result={result} label="working comparison" retry={retry} />}
+      <PaneStatus>
+        {isPlaceholderData && isFetching && (
+          <PendingState inline>Updating comparison…</PendingState>
+        )}
+        {(!page || isError) && (
+          <ReadState
+            result={result}
+            cached={!!data}
+            label={result.isFetchNextPageError ? 'more comparison files' : 'working comparison'}
+            retry={retry}
+          />
+        )}
+      </PaneStatus>
       {page && (
         <FileList
           root={target.path}

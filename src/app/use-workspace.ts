@@ -221,7 +221,8 @@ export function useWorkspace({
     }
   }, [tabIds, recent, active, pages, width, height, split, hidden, targets])
   const narrow = size.width < 1000
-  const body = size.height - 100
+  // The toolbar, tab strip and workspace status bar are outside the split panes.
+  const body = size.height - 56 - 44 - 40
   const graphHeight = Math.max(180, Math.min(body - 200, Math.round(body * height)))
   const navWidth = Math.min(size.width - 720, width)
   const demoWorking = useQuery(workingQuery(target))

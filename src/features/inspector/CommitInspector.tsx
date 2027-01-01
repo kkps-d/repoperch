@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button'
 import { AuthorAvatar } from '@/components/AuthorAvatar'
 import { Badge } from '@/components/ui/badge'
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs'
-import { ReadState } from '@/components/ReadState'
+import { PaneStatus, ReadState } from '@/components/ReadState'
 import { FileIcon } from '@/components/FileIcon'
 import { Action, Icon } from '@/components/controls'
 import type { Change, Checkout } from '@/data/model'
@@ -143,7 +143,9 @@ export function Inspector(
             ) : result ? (
               <>
                 {comparison}
-                <ReadState result={result} label="commit files" />
+                <PaneStatus>
+                  <ReadState result={result} label="commit files" />
+                </PaneStatus>
               </>
             ) : state.tab === 'Commit' ? (
               <div className="commit-detail scroll">

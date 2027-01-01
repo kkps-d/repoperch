@@ -1,4 +1,3 @@
-import { ReadError } from '@/components/ReadState'
 import { useState } from 'react'
 import {
   ArrowLeftRight,
@@ -29,7 +28,7 @@ import { copy } from '@/components/Menu'
 import { identity } from '@/data/model'
 import type { CloneProps } from './types'
 import { age, branchOptions, describe, distinguish, type Comparison, type Side } from './clone-view'
-import { Hash, HostIcon, Picker, Pill, Refresh } from './CloneControls'
+import { CloneStatus, Hash, HostIcon, Picker, Pill, Refresh } from './CloneControls'
 
 function PairEditor({ props, sides }: { props: CloneProps; sides: Side[] }) {
   const group = props.groups.groups.find((g) =>
@@ -393,7 +392,7 @@ export function CompareClones(props: CloneProps) {
         <h2>Compare clones</h2> / <strong className="truncate">{props.current.name}</strong>
         <Refresh props={props} times={times} />
       </div>
-      {props.error && <ReadError>{props.error}</ReadError>}
+      <CloneStatus props={props} />
       {sides ? (
         <ComparisonBody props={props} sides={sides} />
       ) : (

@@ -75,3 +75,9 @@
     min-height: 36px;
   }
 }
+
+.commit-search .filter > button:last-child,
+.commit-search .filter:has(> input:last-child)::after {
+  width: 32px;
+  padding: 0;
+}

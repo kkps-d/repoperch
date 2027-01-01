@@ -127,27 +127,35 @@ export function Session({ children }: { children: (account?: Account) => ReactNo
 
   if (!access) {
     return (
-      <div className="session-shell">
-        {error ? (
-          <ReadError
-            actions={
-              <Button
-                variant="secondary"
-                onClick={() => {
-                  setError('')
-                  void check()
-                }}
-              >
-                Retry
-              </Button>
-            }
-          >
-            {error}
-          </ReadError>
-        ) : (
-          <PendingState>Connecting to RepoPerch…</PendingState>
-        )}
-      </div>
+      <>
+        <header aria-hidden>
+          <div className="toolbar">
+            <Brand />
+          </div>
+          <div className="tab-strip" />
+        </header>
+        <div className="session-shell">
+          {error ? (
+            <ReadError
+              actions={
+                <Button
+                  variant="secondary"
+                  onClick={() => {
+                    setError('')
+                    void check()
+                  }}
+                >
+                  Retry
+                </Button>
+              }
+            >
+              {error}
+            </ReadError>
+          ) : (
+            <PendingState>Connecting to RepoPerch…</PendingState>
+          )}
+        </div>
+      </>
     )
   }
   if (access.mode === 'local') return children()
@@ -243,7 +251,7 @@ function SignIn({
           Password
           <Input type="password" name="password" autoComplete="current-password" required />
         </label>
-        {error && <ReadError>{error}</ReadError>}
+        <div className="session-status">{error && <ReadError>{error}</ReadError>}</div>
         <Button type="submit" variant="default" disabled={busy}>
           {busy ? 'Signing in…' : 'Sign in'}
         </Button>

@@ -48,9 +48,17 @@ export function RemoteDiff({
   const result = useQuery({
     ...diffQuery(target, { comparisonId, snapshot, context, ignore, expanded }),
   })
-  const scope = JSON.stringify([targetKey(target), revision, side, file.pathId, pair])
-  const retained = useRetainedRead(scope, result.data)
-  const data = working ? retained : result.data
+  // Keep context and whitespace changes in the existing reader. Pinned diffs must
+  // also match the exact revision and comparison, even when the path is the same.
+  const scope = JSON.stringify([
+    targetKey(target),
+    revision,
+    side,
+    file.pathId,
+    pair,
+    working ? null : [snapshot, comparisonId],
+  ])
+  const data = useRetainedRead(scope, result.data)
   const updating = useDelayedPending(!!data && result.isFetching && !result.isError)
   const caption = data
     ? (data.left?.label ?? 'Empty') + ' → ' + (data.right?.label ?? 'Empty')
@@ -60,12 +68,12 @@ export function RemoteDiff({
     file.oldMode !== file.newMode && (file.oldMode ?? '—') + ' → ' + (file.newMode ?? '—')
   const compactHeader =
     (props.inline && !props.preview && data?.kind === 'text') ||
-    (data?.kind === 'image' && pairs.length < 2 && !updating)
+    (data?.kind === 'image' && pairs.length < 2)
   const details =
     compactHeader && !modes && !data?.truncated ? null : (
       <div className="diff-info">
         <span>{side}</span>
-        {updating && <span role="status">Updating…</span>}
+
         {modes && <code>{modes}</code>}
         {pairs.length > 1 && (
           <NativeSelect
@@ -104,6 +112,11 @@ export function RemoteDiff({
               queryKey: snapshotQuery(target).queryKey,
             })
         : undefined
+  const updatingNotice = updating && (
+    <span className="diff-updating" role="status">
+      Updating…
+    </span>
+  )
   const error = (result.isError || !data) && (
     <ReadState result={result} label="diff" retry={retry} cached={!!data} />
   )
@@ -127,6 +140,7 @@ export function RemoteDiff({
           setIgnore,
           details: (
             <>
+              {updatingNotice}
               {details}
               {error}
             </>
@@ -145,10 +159,11 @@ export function RemoteDiff({
         <span className="caption">{caption}</span>
         {props.preview ? (
           <Action icon="close" label="Close preview" click={() => props.setPreview(false)} />
-        ) : data && !props.inline ? (
+        ) : !props.inline ? (
           <Action icon="expand" label="Open preview" click={() => props.setPreview(true)} />
         ) : null}
       </div>
+      {updatingNotice}
       {details}
       {error}
       {data?.kind === 'image' && data.images && (

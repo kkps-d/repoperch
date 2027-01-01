@@ -26,6 +26,7 @@ const leaf = location('app', 'app', candidate.displayPath)
 
 async function simulate(context: BrowserContext, withRepositories = false) {
   let signedIn = false
+  let expireOnRefresh = false
   let hosts: Host[] = [
     { id: 'east', name: 'East', online: true, lastContact: observedAt, capabilities: [] },
     { id: 'west', name: 'West', online: true, lastContact: observedAt, capabilities: [] },
@@ -52,6 +53,7 @@ async function simulate(context: BrowserContext, withRepositories = false) {
       signedIn = true
       return reply(route, { mode: 'lan', session: owner })
     }
+    if (expireOnRefresh && path === '/hosts') signedIn = false
     if (!signedIn) return issue(route, 401, 'UNAUTHORIZED', 'Sign in required')
     if (method !== 'GET' && request.headers()['x-repoperch-csrf'] !== owner.csrfToken)
       return issue(route, 403, 'FORBIDDEN', 'Missing CSRF token')
@@ -184,8 +186,8 @@ async function simulate(context: BrowserContext, withRepositories = false) {
     return issue(route, 404, 'NOT_FOUND', 'Unexpected fixture request')
   })
   return {
-    expire: () => {
-      signedIn = false
+    expireOnRefresh: () => {
+      expireOnRefresh = true
     },
     offline: (offline: boolean) => {
       hosts[0].online = !offline
@@ -332,7 +334,8 @@ test('keeps two same-named checkouts independent through offline recovery and se
   const second = await context.newPage()
   await second.goto(page.url())
   await expect(second.locator('main .diff .code')).toContainText('west-first.txt')
-  fixture.expire()
+  // Focusing the first tab can check the session before the click reaches Refresh.
+  fixture.expireOnRefresh()
   await page.getByRole('button', { name: 'Refresh', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible()
   await expect(second.getByRole('heading', { name: 'Sign in' })).toBeVisible()

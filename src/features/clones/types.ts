@@ -11,6 +11,7 @@ export type CloneProps = {
   observations: Record<string, CloneObservation | undefined>
   observedAt: Record<string, number>
   loading: boolean
+  refreshing: boolean
   error: string
   reference: string
   setReference: (host: string) => void

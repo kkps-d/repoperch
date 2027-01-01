@@ -36,16 +36,13 @@ export function ComparisonCommit({
       <code className={'comparison-' + side.toLowerCase() + '-id'} title={oid}>
         {oid.slice(0, 12)}
       </code>
-      {commit && (
-        <>
-          <time dateTime={commit.authoredAt} title={commit.authoredAt}>
-            {commit.authoredAt.slice(0, 16).replace('T', ' ')}
-          </time>
-          <strong className="comparison-subject truncate" title={commit.subject}>
-            {commit.subject}
-          </strong>
-        </>
-      )}
+
+      <time dateTime={commit?.authoredAt} title={commit?.authoredAt}>
+        {commit?.authoredAt.slice(0, 16).replace('T', ' ')}
+      </time>
+      <strong className="comparison-subject truncate" title={commit?.subject}>
+        {commit?.subject}
+      </strong>
     </div>
   )
 }

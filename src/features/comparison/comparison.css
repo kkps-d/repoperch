@@ -9,7 +9,7 @@
 
 .comparison-endpoints {
   display: grid;
-  grid-template-columns: 24px 32px fit-content(22%) max-content max-content minmax(0, 1fr);
+  grid-template-columns: 24px 32px minmax(0, 20%) max-content 112px minmax(0, 1fr);
   gap: 6px 8px;
   flex: 1;
   min-width: 0;
@@ -67,9 +67,10 @@
 .comparison-options {
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
   gap: 8px;
   padding: 6px 14px;
+  white-space: nowrap;
+  overflow-x: auto;
   border-bottom: 1px solid var(--border);
   font-size: 12px;
 }
@@ -104,12 +105,25 @@
   }
 
   .comparison-commit {
-    display: flex;
-    flex-wrap: wrap;
+    grid-template-columns: 24px 32px minmax(0, 1fr) max-content;
     gap: 4px 6px;
   }
 
   .comparison-subject {
-    flex: 1 0 100%;
+    grid-column: 1 / -1;
+  }
+}
+
+.comparison-commit time {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@container (max-width: 580px) {
+  .comparison-commit time {
+    display: none;
+  }
+  .comparison-subject {
+    min-height: 18px;
   }
 }

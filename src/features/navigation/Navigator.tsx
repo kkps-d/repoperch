@@ -293,46 +293,57 @@ export function Navigator({
     <div className="live-navigator">
       <Filter placeholder="Filter refs" value={filter} update={update} />
       <div className="scroll tree">
-        {(query.isError || query.isLoading) && <ReadState result={query} label="references" />}
+        {!data && (query.isError || query.isLoading) && (
+          <ReadState result={query} label="references" />
+        )}
+        {data && (
+          <>
+            {trees.length > 1 &&
+              worktrees.length > 0 &&
+              group(
+                'Worktrees',
+                'Worktrees',
+                main && !main.current
+                  ? [
+                      ...(worktrees.includes(main) ? [related(main, main)] : []),
+                      <div key="linked" className="ref-linked">
+                        {children}
+                      </div>,
+                    ]
+                  : children,
+              )}
+            {group('Branches', 'Branches', refs('refs/heads/'))}
+            {group(
+              'Remotes',
+              'Remotes',
+              [...remotes]
+                .sort(order.compare)
+                .map((name) => {
+                  const key = 'refs/remotes/' + name + '/'
+                  return group(key, name, refs(key), <Cloud />)
+                })
+                .filter(Boolean),
+            )}
+            {group('Tags', 'Tags', refs('refs/tags/', 'tag'))}
+            {group(
+              'Stashes',
+              'Stashes',
+              (data?.stashes ?? [])
+                .filter((s) => match(s.name))
+                .map((s) => row(s, s.name, 'stash')),
+            )}
+            {group(
+              'Submodules',
+              'Submodules',
+              (data?.submodules ?? []).filter((s) => match(s.name)).map((s) => related(s)),
+            )}
+          </>
+        )}
+      </div>
+      <div className="reference-status">
+        {data && query.isError && <ReadState result={query} label="references" />}
         {query.isFetching && data && !query.isError && (
-          <PendingState>Updating references…</PendingState>
-        )}
-        {trees.length > 1 &&
-          worktrees.length > 0 &&
-          group(
-            'Worktrees',
-            'Worktrees',
-            main && !main.current
-              ? [
-                  ...(worktrees.includes(main) ? [related(main, main)] : []),
-                  <div key="linked" className="ref-linked">
-                    {children}
-                  </div>,
-                ]
-              : children,
-          )}
-        {group('Branches', 'Branches', refs('refs/heads/'))}
-        {group(
-          'Remotes',
-          'Remotes',
-          [...remotes]
-            .sort(order.compare)
-            .map((name) => {
-              const key = 'refs/remotes/' + name + '/'
-              return group(key, name, refs(key), <Cloud />)
-            })
-            .filter(Boolean),
-        )}
-        {group('Tags', 'Tags', refs('refs/tags/', 'tag'))}
-        {group(
-          'Stashes',
-          'Stashes',
-          (data?.stashes ?? []).filter((s) => match(s.name)).map((s) => row(s, s.name, 'stash')),
-        )}
-        {group(
-          'Submodules',
-          'Submodules',
-          (data?.submodules ?? []).filter((s) => match(s.name)).map((s) => related(s)),
+          <PendingState inline>Updating references…</PendingState>
         )}
       </div>
     </div>

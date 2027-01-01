@@ -1,4 +1,3 @@
-import { ReadError } from '@/components/ReadState'
 import { useState } from 'react'
 import { Popover } from 'radix-ui'
 import {
@@ -14,7 +13,7 @@ import { Button } from '@/components/ui/button'
 import { identity } from '@/data/model'
 import type { CloneProps } from './types'
 import { age, branchOptions, files, groupView } from './clone-view'
-import { HostIcon, Picker, Pill, Reference, Relation } from './CloneControls'
+import { CloneStatus, HostIcon, Picker, Pill, Reference, Relation } from './CloneControls'
 
 export function CloneMenu(props: CloneProps) {
   const [open, setOpen] = useState(false)
@@ -60,12 +59,12 @@ export function CloneMenu(props: CloneProps) {
               aria-label="Refresh clones"
               title="Refresh clones"
               onClick={props.refresh}
-              disabled={props.loading}
+              disabled={props.loading || props.refreshing}
             >
               <RefreshCw size={14} />
             </Button>
           </div>
-          {props.error && <ReadError>{props.error}</ReadError>}
+          <CloneStatus props={props} />
           {view ? (
             <>
               <div className="clone-line clone-controls">

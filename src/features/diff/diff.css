@@ -1,4 +1,5 @@
 .diff {
+  position: relative;
   background: var(--background);
   container-type: inline-size;
 }
@@ -132,4 +133,42 @@
 }
 .hit code {
   background: var(--search-match);
+}
+
+.diff-updating,
+.diff > .read-error[data-cached] {
+  position: absolute;
+  z-index: 2;
+  bottom: 0;
+}
+.diff-updating {
+  right: 0;
+  padding: 6px 12px;
+  color: var(--muted-foreground);
+  background: var(--card);
+  font-size: 12px;
+}
+.diff > .read-error[data-cached] {
+  inset-inline: 0;
+  max-height: 40%;
+  overflow: auto;
+}
+
+.diff:has(> .read-error[data-cached]) :is(.code, .image-diff-content) {
+  padding-bottom: min(110px, 30%);
+}
+
+.diff-head > strong {
+  flex: 1;
+  min-width: 0;
+}
+.diff-head > .caption {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 40%;
+}
+@container (width < 680px) {
+  .diff-head > .caption {
+    max-width: none;
+  }
 }

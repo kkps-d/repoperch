@@ -138,18 +138,25 @@ function Directory({
           searching={searching}
         />
       ))}
-      {(!result.data || isError) && (
-        <ReadState
-          result={result}
-          label={depth ? 'directory' : 'file tree'}
-          retry={
-            expired(result.error)
-              ? snapshot.restart
-              : result.isFetchNextPageError
-                ? () => void fetchNextPage()
-                : undefined
-          }
-        />
+      {!result.data && !isError && (
+        <div className="tree-loading">
+          <PendingState inline>{depth ? 'Loading directory…' : 'Loading file tree…'}</PendingState>
+        </div>
+      )}
+      {isError && (
+        <div className="tree-error">
+          <ReadState
+            result={result}
+            label={depth ? 'directory' : 'file tree'}
+            retry={
+              expired(result.error)
+                ? snapshot.restart
+                : result.isFetchNextPageError
+                  ? () => void fetchNextPage()
+                  : undefined
+            }
+          />
+        </div>
       )}
       {!entries.length && result.isSuccess && <EmptyState icon={FolderOpen}>No files</EmptyState>}
       {hasNextPage && !isError && (
@@ -158,8 +165,9 @@ function Directory({
           style={{ marginInlineStart: 8 + depth * 14 }}
           onClick={() => void fetchNextPage()}
           disabled={isFetching}
+          aria-busy={isFetching}
         >
-          {isFetching ? 'Loading more…' : 'Load more'}
+          Load more
         </Button>
       )}
     </>
@@ -277,9 +285,7 @@ function BlobViewer({
           {path}
         </strong>
         <div className="actions">
-          {blob && blob.text !== null && (
-            <Button onClick={() => saveSnapshot(blob)}>Save as…</Button>
-          )}
+          {blob?.text != null && <Button onClick={() => saveSnapshot(blob)}>Save as…</Button>}
         </div>
       </div>
       {location === 'missing' ? (

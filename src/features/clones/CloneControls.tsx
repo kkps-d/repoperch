@@ -1,4 +1,4 @@
-import { useDelayedPending } from '@/components/ReadState'
+import { ReadError, useDelayedPending } from '@/components/ReadState'
 import { Badge } from '@/components/ui/badge'
 import type { ReactNode } from 'react'
 import {
@@ -139,16 +139,34 @@ export function Reference({
   )
 }
 
+export function CloneStatus({ props }: { props: CloneProps }) {
+  return (
+    <div className="clone-status">
+      {props.error && (
+        <ReadError actions={<Button onClick={props.refresh}>Retry</Button>}>
+          {props.error}
+        </ReadError>
+      )}
+    </div>
+  )
+}
+
 export function Refresh({ props, times }: { props: CloneProps; times: number[] }) {
-  const checking = useDelayedPending(props.loading)
+  const checking = useDelayedPending(props.loading || props.refreshing)
   return (
     <div className="clone-line">
       <span role="status">
-        {checking ? 'Checking…' : times.length ? 'Checked ' + age(Math.min(...times)) : ''}
+        {checking
+          ? 'Checking…'
+          : props.error && times.length
+            ? 'Stale data'
+            : times.length
+              ? 'Checked ' + age(Math.min(...times))
+              : ''}
       </span>
       <Button
         className="clone-button clone-refresh"
-        disabled={props.loading}
+        disabled={props.loading || props.refreshing}
         onClick={props.refresh}
       >
         <RefreshCw size={14} />

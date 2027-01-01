@@ -73,6 +73,7 @@ code,
 }
 .scroll {
   overflow: auto;
+  scrollbar-gutter: stable;
   min-height: 0;
   flex: 1;
   scrollbar-width: thin;

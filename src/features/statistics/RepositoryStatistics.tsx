@@ -7,7 +7,7 @@ import { Input } from '@/components/ui/input'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { targetKey } from '@/data/queries'
 import type { LiveCheckout } from '@/data/model'
-import { EmptyState, PendingState, ReadState } from '@/components/ReadState'
+import { EmptyState, PendingState, ReadState, useRetainedRead } from '@/components/ReadState'
 
 const colors = [1, 2, 3, 4, 5, 6].map((n) => `var(--chart-${n})`)
 const formatCount = new Intl.NumberFormat()
@@ -253,10 +253,17 @@ export function RepositoryStatistics({ target }: { target: LiveCheckout }) {
   const [draft, setDraft] = useState<StatisticsQuery>()
   const result = useQuery({
     queryKey: [...targetKey(target), 'statistics', filter],
-    queryFn: ({ signal }) => target.statistics(filter, signal),
+    queryFn: async ({ signal }) => ({ stats: await target.statistics(filter, signal), filter }),
     staleTime: 0,
   })
-  const dates = draft ?? result.data?.bounds ?? allDates
+  const report = useRetainedRead(JSON.stringify(targetKey(target)), result.data)
+  const data = report?.stats
+  const applied = report?.filter
+  const period =
+    applied?.start || applied?.end
+      ? (applied.start ?? 'Beginning') + ' – ' + (applied.end ?? 'Latest')
+      : 'All dates'
+  const dates = draft ?? data?.bounds ?? allDates
   const reversed = !!dates.start && !!dates.end && dates.start > dates.end
   const range = statisticsQuerySchema.safeParse({
     start: dates.start || undefined,
@@ -308,37 +315,42 @@ export function RepositoryStatistics({ target }: { target: LiveCheckout }) {
             </Button>
           </div>
         </form>
-        {!range.success && (
-          <p className="statistics-error" role="alert">
-            {reversed
-              ? 'Start date must be on or before end date.'
-              : 'Enter a valid date with a four-digit year.'}
-          </p>
-        )}
+        <div className="statistics-status">
+          {data && <span className="statistics-period">{period}</span>}
+          {!range.success ? (
+            <p className="statistics-error" role="alert">
+              {reversed
+                ? 'Start date must be on or before end date.'
+                : 'Enter a valid date with a four-digit year.'}
+            </p>
+          ) : data && result.isError ? (
+            <ReadState result={result} cached label="repository statistics" />
+          ) : data && result.isFetching ? (
+            <PendingState inline>Updating statistics…</PendingState>
+          ) : (
+            <>
+              <p className="statistics-scope" title={target.path}>
+                {target.path} · All Commits · Author dates in UTC
+              </p>
+              {data?.shallow && (
+                <p className="statistics-notice" role="status">
+                  Only commits available in this shallow checkout are counted.
+                </p>
+              )}
+            </>
+          )}
+        </div>
       </div>
       <ScrollArea>
         <div className="statistics-body">
-          <p className="statistics-scope" title={target.path}>
-            {target.path} · All Commits · Author dates in UTC
-          </p>
-          {result.data?.shallow && (
-            <p className="statistics-notice" role="status">
-              Only commits available in this shallow checkout are counted.
-            </p>
-          )}
-          {(result.isError || !result.data) && (
-            <ReadState result={result} label="repository statistics" />
-          )}
-          {result.data && (
+          {!data && <ReadState result={result} label="repository statistics" />}
+          {data && (
             <>
-              {result.isFetching && !result.isError && (
-                <PendingState inline>Updating statistics…</PendingState>
-              )}
-              {result.data.total ? (
-                <Charts data={result.data} filterKey={JSON.stringify(filter)} />
+              {data.total ? (
+                <Charts data={data} filterKey={JSON.stringify(report?.filter)} />
               ) : (
                 <EmptyState icon={ChartColumn}>
-                  {result.data.bounds
+                  {data.bounds
                     ? 'No commits in this date range.'
                     : 'No commits in this repository.'}
                 </EmptyState>

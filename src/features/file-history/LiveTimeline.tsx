@@ -211,28 +211,26 @@ function Timeline({
         branch={branch}
         back={trail.length ? back : undefined}
       />
-      {!!entries.length && (
-        <div className="time-strip">
-          {entries.map((entry, index) => (
-            <button
-              key={entry.oid}
-              title={entry.authoredAt + ' · ' + entry.subject}
-              aria-pressed={index === selected}
-              tabIndex={-1}
-              style={{
-                left:
-                  1 +
-                  98 *
-                    (last > first
-                      ? (dates[index] - first) / (last - first)
-                      : (entries.length - 1 - index) / Math.max(1, entries.length - 1)) +
-                  '%',
-              }}
-              onClick={() => pick(index)}
-            />
-          ))}
-        </div>
-      )}
+      <div className="time-strip">
+        {entries.map((entry, index) => (
+          <button
+            key={entry.oid}
+            title={entry.authoredAt + ' · ' + entry.subject}
+            aria-pressed={index === selected}
+            tabIndex={-1}
+            style={{
+              left:
+                1 +
+                98 *
+                  (last > first
+                    ? (dates[index] - first) / (last - first)
+                    : (entries.length - 1 - index) / Math.max(1, entries.length - 1)) +
+                '%',
+            }}
+            onClick={() => pick(index)}
+          />
+        ))}
+      </div>
       <div className="time-labels">
         <span>{entries.at(-1)?.authoredAt.slice(0, 10)}</span>
         <Button onClick={() => reveal(position.oid)}>
@@ -303,10 +301,11 @@ function Timeline({
           {history.hasNextPage && !history.isError && !needsMatch && (
             <Button
               variant="secondary"
+              aria-busy={history.isFetchingNextPage}
               disabled={history.isFetching}
               onClick={() => void history.fetchNextPage()}
             >
-              {history.isFetchingNextPage ? 'Loading revisions…' : 'Load more revisions'}
+              Load more revisions
             </Button>
           )}
         </div>
@@ -439,27 +438,28 @@ function SourceReader({
     <div className="timeline-reader">
       <div className="timeline-reader-tools">
         <code>{position.oid.slice(0, 7)}</code>
-        {!!lastLine && (
-          <form
-            onSubmit={(event) => {
-              event.preventDefault()
-              const line = Number(lineInput)
-              if (Number.isSafeInteger(line) && line > 0) {
-                setPending({ line })
-                setLineError(false)
-              }
-            }}
-          >
-            <Input
-              aria-label="Line number"
-              type="number"
-              min="1"
-              value={lineInput}
-              onChange={(event) => setLineInput(event.target.value)}
-            />
-            <Button type="submit">Go to line</Button>
-          </form>
-        )}
+        <form
+          onSubmit={(event) => {
+            event.preventDefault()
+            const line = Number(lineInput)
+            if (Number.isSafeInteger(line) && line > 0) {
+              setPending({ line })
+              setLineError(false)
+            }
+          }}
+        >
+          <Input
+            disabled={!lastLine}
+            aria-label="Line number"
+            type="number"
+            min="1"
+            value={lineInput}
+            onChange={(event) => setLineInput(event.target.value)}
+          />
+          <Button disabled={!lastLine} type="submit">
+            Go to line
+          </Button>
+        </form>
         {snapshot?.text != null && (
           <Button
             onClick={() =>
@@ -470,24 +470,26 @@ function SourceReader({
           </Button>
         )}
       </div>
-      {lineError && (
-        <p className="timeline-note" role="status">
-          Line is outside this file.
-        </p>
-      )}
-      {missing ? (
-        <p className="timeline-note" role="status">
-          Path is absent at this revision.
-        </p>
-      ) : (
-        (!result.data || result.isError) && (
-          <ReadState
-            result={result}
-            label={mode === 'Blame' ? 'line attribution' : 'file'}
-            retry={blame.isFetchNextPageError ? () => void blame.fetchNextPage() : undefined}
-          />
-        )
-      )}
+      <div className="timeline-status">
+        {lineError && (
+          <p className="timeline-note" role="status">
+            Line is outside this file.
+          </p>
+        )}
+        {missing ? (
+          <p className="timeline-note" role="status">
+            Path is absent at this revision.
+          </p>
+        ) : (
+          (!result.data || result.isError) && (
+            <ReadState
+              result={result}
+              label={mode === 'Blame' ? 'line attribution' : 'file'}
+              retry={blame.isFetchNextPageError ? () => void blame.fetchNextPage() : undefined}
+            />
+          )
+        )}
+      </div>
       {label && (
         <div className="diff-info">
           {label}
@@ -564,8 +566,12 @@ function SourceReader({
           ))
         )}
         {canFetchMore && !blame.isError && (
-          <Button disabled={blame.isFetching} onClick={() => void blame.fetchNextPage()}>
-            {blame.isFetchingNextPage ? 'Loading lines…' : 'Load more lines'}
+          <Button
+            aria-busy={blame.isFetchingNextPage}
+            disabled={blame.isFetching}
+            onClick={() => void blame.fetchNextPage()}
+          >
+            Load more lines
           </Button>
         )}
       </div>

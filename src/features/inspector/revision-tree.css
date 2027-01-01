@@ -34,3 +34,12 @@
   text-align: right;
   user-select: none;
 }
+
+.revision-tree .diff-head .actions {
+  min-width: 60px;
+}
+
+.tree-error,
+.tree-loading {
+  height: 38px;
+}

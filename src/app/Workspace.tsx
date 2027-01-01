@@ -8,7 +8,7 @@ import { WorkspacePanels } from './WorkspacePanels'
 import { useKeyboardShortcuts } from './use-keyboard-shortcuts'
 import { useWorkspace, type WorkspaceProps } from './use-workspace'
 
-export function Workspace(props: WorkspaceProps) {
+export function Workspace(props: WorkspaceProps & { inventoryError?: React.ReactNode }) {
   const workspace = useWorkspace(props)
   const { clones, overview, visible, unavailable } = workspace
   useKeyboardShortcuts(workspace)
@@ -27,7 +27,14 @@ export function Workspace(props: WorkspaceProps) {
         </EmptyState>
       )}
 
-      {visible && !overview && <WorkspaceLayout {...workspace} />}
+      {visible && !overview && (
+        <WorkspaceLayout {...workspace} inventoryError={props.inventoryError} />
+      )}
+      {(overview || !visible) && props.inventoryError && (
+        <div className="workspace-status">
+          <div className="status-items">{props.inventoryError}</div>
+        </div>
+      )}
       <WorkspacePanels {...workspace} />
     </>
   )

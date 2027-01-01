@@ -39,23 +39,6 @@
   flex-direction: column;
   padding: 16px;
 }
-main > .pending-inline,
-.inspector-tab-content > .pending-inline {
-  flex: none;
-  padding: 6px 14px;
-  background: var(--control);
-  border-bottom: 1px solid var(--border);
-}
-/* Keep the first visible line fixed when a refresh starts, fails or recovers. */
-main > .pending-inline:has(~ .files),
-main > .read-error[data-cached],
-.diff > .read-error[data-cached] {
-  order: 1;
-}
-main > .pending-inline:has(~ .files) {
-  border-top: 1px solid var(--border);
-  border-bottom: 0;
-}
 [data-slot='empty'] {
   font-size: 13px;
   overflow-wrap: anywhere;
@@ -73,7 +56,9 @@ main > .pending-state,
   justify-content: center;
 }
 #root > .read-error:not(:has(~ .body, ~ header, ~ .clone-ui)),
-.session-shell > .read-error {
+.session-shell > .read-error,
+main > .read-error,
+.diff > .read-error:not([data-cached]) {
   width: min(440px, 100%);
   margin: auto;
   max-width: calc(100% - 24px);
@@ -92,4 +77,100 @@ main > .pending-state,
 .nav-tab-content .read-error,
 .commit-search .read-error {
   margin-inline: 4px;
+}
+
+/* Keep the reading area and its splitters independent of the feedback text. */
+.workspace-status,
+.reference-status,
+.statistics-status,
+.clone-status,
+.host-status,
+.timeline-status,
+.tree-error,
+.session-status {
+  display: flex;
+  align-items: center;
+  flex: none;
+  height: 40px;
+  min-width: 0;
+  overflow: auto;
+  scrollbar-width: thin;
+  font-size: 12px;
+  color: var(--muted-foreground);
+}
+
+.workspace-status,
+.reference-status {
+  border-top: 1px solid var(--border);
+  background: var(--card);
+  padding-inline: 12px;
+}
+
+.status-items,
+.status-items > .banner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+
+.status-items:not(:empty) + span,
+.status-items:empty {
+  display: none;
+}
+
+.status-items > .banner {
+  padding: 2px 8px;
+  border-radius: var(--radius);
+}
+
+.status-items > .pending-inline {
+  padding-inline: 4px;
+}
+
+:is(.status-items, .reference-status, .statistics-status, .clone-status, .tree-error, .timeline-status, .session-status) .read-error {
+  display: flex;
+  flex: none;
+  width: auto;
+  padding: 2px 6px;
+  gap: 8px;
+  margin: 0;
+  white-space: nowrap;
+}
+
+:is(.status-items, .reference-status, .statistics-status, .clone-status, .tree-error, .timeline-status) .read-message {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+:is(.status-items, .reference-status, .statistics-status, .clone-status, .tree-error, .timeline-status) .read-message [data-slot='alert-description'] {
+  margin: 0;
+}
+
+.reference-status {
+  padding-inline: 6px;
+}
+.status-items > .read-error,
+.status-items > .new-history-banner {
+  order: -1;
+}
+:is(.status-items, .reference-status, .statistics-status, .clone-status, .tree-error) .read-actions {
+  order: -1;
+}
+.session-status {
+  height: 64px;
+}
+.session-status .read-error {
+  white-space: normal;
+  width: 100%;
+}
+
+.status-items .history-banner button {
+  order: -1;
+}
+.statistics-period {
+  white-space: nowrap;
+  padding-right: 8px;
+  font-weight: 500;
 }

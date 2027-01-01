@@ -45,3 +45,25 @@
   color: var(--muted-foreground);
   font-size: 12px;
 }
+
+.timeline-status {
+  padding-inline: 10px;
+  border-bottom: 1px solid var(--border);
+}
+.time-labels span {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.time-labels span:last-child {
+  text-align: right;
+}
+
+.timeline-reader-tools {
+  min-height: 42px;
+}
+.timeline-reader-tools form {
+  flex-wrap: nowrap;
+}
